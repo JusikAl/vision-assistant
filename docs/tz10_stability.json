@@ -1,0 +1,64 @@
+{
+  "samples": [
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:25:31.1585560Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   313139            TOTAL RSS:   429328       TOTAL SWAP PSS:    11679",
+      "expected_pid": "1940"
+    },
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:26:01.8516764Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   323531            TOTAL RSS:   442376       TOTAL SWAP PSS:    11909",
+      "expected_pid": "1940"
+    },
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:26:32.4615156Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   320849            TOTAL RSS:   437640       TOTAL SWAP PSS:    14145",
+      "expected_pid": "1940"
+    },
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:27:03.0720686Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   311060            TOTAL RSS:   424008       TOTAL SWAP PSS:    17738",
+      "expected_pid": "1940"
+    },
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:27:33.6620556Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   319163            TOTAL RSS:   432092       TOTAL SWAP PSS:    17723",
+      "expected_pid": "1940"
+    },
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:28:04.3832834Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   315836            TOTAL RSS:   428780       TOTAL SWAP PSS:    17722",
+      "expected_pid": "1940"
+    },
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:28:35.0272868Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   313884            TOTAL RSS:   426464       TOTAL SWAP PSS:    17714",
+      "expected_pid": "1940"
+    },
+    {
+      "same_process": true,
+      "time": "2026-11-23T05:29:05.5629877Z",
+      "pid": "1940",
+      "memory": "           TOTAL PSS:   316705            TOTAL RSS:   429060       TOTAL SWAP PSS:    17714",
+      "expected_pid": "1940"
+    }
+  ],
+  "all_same_process": true,
+  "pss_kib_min": 311060,
+  "pss_kib_max": 323531,
+  "scope": "Release PID 1940 started at 2026-11-23T05:23:29Z; eight samples during continuous camera/OWW; not long-term field acceptance"
+}

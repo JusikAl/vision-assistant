@@ -43,8 +43,17 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
     private var active = false // main thread admission, includes queued start
     private var permission: (() -> Unit)? = null
     private var permissionResult: MethodChannel.Result? = null
+    private val wakeEvents = EventChannel(messenger, "navigation/wake/events")
+    private var wakeSink: EventChannel.EventSink? = null
+    private var wakeEngine: OpenWakeWordEngine? = null
+    @Volatile private var wakeRunning = false
+    private var pendingCommand: Triple<Int, MethodChannel.Result, Boolean>? = null
 
     init {
+        wakeEvents.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, eventSink: EventChannel.EventSink) { wakeSink = eventSink }
+            override fun onCancel(arguments: Any?) { wakeSink = null; cancel() }
+        })
         events.setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, eventSink: EventChannel.EventSink) { sink = eventSink }
             override fun onCancel(arguments: Any?) { sink = null; cancel() }
@@ -52,7 +61,71 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         channel.setMethodCallHandler { call, result ->
             if (closed) { result.error("disposed", "Vosk disposed", null); return@setMethodCallHandler }
             when (call.method) {
+                "wakeInitialize" -> worker.execute {
+                    try {
+                        initialize()
+                        if (wakeEngine == null) wakeEngine = OpenWakeWordEngine(activity.assets)
+                        val metadata = wakeEngine!!.metadata
+                        main.post { result.success(metadata) }
+                    } catch (e: Throwable) { main.post { result.error("wake_model", "Не удалось загрузить Эй, Нави: ${e.message}", null) } }
+                }
+                "wakeStart" -> {
+                    if (active) { result.error("busy", "Микрофон уже используется", null); return@setMethodCallHandler }
+                    active = true; stopped = false
+                    val token = epoch.incrementAndGet()
+                    val begin = { worker.execute { listenForWake(token, result) }; Unit }
+                    if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
+                    else {
+                        permission = begin; permissionResult = result
+                        activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), PERMISSION_REQUEST)
+                    }
+                }
+                "wakeStop" -> {
+                    val needsRelease = cancel()
+                    // Model loading/warm-up owns no microphone. Safety speech
+                    // must not wait behind ONNX work that cannot record it.
+                    if (needsRelease) worker.execute { main.post { result.success(null) } }
+                    else result.success(null)
+                }
+                // Explicit diagnostics only: supplied PCM, never microphone recordings.
+                "wakeReplay" -> worker.execute {
+                    try {
+                        val pcm = call.argument<ByteArray>("pcm") ?: error("PCM required")
+                        check(pcm.size <= 16000 * 2 * 30 && pcm.size % 2 == 0)
+                        if (wakeEngine == null) wakeEngine = OpenWakeWordEngine(activity.assets)
+                        val engine = wakeEngine!!
+                        engine.reset()
+                        val scores = mutableListOf<Double>()
+                        val embeddings = mutableListOf<List<Double>>()
+                        val mels = mutableListOf<List<Double>>()
+                        val hits = mutableListOf<Int>()
+                        val framer = WakePcmFramer()
+                        val sizes = listOf(1, 511, 4097, 19, 2560, 777)
+                        var offset = 0; var chunk = 0
+                        while (offset < pcm.size) {
+                            val count = minOf(sizes[chunk++ % sizes.size], pcm.size - offset)
+                            framer.accept(pcm.copyOfRange(offset, offset + count)) { block ->
+                                if (engine.process(block)) hits.add(scores.size)
+                                scores.add(engine.lastScore.toDouble())
+                                embeddings.add(engine.lastEmbedding.map { it.toDouble() })
+                                mels.add(engine.lastMel.map { it.toDouble() })
+                            }
+                            offset += count
+                        }
+                        val decoded = if (call.argument<Boolean>("decode_after_wake") == true && hits.isNotEmpty()) {
+                            val start = maxOf(0, (hits.first() + 1) * 2560 - 10240)
+                            replay(pcm.copyOfRange(start, minOf(pcm.size, start + MAX_BYTES)), ENDPOINT_END_S, GRAMMAR_ID)
+                        } else null
+                        val payload = engine.metadata + mapOf("scores" to scores, "embeddings" to embeddings,
+                            "mels" to mels, "activations" to hits, "chunk_sizes" to sizes,
+                            "handoff_decode" to decoded)
+                        main.post { result.success(payload) }
+                    } catch (e: Throwable) { main.post { result.error("wake_replay", e.message, null) } }
+                }
                 "logAction" -> {
+                    if (call.argument<Boolean>("diagnostic_capture") != true) {
+                        result.success(null); return@setMethodCallHandler
+                    }
                     val payload = JSONObject(call.arguments as Map<*, *>).toString()
                     worker.execute { appendEvidence(payload); main.post { result.success(null) } }
                 }
@@ -90,6 +163,18 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                     }
                 }
                 "start" -> {
+                    if (wakeRunning) {
+                        val admitted = synchronized(audioGate) {
+                            if (!wakeRunning) false
+                            else {
+                                if (pendingCommand != null) result.error("busy", "Команда уже ожидает распознавания", null)
+                                else pendingCommand = Triple(call.argument<Int>("session") ?: 0, result,
+                                    call.argument<Boolean>("diagnostic_capture") == true)
+                                true
+                            }
+                        }
+                        if (admitted) return@setMethodCallHandler
+                    }
                     if (active) { result.error("busy", "Microphone session already active", null); return@setMethodCallHandler }
                     val session = call.argument<Int>("session") ?: 0
                     val capture = call.argument<Boolean>("diagnostic_capture") == true
@@ -250,7 +335,8 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         }
     }
 
-    private fun recognize(session: Int, token: Long, startResult: MethodChannel.Result, capture: Boolean) {
+    private fun recognize(session: Int, token: Long, startResult: MethodChannel.Result, capture: Boolean,
+                          sharedAudio: AudioRecord? = null, preRoll: ByteArray = byteArrayOf()) {
         var audio: AudioRecord? = null
         var recognizer: Recognizer? = null
         var acknowledged = false
@@ -263,7 +349,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 check(epoch.get() == token && !closed) { "Session cancelled before microphone acquisition" }
                 microphoneOwned = true
             }
-            audio = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            audio = sharedAudio ?: AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
                 .setBufferSizeInBytes(maxOf(minimum * 2, 6400)).build()
@@ -273,7 +359,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             recognizer.setMaxAlternatives(3)
             recognizer.setEndpointerDelays(3f, ENDPOINT_END_S, 6f)
             val decoder = recognizer
-            audio.startRecording()
+            if (sharedAudio == null) audio.startRecording()
             check(audio.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             acknowledged = true
             main.post { startResult.success(null) }
@@ -310,11 +396,13 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 if (endpoint) {
                     val candidate = decoder.result
                     segments.add(candidate)
-                    val text = VoskFinals.text(VoskFinals.merge(segments))
+                    val merged = VoskFinals.merge(segments, preRoll.size / 32.0, COMMAND_PHRASES)
+                    val text = VoskFinals.text(merged)
                     val incomplete = text.isNotBlank() && PHRASES.any { it.startsWith("$text ") }
+                    val wakeTailOnly = VoskFinals.tailOnly(merged, preRoll.size / 32.0)
                     endpoints.add(mapOf("audio_ms" to bytes/32.0, "wall_ms" to (SystemClock.elapsedRealtimeNanos()-started)/1e6,
                         "raw" to candidate, "incomplete_phrase" to incomplete))
-                    return text.isNotBlank() && !incomplete
+                    return text.isNotBlank() && !incomplete && !wakeTailOnly
                 } else {
                     val partial = decoder.partialResult
                     if (partial != lastPartial) {
@@ -323,6 +411,12 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                     }
                 }
                 return false
+            }
+            var preRollOffset = 0
+            while (preRollOffset < preRoll.size) {
+                val count = minOf(buffer.size, preRoll.size - preRollOffset)
+                System.arraycopy(preRoll, preRollOffset, buffer, 0, count)
+                accept(count); preRollOffset += count
             }
             while (epoch.get() == token && !closed && !stopped && bytes < MAX_BYTES) {
                 val count = audio.read(buffer, 0, minOf(buffer.size, MAX_BYTES-bytes.toInt()), AudioRecord.READ_BLOCKING)
@@ -345,14 +439,16 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 accept(count)
                 drained += count
             }
-            audio.stop(); audio.release(); audio = null
-            synchronized(audioGate) { microphoneOwned = false }
+            if (sharedAudio == null) {
+                audio.stop(); audio.release(); audio = null
+                synchronized(audioGate) { microphoneOwned = false }
+            }
             if (epoch.get() != token || closed) return
             emit(token, mapOf("session" to session, "type" to "processing"))
             val flush = SystemClock.elapsedRealtimeNanos()
             val tail = recognizer.finalResult // Always flush; an endpoint result is only one segment.
             segments.add(tail)
-            val raw = VoskFinals.merge(segments)
+            val raw = VoskFinals.merge(segments, preRoll.size / 32.0, COMMAND_PHRASES)
             computeNs += SystemClock.elapsedRealtimeNanos()-flush
             val finished = SystemClock.elapsedRealtimeNanos()
             val words = JSONObject(raw).optJSONArray("result")
@@ -369,7 +465,8 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 "model" to MODEL, "grammar_id" to GRAMMAR_ID, "endpoint_end_s" to ENDPOINT_END_S,
                 "segments" to segments, "endpoints" to endpoints, "tail_raw" to tail,
                 "stop_reason" to stopReason, "drained_bytes" to drained, "capture_path" to capturePath,
-                "audio_block_ms" to 200, "cpu_policy" to cpuPolicy, "audio_ms" to bytes/32.0, "voiced_frames" to voicedFrames,
+                "audio_block_ms" to 200, "pre_roll_ms" to preRoll.size/32.0,
+                "shared_microphone" to (sharedAudio != null), "cpu_policy" to cpuPolicy, "audio_ms" to bytes/32.0, "voiced_frames" to voicedFrames,
                 "speech_end_audio_ms" to speechEndAudioMs,
                 "after_speech_ms" to alignedEndMs?.let { (finished-started)/1e6-it },
                 "speech_end_model_ms" to alignedEndMs,
@@ -379,14 +476,17 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             recognizer.close(); recognizer = null
             // Clear admission before delivering final; no new audio starts until this worker returns.
             main.post { if (epoch.get() == token) active = false }
-            appendEvidence(JSONObject(payload + mapOf("wall_time_ms" to System.currentTimeMillis())).toString())
+            if (capture) appendEvidence(JSONObject(payload + mapOf("wall_time_ms" to System.currentTimeMillis())).toString())
             emit(token, payload)
         } catch (e: Throwable) {
             if (!acknowledged) main.post { startResult.error("audio", e.message, null) }
             emit(token, mapOf("session" to session, "type" to "error", "message" to (e.message ?: "Vosk error")))
         } finally {
-            runCatching { audio?.stop() }; audio?.release(); recognizer?.close()
-            synchronized(audioGate) { microphoneOwned = false }
+            if (sharedAudio == null) {
+                runCatching { audio?.stop() }; audio?.release()
+                synchronized(audioGate) { microphoneOwned = false }
+            }
+            recognizer?.close()
             main.post { if (epoch.get() == token) active = false }
         }
     }
@@ -402,6 +502,10 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         permission = null
         permissionResult?.error("cancelled", "Session cancelled", null)
         permissionResult = null
+        synchronized(audioGate) {
+            pendingCommand?.second?.error("cancelled", "Команда отменена", null)
+            pendingCommand = null
+        }
         // Queued behind the read loop: new sessions cannot overlap microphone cleanup.
         if (!ownsAudio) active = false
         else worker.execute { main.post { if (epoch.get() == cancelled) active = false } }
@@ -412,8 +516,103 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         if (closed) return
         closed = true; cancel()
         channel.setMethodCallHandler(null); events.setStreamHandler(null); sink = null
-        worker.execute { model?.close(); model = null }
+        wakeEvents.setStreamHandler(null); wakeSink = null
+        worker.execute { model?.close(); model = null; wakeEngine?.close(); wakeEngine = null }
         worker.shutdown()
+    }
+
+    private fun wakeEmit(token: Long, payload: Map<String, Any?>) {
+        main.post { if (!closed && epoch.get() == token) wakeSink?.success(payload) }
+    }
+
+    private fun listenForWake(token: Long, result: MethodChannel.Result) {
+        var audio: AudioRecord? = null
+        var acknowledged = false
+        try {
+            initialize()
+            if (wakeEngine == null) wakeEngine = OpenWakeWordEngine(activity.assets)
+            val engine = wakeEngine!!
+            engine.reset { epoch.get() == token && !closed }
+            check(epoch.get() == token && !closed) { "Wake session cancelled" }
+            val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            check(minimum > 0) { "PCM16 16000 mono unsupported" }
+            synchronized(audioGate) {
+                check(epoch.get() == token && !closed)
+                microphoneOwned = true; wakeRunning = true
+            }
+            audio = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                .setBufferSizeInBytes(maxOf(minimum * 2, 10240)).build()
+            check(audio.state == AudioRecord.STATE_INITIALIZED && audio.sampleRate == 16000 && audio.channelCount == 1)
+            audio.startRecording()
+            check(audio.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            acknowledged = true
+            main.post { result.success(null) }
+            wakeEmit(token, mapOf("type" to "listening"))
+            val framer = WakePcmFramer()
+            val buffer = ByteArray(2560)
+            val history = java.util.ArrayDeque<Byte>()
+            val handoff = ByteArrayOutputStream(64000)
+            var triggeredAt = 0L
+            var hops = 0
+            var peakScore = 0f
+            var peakRms = 0.0
+            while (epoch.get() == token && !closed && !stopped) {
+                val count = audio.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                check(count > 0) { "Ошибка микрофона AudioRecord: $count" }
+                if (triggeredAt == 0L) {
+                    for (i in 0 until count) {
+                        history.addLast(buffer[i])
+                        if (history.size > 10240) history.removeFirst() // 320 ms pre-roll
+                    }
+                    framer.accept(buffer, count) { block ->
+                        val started = SystemClock.elapsedRealtimeNanos()
+                        val hit = engine.process(block, suppress = triggeredAt != 0L)
+                        peakScore = maxOf(peakScore, engine.lastScore)
+                        var energy = 0.0
+                        for (sample in block) { val value = sample.toDouble() / 32768.0; energy += value * value }
+                        peakRms = maxOf(peakRms, kotlin.math.sqrt(energy / block.size))
+                        hops++
+                        if (hops % 12 == 0) {
+                            wakeEmit(token, mapOf("type" to "metrics", "peak_score" to peakScore.toDouble(),
+                                "rms" to peakRms, "inference_ms" to (SystemClock.elapsedRealtimeNanos() - started)/1e6))
+                            peakScore = 0f; peakRms = 0.0
+                        }
+                        if (hit) {
+                            triggeredAt = SystemClock.elapsedRealtime()
+                            history.forEach { handoff.write(it.toInt()) }
+                            wakeEmit(token, mapOf("type" to "detected", "score" to engine.lastScore.toDouble()))
+                        }
+                    }
+                } else {
+                    check(handoff.size() + count <= 64000) { "Wake handoff overflow" }
+                    handoff.write(buffer, 0, count)
+                }
+                val command = synchronized(audioGate) { pendingCommand.also { pendingCommand = null } }
+                if (command != null) {
+                    recognize(command.first, token, command.second, command.third, audio,
+                        if (triggeredAt != 0L) handoff.toByteArray() else byteArrayOf())
+                    break
+                }
+                if (triggeredAt != 0L && SystemClock.elapsedRealtime() - triggeredAt > 1500) {
+                    error("Vosk не принял аудио после ключевой фразы")
+                }
+            }
+        } catch (error: Throwable) {
+            if (!acknowledged) main.post { result.error("wake_audio", error.message, null) }
+            wakeEmit(token, mapOf("type" to "error", "message" to error.message))
+        } finally {
+            runCatching { audio?.stop() }; audio?.release()
+            val abandoned = synchronized(audioGate) {
+                microphoneOwned = false; wakeRunning = false
+                pendingCommand.also { pendingCommand = null }
+            }
+            if (abandoned != null) main.post {
+                abandoned.second.error("audio", "Передача команды прервана. Повторите попытку.", null)
+            }
+            main.post { if (epoch.get() == token) active = false }
+        }
     }
 
     companion object {
@@ -424,6 +623,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         const val ENDPOINT_END_S = 0.9f
         val PHRASES = listOf("начать", "начни", "запусти", "закончить", "останови", "стоп",
             "что впереди", "что передо мной", "опиши окружение", "опиши обстановку", "что вокруг", "[unk]")
+        val COMMAND_PHRASES = PHRASES.filter { it != "[unk]" }.toSet()
         // Preserve negation/question context instead of projecting it onto a command.
         // These phrases are recognisable but NEVER routable actions.
         val REJECTIONS = listOf("не", "нет", "как", "почему", "когда", "надо", "нужно", "можно",

@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Профиль{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="eyebrow">АККАУНТ</div><h1>Мой профиль</h1><p>{{ user.email }} · {% if platform_admin %}Admin{% else %}User{% endif %}</p><p>Дата регистрации: {{ user.date_joined|date:'d.m.Y H:i' }} · {{ stats.total }} анализов · {{ stats.experiments }} экспериментов</p></div>
+{% include 'dashboard/partials/stats.html' %}
+<div class="panel form-panel mt-4"><form method="post">{% csrf_token %}{% include 'core/form_fields.html' %}<button class="btn btn-primary" type="submit">Сохранить профиль</button><a class="btn btn-outline-secondary" href="{% url 'password_change' %}">Сменить пароль</a></form></div>
+{% endblock %}

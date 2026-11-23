@@ -1,0 +1,87 @@
+{
+  "runtime": {
+    "python": "3.13.2",
+    "torch": "2.9.1+cu126",
+    "openwakeword": "0.6.0",
+    "onnxruntime": "1.23.2",
+    "onnx": "1.20.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "soundfile": "0.13.1"
+  },
+  "frontend_sha256": {
+    "melspectrogram.onnx": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
+    "embedding_model.onnx": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f"
+  },
+  "fit_speakers": [
+    "dataset_1",
+    "dataset_2",
+    "dataset_3",
+    "dataset_4"
+  ],
+  "dev_speaker": "dataset_5",
+  "test_speaker": "dataset_6",
+  "seed": 20261122,
+  "training": {
+    "epochs": 24,
+    "batch_size": 64,
+    "hidden_units": 32,
+    "dropout": 0.2,
+    "learning_rate": 0.001,
+    "weight_decay": 0.01,
+    "positive_variants": 8,
+    "positive_hop_offsets": [
+      -1,
+      0,
+      1,
+      2
+    ],
+    "negative_stride_hops": 4,
+    "onnx_opset": 17
+  },
+  "evaluation": {
+    "threshold_min": 0.05,
+    "threshold_max": 0.99,
+    "threshold_step": 0.01,
+    "cooldown_seconds": 1.5,
+    "target_false_activations_per_hour": 1.0,
+    "target_miss_rate": 0.1,
+    "minimum_background_hours": 3.0,
+    "minimum_test_positives": 60,
+    "minimum_test_speakers": 5
+  },
+  "mining": {
+    "minimum_peak_score": 0.05,
+    "episode_radius_hops": 4,
+    "max_episodes_per_clip": 2,
+    "neighbor_offsets": [
+      0,
+      -1,
+      1
+    ],
+    "replacement_fraction_denominator": 3
+  },
+  "selection_rule": "Use the baseline-v1 threshold grid and choose_threshold rule each epoch. Across checkpoints prefer meeting the empirical dev false-event target. Within the target prefer fewer misses, then fewer false events. Otherwise prefer fewer false events, then fewer misses. Break ties by larger dev peak margin (minimum positive clip peak minus maximum negative clip peak), earlier epoch, then A.",
+  "stream": {
+    "sample_rate": 16000,
+    "pcm": "PCM16 mono",
+    "hop_samples": 1280,
+    "hop_ms": 80,
+    "warmup_hops": 30,
+    "positive_tail_hops_in_clip_evaluation": 5,
+    "cooldown_hops": 19,
+    "embeddings_shape": [
+      1,
+      16,
+      96
+    ],
+    "score_shape": [
+      1,
+      1
+    ],
+    "comparison": ">="
+  },
+  "selected_variant": "B",
+  "selected_epoch": 3,
+  "model_sha256": "bb3bcbed762348052e5df5211497ae6a3b9ec1b1697be5b0d7565b30423f2fff"
+}

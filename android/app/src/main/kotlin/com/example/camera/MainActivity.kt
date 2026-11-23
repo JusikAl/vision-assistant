@@ -8,9 +8,11 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var vosk: VoskBridge? = null
+    private var beta: BetaBridge? = null
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         vosk = VoskBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        beta = BetaBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "navigation/performance")
             .setMethodCallHandler { call, result ->
                 if (call.method != "snapshot") {
@@ -46,6 +48,7 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         vosk?.close()
         vosk = null
+        beta?.close(); beta = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

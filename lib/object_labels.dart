@@ -1,0 +1,33 @@
+/// Display labels only; model classes and API identifiers remain unchanged.
+String russianObjectLabel(String name) =>
+    const {
+      'person': 'Человек',
+      'car': 'Автомобиль',
+      'bus': 'Автобус',
+      'truck': 'Грузовик',
+      'motorcycle': 'Мотоцикл',
+      'bike': 'Велосипед',
+      'bicycle': 'Велосипед',
+      'stairs': 'Лестница',
+      'manhole': 'Люк',
+      'electrical pole': 'Столб',
+      'traffic cone': 'Дорожный конус',
+      'guard rail': 'Ограждение',
+      'traffic barrel': 'Дорожное ограждение',
+      'teraffic barrel': 'Дорожное ограждение',
+      'dog': 'Собака',
+      'tree': 'Дерево',
+      'dustbin': 'Мусорный бак',
+      'bench': 'Скамейка',
+      'fire hydrant': 'Гидрант',
+      'plant pot': 'Цветочный горшок',
+      'electrical box': 'Электрический шкаф',
+      'chair': 'Стул',
+      'bicycle rack': 'Велосипедная стойка',
+      'road': 'Дорога',
+      'building': 'Здание',
+      'traffic sign': 'Дорожный знак',
+      'pedestrian crosswalk': 'Пешеходный переход',
+      'traffic light': 'Светофор',
+    }[name.trim().toLowerCase()] ??
+    'Объект';

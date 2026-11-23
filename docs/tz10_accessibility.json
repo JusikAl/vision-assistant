@@ -1,0 +1,35 @@
+{
+  "talkback_bound": true,
+  "accessibility_restored_to": 0,
+  "scope": "Programmatic service/semantics check; no subjective audio or human gesture acceptance",
+  "controls": [
+    {
+      "class": "android.widget.Switch",
+      "content-desc": "Только автономное обнаружение\nОбнаружение работает без сервера. Подробное описание требует Wi-Fi.",
+      "bounds": "[32,978][688,1186]",
+      "enabled": "false",
+      "focusable": "true"
+    },
+    {
+      "class": "android.widget.Switch",
+      "content-desc": "Голосовые предупреждения\nПредупреждать об обнаруженных объектах",
+      "bounds": "[32,1186][688,1284]",
+      "enabled": "true",
+      "focusable": "true"
+    },
+    {
+      "class": "android.widget.Button",
+      "content-desc": "Описать окружение",
+      "bounds": "[160,1300][560,1396]",
+      "enabled": "true",
+      "focusable": "true"
+    },
+    {
+      "class": "android.widget.Button",
+      "content-desc": "Остановить обнаружение",
+      "bounds": "[32,1404][688,1500]",
+      "enabled": "true",
+      "focusable": "true"
+    }
+  ]
+}

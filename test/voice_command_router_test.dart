@@ -125,4 +125,38 @@ void main() {
       VoiceCommand.unknown,
     );
   });
+  test('rejection reasons distinguish decoding from competing hypotheses', () {
+    final router = VoiceCommandRouter()..begin(1);
+    expect(
+      router.route('[unk]', session: 1, isFinal: true),
+      VoiceCommand.unknown,
+    );
+    expect(router.lastRejection, 'primary_unknown');
+    expect(router.primaryCandidate, VoiceCommand.unknown);
+    router.begin(2);
+    expect(
+      router.route(
+        'что впереди',
+        session: 2,
+        isFinal: true,
+        alternatives: ['как начать'],
+      ),
+      VoiceCommand.unknown,
+    );
+    expect(router.lastRejection, 'alternatives_conflict');
+    expect(router.primaryCandidate, VoiceCommand.describe);
+    router.begin(3);
+    expect(
+      router.route('что впереди', session: 3, isFinal: true),
+      VoiceCommand.describe,
+    );
+    expect(router.lastRejection, isNull);
+    router.cancel();
+    expect(
+      router.route('начать', session: 3, isFinal: true),
+      VoiceCommand.unknown,
+    );
+    expect(router.primaryCandidate, VoiceCommand.unknown);
+    expect(router.lastRejection, 'invalid_session');
+  });
 }

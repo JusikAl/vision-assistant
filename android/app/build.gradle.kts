@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val betaSigningFile = file(providers.environmentVariable("AI_NAV_SIGNING_PROPERTIES")
+    .getOrElse("${System.getProperty("user.home")}/.android/ai-navigation-assistant-beta/signing.properties"))
+val betaSigning = Properties().apply {
+    if (betaSigningFile.isFile) betaSigningFile.inputStream().use { load(it) }
 }
 
 android {
@@ -30,12 +38,33 @@ android {
         ndk { abiFilters.add("arm64-v8a") }
     }
 
+    signingConfigs {
+        create("beta") {
+            if (betaSigningFile.isFile) {
+                storeFile = file(betaSigning.getProperty("storeFile"))
+                storePassword = betaSigning.getProperty("storePassword")
+                keyAlias = betaSigning.getProperty("keyAlias")
+                keyPassword = betaSigning.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("beta")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    packaging {
+        jniLibs.excludes += setOf("**/armeabi-v7a/**", "**/x86/**", "**/x86_64/**")
+    }
+}
+
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it.project == project &&
+        (it.name == "assembleRelease" || it.name == "bundleRelease" || it.name == "packageRelease") }) {
+        check(betaSigningFile.isFile && listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .all { !betaSigning.getProperty(it).isNullOrBlank() }) {
+            "Permanent beta signing is required. Run tool/create_beta_key.ps1 or set AI_NAV_SIGNING_PROPERTIES."
         }
     }
 }
@@ -51,6 +80,9 @@ flutter {
 }
 
 dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation("net.java.dev.jna:jna:5.18.1@aar")
     implementation("com.alphacephei:vosk-android:0.3.75@aar")
 }

@@ -7,11 +7,43 @@ import 'package:http_parser/http_parser.dart';
 
 enum VlmState { idle, capturing, processing, speaking, cancelled, error }
 
+/// Measures the outgoing body stream and the subsequent wait for headers.
+/// Stream completion is a software boundary, not a remote TCP acknowledgement.
+class _MeasuredMultipartRequest extends http.MultipartRequest
+    with http.Abortable {
+  _MeasuredMultipartRequest(super.method, super.url, {this.abortTrigger});
+  @override
+  final Future<void>? abortTrigger;
+  final sending = Stopwatch();
+  double? bodyStreamMs, bodyCompletedMs;
+  @override
+  http.ByteStream finalize() {
+    final body = super.finalize();
+    Stream<List<int>> measure() async* {
+      final watch = Stopwatch()..start();
+      try {
+        yield* body;
+      } finally {
+        bodyStreamMs = watch.elapsedMicroseconds / 1000;
+        bodyCompletedMs = sending.elapsedMicroseconds / 1000;
+      }
+    }
+
+    return http.ByteStream(measure());
+  }
+}
+
 class VlmFrame {
-  const VlmFrame(this.jpeg, this.capturedAt, {this.preprocessingMs = 0});
+  const VlmFrame(
+    this.jpeg,
+    this.capturedAt, {
+    this.preprocessingMs = 0,
+    this.acquisitionMs = 0,
+  });
   final Uint8List jpeg;
   final DateTime capturedAt;
   final double preprocessingMs;
+  final double acquisitionMs;
 }
 
 abstract interface class VlmBackend {
@@ -38,8 +70,9 @@ class HttpVlmBackend implements VlmBackend {
     String requestId,
     Future<void> abort,
   ) async {
+    final preparation = Stopwatch()..start();
     final request =
-        http.AbortableMultipartRequest(
+        _MeasuredMultipartRequest(
             'POST',
             baseUrl.resolve('/vlm/describe'),
             abortTrigger: abort,
@@ -58,7 +91,12 @@ class HttpVlmBackend implements VlmBackend {
               contentType: MediaType('image', 'jpeg'),
             ),
           );
+    final prepareMs = preparation.elapsedMicroseconds / 1000;
+    final network = Stopwatch()..start();
+    request.sending.start();
     final response = await _client.send(request);
+    final headersMs = network.elapsedMicroseconds / 1000;
+    final receive = Stopwatch()..start();
     final bytes = <int>[];
     await for (final chunk in response.stream) {
       bytes.addAll(chunk);
@@ -69,7 +107,21 @@ class HttpVlmBackend implements VlmBackend {
     if (response.statusCode != 200) {
       throw StateError('VLM HTTP ${response.statusCode}');
     }
-    return Map<String, dynamic>.from(jsonDecode(utf8.decode(bytes)) as Map);
+    return {
+      ...Map<String, dynamic>.from(jsonDecode(utf8.decode(bytes)) as Map),
+      'client_transport': {
+        'multipart_prepare_ms': prepareMs,
+        // send() includes upload, network and backend wait; not upload-only.
+        'request_to_headers_ms': headersMs,
+        'request_body_stream_ms': ?request.bodyStreamMs,
+        if (request.bodyCompletedMs != null)
+          'body_to_headers_ms': (headersMs - request.bodyCompletedMs!).clamp(
+            0.0,
+            headersMs,
+          ),
+        'response_body_ms': receive.elapsedMicroseconds / 1000,
+      },
+    };
   }
 
   @override
@@ -124,6 +176,15 @@ class VlmService {
     state = value;
     statusText = message;
     onChanged?.call();
+  }
+
+  void recordSpeechStart(Object? owner, Map<String, double> metrics) {
+    if (owner != null &&
+        identical(owner, _speechOwner) &&
+        lastMeasurement != null) {
+      lastMeasurement!.addAll(metrics);
+      onChanged?.call();
+    }
   }
 
   Future<String?> describe() async {
@@ -181,12 +242,17 @@ class VlmService {
         ...result,
         'http_ms': httpWatch.elapsedMicroseconds / 1000,
         'capture_preprocessing_ms': frame.preprocessingMs,
+        'frame_acquisition_ms': frame.acquisitionMs,
         'jpeg_bytes': frame.jpeg.length,
         'full_response_ms': watch.elapsedMicroseconds / 1000,
       };
       _state(VlmState.speaking, description);
+      final queuedAt = _clock();
+      lastMeasurement!['tts_queued_at'] = queuedAt.toUtc().toIso8601String();
       await speak(description, owner, current);
       if (!current()) return null;
+      lastMeasurement!['tts_queue_and_speech_ms'] =
+          _clock().difference(queuedAt).inMicroseconds / 1000;
       _state(VlmState.idle, description);
       return description;
     } catch (_) {

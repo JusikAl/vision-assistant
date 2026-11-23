@@ -49,3 +49,9 @@ app.*.map.json
 
 # Local model downloads and migration scratch files
 /.codex-tmp/
+*.jks
+*.keystore
+*.p12
+/android/key.properties
+/android/signing.properties
+/release/**/*.apk

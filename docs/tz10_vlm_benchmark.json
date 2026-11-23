@@ -1,0 +1,103 @@
+{
+  "source_image_sha256": "5392602083a5e448bd2dca51c9d1c00c3abb03d11c83b6ccd7e6221a65ef7139",
+  "same_image_each_trial": true,
+  "rows": [
+    {
+      "trial": 0,
+      "http_status": 200,
+      "client_http_ms": 8468.724899998051,
+      "response": {
+        "request_id": "tz10-1795410214608277800",
+        "status": "success",
+        "description": "На снимке видны ровные, вертикальные полосы, которые могут быть частью структуры, например, лестницы или бетонной конструкции. Слева и справа от центра расположены горизонтальные полосы, которые могут быть частью структуры или текстуры. Видимые объекты не содержат людей, дверей или других заметных деталей.",
+        "first_completed_request": true,
+        "ollama_http_ms": 8225.43,
+        "model": "qwen3-vl:2b-instruct",
+        "captured_at": "2026-11-23T05:03:34.608283+00:00",
+        "processing_ms": 8456.98,
+        "preprocessing_ms": 29.85,
+        "image_width": 640,
+        "image_height": 640,
+        "timings": {
+          "load_ms": 6093.93,
+          "prompt_eval_ms": 1180.76,
+          "eval_ms": 894.82,
+          "total_ms": 8216.93
+        }
+      }
+    },
+    {
+      "trial": 1,
+      "http_status": 200,
+      "client_http_ms": 1096.8776000008802,
+      "response": {
+        "request_id": "tz10-1795410223079107400",
+        "status": "success",
+        "description": "На снимке видны ровные, вертикальные полосы, которые могут быть частью структуры, например, лестницы или перекрытия. Слева и справа от центра расположены горизонтальные полосы, которые могут быть частью структуры или текстуры. Видимые объекты не содержат людей, дверей или других заметных деталей.",
+        "first_completed_request": false,
+        "ollama_http_ms": 942.94,
+        "model": "qwen3-vl:2b-instruct",
+        "captured_at": "2026-11-23T05:03:43.079111+00:00",
+        "processing_ms": 1094.16,
+        "preprocessing_ms": 4.3,
+        "image_width": 640,
+        "image_height": 640,
+        "timings": {
+          "load_ms": 6.98,
+          "prompt_eval_ms": 9.55,
+          "eval_ms": 888.68,
+          "total_ms": 933.02
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "http_status": 200,
+      "client_http_ms": 1183.7497000014991,
+      "response": {
+        "request_id": "tz10-1795410224176786300",
+        "status": "success",
+        "description": "На снимке видны ровные, вертикальные полосы, которые могут быть частью структуры, например, лестницы или перекрытия. Слева и справа от центра расположены горизонтальные полосы, которые могут быть частью структуры или текстуры. Видимые объекты не содержат людей, дверей или других заметных деталей.",
+        "first_completed_request": false,
+        "ollama_http_ms": 969.68,
+        "model": "qwen3-vl:2b-instruct",
+        "captured_at": "2026-11-23T05:03:44.176791+00:00",
+        "processing_ms": 1181.2,
+        "preprocessing_ms": 5.2,
+        "image_width": 640,
+        "image_height": 640,
+        "timings": {
+          "load_ms": 4.69,
+          "prompt_eval_ms": 9.77,
+          "eval_ms": 915.95,
+          "total_ms": 963.32
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "http_status": 200,
+      "client_http_ms": 1152.2323999961372,
+      "response": {
+        "request_id": "tz10-1795410225361275200",
+        "status": "success",
+        "description": "На снимке видны ровные, вертикальные полосы, которые могут быть частью структуры, например, лестницы или перекрытия. Слева и справа от центра расположены горизонтальные полосы, которые могут быть частью структуры или текстуры. Видимые объекты не содержат людей, дверей или других заметных деталей.",
+        "first_completed_request": false,
+        "ollama_http_ms": 979.73,
+        "model": "qwen3-vl:2b-instruct",
+        "captured_at": "2026-11-23T05:03:45.361280+00:00",
+        "processing_ms": 1149.9,
+        "preprocessing_ms": 4.78,
+        "image_width": 640,
+        "image_height": 640,
+        "timings": {
+          "load_ms": 6.0,
+          "prompt_eval_ms": 9.62,
+          "eval_ms": 922.55,
+          "total_ms": 973.61
+        }
+      }
+    }
+  ],
+  "cold_definition": "Inspect measured Ollama load_ms; process first request is separate"
+}

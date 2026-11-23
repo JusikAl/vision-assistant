@@ -1,0 +1,315 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import 'voice_command_parser.dart';
+
+class BetaPlatform {
+  static const channel = MethodChannel('navigation/beta');
+  Future<Map<String, dynamic>> metadata() async =>
+      Map<String, dynamic>.from(await channel.invokeMethod('metadata') as Map);
+  Future<void> acceptWelcome() => channel.invokeMethod('acceptWelcome');
+  Future<void> share(String json) =>
+      channel.invokeMethod('shareReport', {'json': json});
+}
+
+/// An allowlisted, bounded, memory-only report. No transcripts or raw exceptions.
+class BetaDiagnostics extends ChangeNotifier {
+  final Stopwatch _clock = Stopwatch()..start();
+  final Map<String, String> _statuses = {};
+  final Map<String, int> _counters = {};
+  final Map<String, List<double>> _metrics = {};
+  final List<Map<String, dynamic>> _errors = [];
+  final List<Map<String, dynamic>> _trials = [];
+  Map<String, String> get statuses => Map.unmodifiable(_statuses);
+  Map<String, int> get counters => Map.unmodifiable(_counters);
+  List<Map<String, dynamic>> get trials => List.unmodifiable(_trials);
+  Map<String, dynamic> _device = {};
+  Map<String, dynamic> _app = {};
+  VoiceCommand lastCommand = VoiceCommand.unknown;
+  Map<String, dynamic>? _trial;
+  int? _commandAt;
+  bool get trialActive => _trial != null;
+
+  static const _components = {'oww', 'vosk', 'yolo', 'tts', 'mode'};
+  static const _states = {
+    'uninitialized',
+    'loading',
+    'ready',
+    'listening',
+    'processing',
+    'speaking',
+    'idle',
+    'handoff',
+    'cancelled',
+    'error',
+    'disposed',
+    'commandExecution',
+    'loadingModel',
+    'offline',
+    'connected',
+    'stopped',
+    'unavailable',
+  };
+  static const _metricNames = {
+    'oww_inference_ms',
+    'oww_score_peak',
+    'microphone_rms',
+    'vosk_load_ms',
+    'vosk_audio_ms',
+    'vosk_after_speech_ms',
+    'vosk_compute_ms',
+    'tts_native_start_ms',
+    'confirmation_to_tts_ms',
+    'camera_to_tts_ms',
+    'camera_to_yolo_ms',
+    'yolo_inference_ms',
+    'yolo_to_confirmation_ms',
+    'command_to_tts_ms',
+  };
+  static const _errorCodes = {
+    'init_failed',
+    'audio_failed',
+    'recognition_failed',
+    'timeout',
+    'share_failed',
+    'no_command',
+    'inference_failed',
+  };
+  static const _conditions = {
+    'quiet',
+    'conversation',
+    'outdoor_safe',
+    'near',
+    'far',
+    'fast',
+    'slow',
+    'unseen_speaker',
+  };
+
+  void configure(Map<String, dynamic> native) {
+    _app = {
+      if (native['version_name'] case final String version
+          when RegExp(r'^[a-zA-Z0-9.+_-]{1,64}$').hasMatch(version))
+        'version_name': version,
+      if (native['version_code'] is int) 'version_code': native['version_code'],
+      'application_id': 'com.example.camera',
+      'oww_threshold': 0.88,
+      'offline_only': const bool.fromEnvironment(
+        'OFFLINE_ONLY',
+        defaultValue: true,
+      ),
+      'oww_enabled': const bool.fromEnvironment(
+        'OWW_ENABLED',
+        defaultValue: true,
+      ),
+      'oww_actions_enabled': const bool.fromEnvironment(
+        'OWW_ACTIONS_ENABLED',
+        defaultValue: true,
+      ),
+      if (native['signing_certificate_sha256'] case final String certificate
+          when RegExp(r'^[a-f0-9]{64}$').hasMatch(certificate))
+        'signing_certificate_sha256': certificate,
+    };
+    _device = {
+      if (native['android_sdk'] is int) 'android_sdk': native['android_sdk'],
+      'abis': (native['abis'] as List? ?? [])
+          .where(
+            (v) =>
+                const {'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'}.contains(v),
+          )
+          .toList(),
+    };
+    notifyListeners();
+  }
+
+  void status(String component, String state) {
+    if (!_components.contains(component) || !_states.contains(state)) return;
+    if (_statuses[component] == state) return;
+    _statuses[component] = state;
+    notifyListeners();
+  }
+
+  void count(String name) {
+    if (!const {
+      'wake_activations',
+      'commands_recognized',
+      'commands_unknown',
+      'no_command',
+      'voice_errors',
+      'wake_errors',
+      'vosk_primary_unknown',
+      'vosk_alternatives_conflict',
+      'vosk_rejected_describe',
+      'vosk_rejected_describe_environment',
+    }.contains(name)) {
+      return;
+    }
+    _counters[name] = (_counters[name] ?? 0) + 1;
+    notifyListeners();
+  }
+
+  void metric(String name, double? value) {
+    if (!_metricNames.contains(name) ||
+        value == null ||
+        !value.isFinite ||
+        value < 0) {
+      return;
+    }
+    final values = _metrics.putIfAbsent(name, () => []);
+    if (values.length == 120) values.removeAt(0);
+    values.add(value);
+    notifyListeners();
+  }
+
+  void error(String component, String code) {
+    if (!_components.contains(component) || !_errorCodes.contains(code)) return;
+    if (_errors.length == 30) _errors.removeAt(0);
+    _errors.add({
+      'component': component,
+      'code': code,
+      'elapsed_ms': _clock.elapsedMilliseconds,
+    });
+    notifyListeners();
+  }
+
+  void wakeDetected() {
+    count('wake_activations');
+    final trial = _trial;
+    if (trial != null) {
+      trial['activation_count'] = (trial['activation_count'] as int) + 1;
+    }
+    if (trial != null && trial['activated'] != true) {
+      trial['activated'] = true;
+      trial['attempt_to_activation_ms'] =
+          _clock.elapsedMilliseconds - (trial['started_ms'] as int);
+    }
+  }
+
+  void recognized(VoiceCommand command) {
+    lastCommand = command;
+    _commandAt = command == VoiceCommand.unknown
+        ? null
+        : _clock.elapsedMilliseconds;
+    count(
+      command == VoiceCommand.unknown
+          ? 'commands_unknown'
+          : 'commands_recognized',
+    );
+    _trial?['recognized_command'] = command.name;
+    notifyListeners();
+  }
+
+  void speechStarted() {
+    if (_commandAt != null) {
+      final elapsed = (_clock.elapsedMilliseconds - _commandAt!).toDouble();
+      metric('command_to_tts_ms', elapsed);
+      _trial?['command_to_tts_ms'] = elapsed;
+      _commandAt = null;
+    }
+  }
+
+  void commandFinished() {
+    _commandAt = null;
+  }
+
+  void interruptTrial(String reason) {
+    if (_trial == null ||
+        !const {
+          'safety_warning',
+          'background',
+          'navigation',
+        }.contains(reason)) {
+      return;
+    }
+    _trial!['interrupted_by'] = reason;
+    notifyListeners();
+  }
+
+  void beginTrial({
+    required bool expectedWake,
+    required VoiceCommand expectedCommand,
+    required String condition,
+    required String phrase,
+  }) {
+    if (trialActive ||
+        !_conditions.contains(condition) ||
+        !const {
+          'hey_navi',
+          'hey_nadya',
+          'hey_navigator',
+          'hey_nami',
+          'ordinary',
+        }.contains(phrase)) {
+      return;
+    }
+    _trial = {
+      'expected_wake': expectedWake,
+      'expected_command': expectedCommand.name,
+      'condition': condition,
+      'phrase': phrase,
+      'started_ms': _clock.elapsedMilliseconds,
+      'activated': false,
+      'activation_count': 0,
+    };
+    notifyListeners();
+  }
+
+  void finishTrial() {
+    final trial = _trial;
+    if (trial == null) return;
+    final expected = trial['expected_wake'] == true;
+    final activated = trial['activated'] == true;
+    final interrupted = trial.containsKey('interrupted_by');
+    trial['oww_result'] = !activated && interrupted
+        ? 'interrupted'
+        : expected
+        ? (activated ? 'hit' : 'miss')
+        : (activated ? 'false_activation' : 'correct_rejection');
+    trial['vosk_result'] =
+        !expected || !activated || trial['expected_command'] == 'unknown'
+        ? 'not_applicable'
+        : trial['recognized_command'] == trial['expected_command']
+        ? 'correct'
+        : interrupted
+        ? 'interrupted'
+        : 'incorrect_or_missing';
+    trial.remove('started_ms');
+    if (_trials.length == 100) _trials.removeAt(0);
+    _trials.add(Map<String, dynamic>.unmodifiable(trial));
+    _trial = null;
+    notifyListeners();
+  }
+
+  Map<String, dynamic> get snapshot => {
+    'schema': 1,
+    'app': Map<String, dynamic>.unmodifiable(_app),
+    'device': Map<String, dynamic>.unmodifiable(_device),
+    'statuses': Map<String, String>.of(_statuses),
+    'counters': Map<String, int>.of(_counters),
+    'last_command': lastCommand.name,
+    'errors': _errors.map((e) => Map<String, dynamic>.unmodifiable(e)).toList(),
+    'voice_trials': List.of(_trials),
+    'metrics': {for (final e in _metrics.entries) e.key: _summary(e.value)},
+    'privacy': {
+      'audio': false,
+      'images': false,
+      'transcripts': false,
+      'location': false,
+      'trial_timing':
+          'attempt button to detection; not annotated acoustic latency',
+    },
+  };
+  static Map<String, dynamic> _summary(List<double> values) {
+    final sorted = values.toList()..sort();
+    return {
+      'n': sorted.length,
+      'last': values.last,
+      'p50': sorted[sorted.length ~/ 2],
+      'p95': sorted[((sorted.length - 1) * .95).ceil()],
+    };
+  }
+
+  String exportJson() => const JsonEncoder.withIndent('  ').convert(snapshot);
+}

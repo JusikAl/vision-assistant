@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "app": {
+    "version_name": "0.1.0-beta.1",
+    "version_code": 5,
+    "application_id": "com.example.camera",
+    "oww_threshold": 0.88,
+    "offline_only": true,
+    "oww_enabled": true,
+    "oww_actions_enabled": true,
+    "signing_certificate_sha256": "35e2a756b7ba99137a2ab21e33e379fec7d57d52094788b70c732e1b6eb60ef8"
+  },
+  "device": {
+    "android_sdk": 36,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a"
+    ]
+  },
+  "statuses": {
+    "mode": "stopped",
+    "yolo": "ready",
+    "tts": "ready",
+    "vosk": "ready",
+    "oww": "listening"
+  },
+  "counters": {
+    "wake_activations": 14,
+    "commands_unknown": 11,
+    "vosk_primary_unknown": 8,
+    "vosk_alternatives_conflict": 3,
+    "vosk_rejected_describe": 2,
+    "commands_recognized": 3,
+    "vosk_rejected_describe_environment": 1
+  },
+  "last_command": "unknown",
+  "errors": [],
+  "voice_trials": [
+    {
+      "expected_wake": true,
+      "expected_command": "describe",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1209,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describe",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1449,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describe",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1246,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describe",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1444,
+      "recognized_command": "describe",
+      "command_to_tts_ms": 519.0,
+      "oww_result": "hit",
+      "vosk_result": "correct"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describe",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1556,
+      "recognized_command": "describe",
+      "command_to_tts_ms": 111.0,
+      "oww_result": "hit",
+      "vosk_result": "correct"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describe",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1192,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describeEnvironment",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 15166,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describeEnvironment",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 5353,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describeEnvironment",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1686,
+      "recognized_command": "describeEnvironment",
+      "command_to_tts_ms": 561.0,
+      "oww_result": "hit",
+      "vosk_result": "correct"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describeEnvironment",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 12983,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describeEnvironment",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1772,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describeEnvironment",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1257,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    },
+    {
+      "expected_wake": true,
+      "expected_command": "describeEnvironment",
+      "condition": "quiet",
+      "phrase": "hey_navi",
+      "activated": true,
+      "activation_count": 1,
+      "attempt_to_activation_ms": 1455,
+      "recognized_command": "unknown",
+      "oww_result": "hit",
+      "vosk_result": "incorrect_or_missing"
+    }
+  ],
+  "metrics": {
+    "oww_inference_ms": {
+      "n": 120,
+      "last": 67.76026,
+      "p50": 49.656667,
+      "p95": 68.067916
+    },
+    "oww_score_peak": {
+      "n": 120,
+      "last": 0.08378717303276062,
+      "p50": 0.08284887671470642,
+      "p95": 0.8554633855819702
+    },
+    "microphone_rms": {
+      "n": 120,
+      "last": 0.0021562251932571866,
+      "p50": 0.004819897846704525,
+      "p95": 0.2246724966265021
+    },
+    "vosk_load_ms": {
+      "n": 14,
+      "last": 21561.327336,
+      "p50": 21561.327336,
+      "p95": 21561.327336
+    },
+    "vosk_audio_ms": {
+      "n": 14,
+      "last": 1460.0,
+      "p50": 2900.0,
+      "p95": 3880.0
+    },
+    "vosk_after_speech_ms": {
+      "n": 12,
+      "last": 1052.814113,
+      "p50": 1001.9932279999998,
+      "p95": 1052.814113
+    },
+    "vosk_compute_ms": {
+      "n": 14,
+      "last": 393.894843,
+      "p50": 975.245624,
+      "p95": 1212.917972
+    },
+    "tts_native_start_ms": {
+      "n": 14,
+      "last": 40.768,
+      "p50": 35.658,
+      "p95": 680.561
+    },
+    "command_to_tts_ms": {
+      "n": 3,
+      "last": 561.0,
+      "p50": 519.0,
+      "p95": 561.0
+    }
+  },
+  "privacy": {
+    "audio": false,
+    "images": false,
+    "transcripts": false,
+    "location": false,
+    "trial_timing": "attempt button to detection; not annotated acoustic latency"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "synthetic": true,
+  "voice": "Microsoft Irina Desktop",
+  "threshold": 0.88,
+  "not_live_acceptance": true,
+  "rows": [
+    {
+      "fixture": "near-nadya",
+      "expected_activation": false,
+      "activated": false,
+      "peak_score": 0.8353385329246521,
+      "passed": true,
+      "pcm_sha256": "e0858bf77d5df4d8f7703f608778ca994c2044b28e99198b195b37d3b43992a7",
+      "audio_ms": 6005.0
+    },
+    {
+      "fixture": "near-navigator",
+      "expected_activation": false,
+      "activated": false,
+      "peak_score": 0.20040848851203918,
+      "passed": true,
+      "pcm_sha256": "01c736dd9dea239f99f0d8c686518194fbfcf514c1c55f43bf649ab4fc740da2",
+      "audio_ms": 5870.0
+    },
+    {
+      "fixture": "ordinary",
+      "expected_activation": false,
+      "activated": false,
+      "peak_score": 0.7759933471679688,
+      "passed": true,
+      "pcm_sha256": "7dd6124d1bacbdf6fc0f24c4b09618bf9dd722903342de06870bc8ac7357311d",
+      "audio_ms": 7255.0
+    },
+    {
+      "fixture": "positive",
+      "expected_activation": true,
+      "activated": true,
+      "peak_score": 0.9118261933326721,
+      "passed": true,
+      "pcm_sha256": "b8e75542a26d70bab9325231b7c2a4e99f7bececd1428b065b715ddcf646d77f",
+      "audio_ms": 5995.0
+    }
+  ]
+}

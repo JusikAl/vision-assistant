@@ -53,6 +53,11 @@ def test_real_jpeg_reaches_chat_and_correlates_result():
         assert result.status_code == 200
         assert result.json()["request_id"] == fields["request_id"]
         assert result.json()["timings"]["load_ms"] == 2
+        assert result.json()["first_completed_request"] is True
+        assert result.json()["ollama_http_ms"] >= 0
+        fields = request_fields("test-warm")
+        warm = await client.post("/vlm/describe", data=fields, files={"image": ("frame.jpg", jpeg(), "image/jpeg")})
+        assert warm.json()["first_completed_request"] is False
     run_check(check, handler)
 
 

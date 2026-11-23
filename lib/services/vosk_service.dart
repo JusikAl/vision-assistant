@@ -53,7 +53,7 @@ class NativeVoskBackend implements VoskBackend {
 }
 
 class VoskService {
-  VoskService({VoskBackend? backend})
+  VoskService({VoskBackend? backend, this.timeout = const Duration(seconds: 10)})
     : _backend = backend ?? NativeVoskBackend() {
     _subscription = _backend.events.listen(
       _event,
@@ -61,6 +61,7 @@ class VoskService {
     );
   }
   final VoskBackend _backend;
+  final Duration timeout;
   late final StreamSubscription<Map<String, dynamic>> _subscription;
   Future<void>? _initialization;
   Future<void> _cleanup = Future.value();
@@ -135,15 +136,16 @@ class VoskService {
       await initialize();
       if (!isCurrent(id)) return;
       _state(VoskState.processing);
-      await _backend.start(id);
-      if (!isCurrent(id) || _result == null) return;
-      // Native listener event can arrive before the method acknowledgement.
-      if (state == VoskState.processing) _state(VoskState.listening);
-      _watchdog = Timer(const Duration(seconds: 10), () {
+      // Also covers a native start/handoff that never acknowledges the request.
+      _watchdog = Timer(timeout, () {
         if (isCurrent(id)) {
           _fail(TimeoutException('Vosk audio session timeout'));
         }
       });
+      await _backend.start(id);
+      if (!isCurrent(id) || _result == null) return;
+      // Native listener event can arrive before the method acknowledgement.
+      if (state == VoskState.processing) _state(VoskState.listening);
     } catch (error) {
       if (isCurrent(id)) _fail(error);
     }
@@ -158,10 +160,16 @@ class VoskService {
       case 'processing':
         _state(VoskState.processing);
       case 'partial':
-        final data = jsonDecode(event['raw'] as String) as Map;
-        final text = data['partial'] as String? ?? '';
-        debugPrint('VOSK PARTIAL session=$id text=$text');
-        onPartial?.call(text); // Never route a partial.
+        try {
+          final data = jsonDecode(event['raw'] as String) as Map;
+          final text = data['partial'] as String? ?? '';
+          if (const bool.fromEnvironment('VOSK_DIAGNOSTICS_ENABLED')) {
+            debugPrint('VOSK PARTIAL session=$id text=$text');
+          }
+          onPartial?.call(text); // Never route a partial.
+        } catch (error) {
+          _fail(error);
+        }
       case 'final':
         try {
           final data = jsonDecode(event['raw'] as String) as Map;
@@ -176,7 +184,9 @@ class VoskService {
             ...event,
             'raw_text': rawText,
           });
-          debugPrint('VOSK FINAL ${jsonEncode(lastMeasurement)}');
+          if (const bool.fromEnvironment('VOSK_DIAGNOSTICS_ENABLED')) {
+            debugPrint('VOSK FINAL ${jsonEncode(lastMeasurement)}');
+          }
           onMeasured?.call(lastMeasurement!);
           _watchdog?.cancel();
           final result = _result;
@@ -208,7 +218,7 @@ class VoskService {
   void _fail(Object error) {
     if (_disposed) return;
     lastError = error.toString();
-    debugPrint('VOSK ERROR $error');
+    debugPrint('VOSK ERROR code=recognition_failed');
     final result = _result;
     _result = null;
     ++_session;

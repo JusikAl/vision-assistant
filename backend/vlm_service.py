@@ -95,6 +95,7 @@ class VlmService:
         self.transport = transport
         self.jobs = {}  # request_id -> (owning LAN address, task)
         self._lock = asyncio.Lock()
+        self._completed_requests = 0
 
     async def describe(self, *, image, question, request_id, captured_at, owner):
         if self._lock.locked():
@@ -117,14 +118,20 @@ class VlmService:
                                     "num_predict": self.settings.num_predict},
                     }
                     async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds, trust_env=False) as client:
+                        ollama_started = time.perf_counter()
                         response = await client.post(self.settings.ollama_url.rstrip("/") + "/api/chat", json=payload)
+                        ollama_ms = (time.perf_counter() - ollama_started) * 1000
                         if response.status_code != 200:
                             raise HTTPException(503, UNAVAILABLE)
                         data = response.json()
                     if data.get("done") is not True or data.get("done_reason") == "length":
                         raise HTTPException(503, "Incomplete model response")
                     text = checked_description(data["message"]["content"], self.settings.max_description)
+                    # Model residency is measured separately by Ollama load_duration.
+                    first_request = self._completed_requests == 0
+                    self._completed_requests += 1
                     return {"request_id": request_id, "status": "success", "description": text,
+                            "first_completed_request": first_request, "ollama_http_ms": round(ollama_ms, 2),
                             "model": self.settings.model, "captured_at": captured_at.isoformat(),
                             "processing_ms": round((time.perf_counter() - started) * 1000, 2),
                             "preprocessing_ms": round(preprocess_ms, 2), "image_width": size[0], "image_height": size[1],

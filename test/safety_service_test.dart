@@ -46,10 +46,7 @@ void main() {
       object('Car', x: 1, width: 2),
       object('Car', x: 75),
     ]);
-    expect(
-      alerts.map((a) => a.text),
-      ['Впереди несколько автомобилей'],
-    );
+    expect(alerts.map((a) => a.text), ['Впереди несколько автомобилей']);
     expect(alerts.every((a) => a.priority == 2), isTrue);
   });
   test('class priorities and road context are distinct', () {
@@ -137,6 +134,31 @@ void main() {
     final detection = object('Car')..['distance_m'] = .5;
     expect(confirm([detection], depth: true).single.text, 'Впереди автомобиль');
   });
+  test(
+    'distance includes network age, calibrated range and critical brevity',
+    () {
+      final detection = object('Car')
+        ..addAll({
+          'distance_m': 2.5,
+          'distance_reliable': true,
+          'distance_source': 'calibrated_metric',
+          'distance_confidence': .9,
+          'distance_age_ms': 500,
+        });
+      expect(
+        SafetyService.reliableDistance(detection, frameAgeMs: 501),
+        isNull,
+      );
+      expect(SafetyService.reliableDistance(detection, frameAgeMs: 500), 2.5);
+      for (final distance in [.49, 5.01, double.nan, double.infinity]) {
+        detection['distance_m'] = distance;
+        expect(SafetyService.reliableDistance(detection), isNull);
+      }
+      detection['distance_m'] = 2.5;
+      detection['class_name'] = 'Stairs';
+      expect(confirm([detection], depth: true).single.text, 'Впереди лестница');
+    },
+  );
   test(
     'distance needs explicit reliable metric metadata, never used offline',
     () {

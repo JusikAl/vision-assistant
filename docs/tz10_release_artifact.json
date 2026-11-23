@@ -1,0 +1,13 @@
+{
+  "artifact": "build\\app\\outputs\\flutter-apk\\app-release.apk",
+  "bytes": 186715532,
+  "sha256": "0f5104f5a45e36d824c523b2b9575fef36b6e777aefd29ca7fddfc2d9e0af93e",
+  "abi": "arm64-v8a",
+  "build": "release",
+  "entrypoint": "lib/main.dart",
+  "oww_enabled": true,
+  "oww_actions_enabled": true,
+  "legacy_ptt_actions_enabled": false,
+  "offline_only_default": true,
+  "onnx_jni_r8_keep": true
+}
