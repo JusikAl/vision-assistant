@@ -1,0 +1,1563 @@
+{
+  "threshold": 0.88,
+  "miss_count": 1,
+  "positive_count": 3,
+  "miss_rate": 0.3333333333333333,
+  "false_events": 0,
+  "negative_exposure_hours": 0.038505850694444434,
+  "false_events_per_hour": 0.0,
+  "negative_count": 48,
+  "positive_speakers": [
+    "dataset_5"
+  ],
+  "misses": [
+    "train/dataset_5/dataset_5_wave3_01.wav"
+  ],
+  "false_examples": {},
+  "false_by_category": {
+    "background": {
+      "events": 0,
+      "triggered_clips": 0,
+      "hours": 0.027777777777777766,
+      "events_per_hour": 0.0
+    },
+    "near_phrase": {
+      "events": 0,
+      "triggered_clips": 0,
+      "hours": 0.003931371527777778,
+      "events_per_hour": 0.0
+    },
+    "russian_speech": {
+      "events": 0,
+      "triggered_clips": 0,
+      "hours": 0.00679670138888889,
+      "events_per_hour": 0.0
+    }
+  },
+  "miss_rate_upper_95_one_sided": 0.8646496378284161,
+  "false_events_per_hour_upper_95_one_sided": 77.7994050131766,
+  "median_delay_from_clip_end_ms": 120,
+  "dev_false_alarm_target_met_in_sample": true,
+  "peak_margin": -9.40561294555664e-05,
+  "threshold_grid": [
+    {
+      "threshold": 0.05,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 114,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 2960.5890518982287
+    },
+    {
+      "threshold": 0.06,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 114,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 2960.5890518982287
+    },
+    {
+      "threshold": 0.07,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 114,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 2960.5890518982287
+    },
+    {
+      "threshold": 0.08,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 87,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 2259.3969080275956
+    },
+    {
+      "threshold": 0.09,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 39,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 1012.8330967020256
+    },
+    {
+      "threshold": 0.1,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 27,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 701.1921438706331
+    },
+    {
+      "threshold": 0.11,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 22,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 571.341746857553
+    },
+    {
+      "threshold": 0.12,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 17,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 441.4913498444727
+    },
+    {
+      "threshold": 0.13,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 17,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 441.4913498444727
+    },
+    {
+      "threshold": 0.14,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 16,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 415.52127044185664
+    },
+    {
+      "threshold": 0.15,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 16,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 415.52127044185664
+    },
+    {
+      "threshold": 0.16,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 15,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 389.5511910392406
+    },
+    {
+      "threshold": 0.17,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 14,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 363.5811116366246
+    },
+    {
+      "threshold": 0.18,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 13,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 337.6110322340085
+    },
+    {
+      "threshold": 0.19,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 12,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 311.6409528313925
+    },
+    {
+      "threshold": 0.2,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 12,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 311.6409528313925
+    },
+    {
+      "threshold": 0.21,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 11,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 285.6708734287765
+    },
+    {
+      "threshold": 0.22,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 9,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 233.73071462354437
+    },
+    {
+      "threshold": 0.23,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 9,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 233.73071462354437
+    },
+    {
+      "threshold": 0.24,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 8,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 207.76063522092832
+    },
+    {
+      "threshold": 0.25,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 8,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 207.76063522092832
+    },
+    {
+      "threshold": 0.26,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 8,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 207.76063522092832
+    },
+    {
+      "threshold": 0.27,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 8,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 207.76063522092832
+    },
+    {
+      "threshold": 0.28,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 7,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 181.7905558183123
+    },
+    {
+      "threshold": 0.29,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.3,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.31,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.32,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.33,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.34,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.35,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.36,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 6,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 155.82047641569625
+    },
+    {
+      "threshold": 0.37,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.38,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.39,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.4,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.41,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.42,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.43,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.44,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.45,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.46,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 5,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 129.8503970130802
+    },
+    {
+      "threshold": 0.47,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 4,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 103.88031761046416
+    },
+    {
+      "threshold": 0.48,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 4,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 103.88031761046416
+    },
+    {
+      "threshold": 0.49,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 4,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 103.88031761046416
+    },
+    {
+      "threshold": 0.5,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 4,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 103.88031761046416
+    },
+    {
+      "threshold": 0.51,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 4,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 103.88031761046416
+    },
+    {
+      "threshold": 0.52,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.53,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.54,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.55,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.56,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.57,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.58,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.59,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.6,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 3,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 77.91023820784812
+    },
+    {
+      "threshold": 0.61,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.62,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.63,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.64,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.65,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.66,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.67,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.68,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.69,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.7,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.71,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.72,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.73,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.74,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.75,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.76,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.77,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.78,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.79,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 2,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 51.94015880523208
+    },
+    {
+      "threshold": 0.8,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.81,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.82,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.83,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.84,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.85,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.86,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.87,
+      "miss_count": 0,
+      "positive_count": 3,
+      "miss_rate": 0.0,
+      "false_events": 1,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 25.97007940261604
+    },
+    {
+      "threshold": 0.88,
+      "miss_count": 1,
+      "positive_count": 3,
+      "miss_rate": 0.3333333333333333,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.89,
+      "miss_count": 2,
+      "positive_count": 3,
+      "miss_rate": 0.6666666666666666,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.9,
+      "miss_count": 2,
+      "positive_count": 3,
+      "miss_rate": 0.6666666666666666,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.91,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.92,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.93,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.94,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.95,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.96,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.97,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.98,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    },
+    {
+      "threshold": 0.99,
+      "miss_count": 3,
+      "positive_count": 3,
+      "miss_rate": 1.0,
+      "false_events": 0,
+      "negative_exposure_hours": 0.038505850694444434,
+      "false_events_per_hour": 0.0
+    }
+  ],
+  "best_zero_miss_point": {
+    "threshold": 0.87,
+    "miss_count": 0,
+    "positive_count": 3,
+    "miss_rate": 0.0,
+    "false_events": 1,
+    "negative_exposure_hours": 0.038505850694444434,
+    "false_events_per_hour": 25.97007940261604
+  },
+  "role": "dev",
+  "epoch": 3,
+  "model_sha256": "bb3bcbed762348052e5df5211497ae6a3b9ec1b1697be5b0d7565b30423f2fff",
+  "cooldown_hops": 19,
+  "hop_samples": 1280,
+  "clips": [
+    {
+      "clip": "train/dataset_5/dataset_5_wave1_01.wav",
+      "category": "wake_phrase",
+      "group": "dataset_5",
+      "duration_s": 0.88,
+      "peak_score": 0.9068799614906311,
+      "peak_hop": 13,
+      "peak_before_tail": 0.6974737644195557,
+      "event_hops": [
+        11
+      ],
+      "first_delay_from_clip_end_ms": 80
+    },
+    {
+      "clip": "review/train/dataset_5/dataset_5_wave2_01.wav",
+      "category": "wake_phrase",
+      "group": "dataset_5",
+      "duration_s": 1.36,
+      "peak_score": 0.8895743489265442,
+      "peak_hop": 19,
+      "peak_before_tail": 0.7682048082351685,
+      "event_hops": [
+        18
+      ],
+      "first_delay_from_clip_end_ms": 160
+    },
+    {
+      "clip": "train/dataset_5/dataset_5_wave3_01.wav",
+      "category": "wake_phrase",
+      "group": "dataset_5",
+      "duration_s": 1.02,
+      "peak_score": 0.8709805011749268,
+      "peak_hop": 13,
+      "peak_before_tail": 0.8431805372238159,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-125929-A-40",
+      "category": "background",
+      "group": "freesound:125929",
+      "duration_s": 5.0,
+      "peak_score": 0.08391585946083069,
+      "peak_hop": 51,
+      "peak_before_tail": 0.08391585946083069,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-149294-A-41",
+      "category": "background",
+      "group": "freesound:149294",
+      "duration_s": 5.0,
+      "peak_score": 0.36898618936538696,
+      "peak_hop": 37,
+      "peak_before_tail": 0.36898618936538696,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-157297-A-21",
+      "category": "background",
+      "group": "freesound:157297",
+      "duration_s": 5.0,
+      "peak_score": 0.09110856056213379,
+      "peak_hop": 28,
+      "peak_before_tail": 0.09110856056213379,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-161127-A-10",
+      "category": "background",
+      "group": "freesound:161127",
+      "duration_s": 5.0,
+      "peak_score": 0.08105280995368958,
+      "peak_hop": 25,
+      "peak_before_tail": 0.08105280995368958,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-164021-A-1",
+      "category": "background",
+      "group": "freesound:164021",
+      "duration_s": 5.0,
+      "peak_score": 0.08668768405914307,
+      "peak_hop": 29,
+      "peak_before_tail": 0.08668768405914307,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-164661-A-12",
+      "category": "background",
+      "group": "freesound:164661",
+      "duration_s": 5.0,
+      "peak_score": 0.08262354135513306,
+      "peak_hop": 45,
+      "peak_before_tail": 0.08262354135513306,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-165823-B-41",
+      "category": "background",
+      "group": "freesound:165823",
+      "duration_s": 5.0,
+      "peak_score": 0.08412429690361023,
+      "peak_hop": 12,
+      "peak_before_tail": 0.08412429690361023,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-166661-A-10",
+      "category": "background",
+      "group": "freesound:166661",
+      "duration_s": 5.0,
+      "peak_score": 0.08137023448944092,
+      "peak_hop": 31,
+      "peak_before_tail": 0.08137023448944092,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-167063-A-11",
+      "category": "background",
+      "group": "freesound:167063",
+      "duration_s": 5.0,
+      "peak_score": 0.08227118849754333,
+      "peak_hop": 23,
+      "peak_before_tail": 0.08227118849754333,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-167077-B-20",
+      "category": "background",
+      "group": "freesound:167077",
+      "duration_s": 5.0,
+      "peak_score": 0.7989225387573242,
+      "peak_hop": 34,
+      "peak_before_tail": 0.7989225387573242,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-171519-A-21",
+      "category": "background",
+      "group": "freesound:171519",
+      "duration_s": 5.0,
+      "peak_score": 0.5164006352424622,
+      "peak_hop": 13,
+      "peak_before_tail": 0.5164006352424622,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-175000-A-40",
+      "category": "background",
+      "group": "freesound:175000",
+      "duration_s": 5.0,
+      "peak_score": 0.08121305704116821,
+      "peak_hop": 12,
+      "peak_before_tail": 0.08121305704116821,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-181563-A-12",
+      "category": "background",
+      "group": "freesound:181563",
+      "duration_s": 5.0,
+      "peak_score": 0.08226928114891052,
+      "peak_hop": 44,
+      "peak_before_tail": 0.08226928114891052,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-181865-A-38",
+      "category": "background",
+      "group": "freesound:181865",
+      "duration_s": 5.0,
+      "peak_score": 0.08291012048721313,
+      "peak_hop": 27,
+      "peak_before_tail": 0.08291012048721313,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-183487-A-1",
+      "category": "background",
+      "group": "freesound:183487",
+      "duration_s": 5.0,
+      "peak_score": 0.10746204853057861,
+      "peak_hop": 29,
+      "peak_before_tail": 0.10746204853057861,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-192236-A-0",
+      "category": "background",
+      "group": "freesound:192236",
+      "duration_s": 5.0,
+      "peak_score": 0.13194742798805237,
+      "peak_hop": 54,
+      "peak_before_tail": 0.13194742798805237,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-194711-A-38",
+      "category": "background",
+      "group": "freesound:194711",
+      "duration_s": 5.0,
+      "peak_score": 0.08420577645301819,
+      "peak_hop": 23,
+      "peak_before_tail": 0.08420577645301819,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-194754-A-0",
+      "category": "background",
+      "group": "freesound:194754",
+      "duration_s": 5.0,
+      "peak_score": 0.0896015465259552,
+      "peak_hop": 13,
+      "peak_before_tail": 0.0896015465259552,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-204618-A-11",
+      "category": "background",
+      "group": "freesound:204618",
+      "duration_s": 5.0,
+      "peak_score": 0.08296465873718262,
+      "peak_hop": 46,
+      "peak_before_tail": 0.08296465873718262,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "esc10_4-59579-B-20",
+      "category": "background",
+      "group": "freesound:59579",
+      "duration_s": 5.0,
+      "peak_score": 0.10268193483352661,
+      "peak_hop": 15,
+      "peak_before_tail": 0.10268193483352661,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_01",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.068125,
+      "peak_score": 0.1897588074207306,
+      "peak_hop": 11,
+      "peak_before_tail": 0.1897588074207306,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_02",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.0216875,
+      "peak_score": 0.09286552667617798,
+      "peak_hop": 10,
+      "peak_before_tail": 0.09286552667617798,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_03",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.091375,
+      "peak_score": 0.11105555295944214,
+      "peak_hop": 13,
+      "peak_before_tail": 0.11105555295944214,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_04",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.1494375,
+      "peak_score": 0.6045908331871033,
+      "peak_hop": 14,
+      "peak_before_tail": 0.6045908331871033,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_05",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.2306875,
+      "peak_score": 0.23109787702560425,
+      "peak_hop": 11,
+      "peak_before_tail": 0.23109787702560425,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_06",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.195875,
+      "peak_score": 0.17609667778015137,
+      "peak_hop": 10,
+      "peak_before_tail": 0.17609667778015137,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_07",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.2190625,
+      "peak_score": 0.20790830254554749,
+      "peak_hop": 15,
+      "peak_before_tail": 0.20790830254554749,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_08",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.0565625,
+      "peak_score": 0.1585848033428192,
+      "peak_hop": 10,
+      "peak_before_tail": 0.1585848033428192,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_09",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.0565625,
+      "peak_score": 0.2186572253704071,
+      "peak_hop": 11,
+      "peak_before_tail": 0.2186572253704071,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_10",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.161,
+      "peak_score": 0.8710745573043823,
+      "peak_hop": 11,
+      "peak_before_tail": 0.8710745573043823,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_11",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.4396875,
+      "peak_score": 0.460558146238327,
+      "peak_hop": 15,
+      "peak_before_tail": 0.460558146238327,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "near_dev_12",
+      "category": "near_phrase",
+      "group": "piper:dmitri",
+      "duration_s": 1.462875,
+      "peak_score": 0.27790457010269165,
+      "peak_hop": 10,
+      "peak_before_tail": 0.27790457010269165,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1264931",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.2419375,
+      "peak_score": 0.09747916460037231,
+      "peak_hop": 15,
+      "peak_before_tail": 0.09747916460037231,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1265021",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.346375,
+      "peak_score": 0.09194082021713257,
+      "peak_hop": 12,
+      "peak_before_tail": 0.09194082021713257,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1265060",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 2.2606875,
+      "peak_score": 0.21686580777168274,
+      "peak_hop": 20,
+      "peak_before_tail": 0.21686580777168274,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1265067",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.659875,
+      "peak_score": 0.16452190279960632,
+      "peak_hop": 11,
+      "peak_before_tail": 0.16452190279960632,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1265789",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.450875,
+      "peak_score": 0.09328275918960571,
+      "peak_hop": 16,
+      "peak_before_tail": 0.09328275918960571,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1265833",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.712125,
+      "peak_score": 0.10109299421310425,
+      "peak_hop": 19,
+      "peak_before_tail": 0.10109299421310425,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1265978",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.3725,
+      "peak_score": 0.09305059909820557,
+      "peak_hop": 12,
+      "peak_before_tail": 0.09305059909820557,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1265991",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.346375,
+      "peak_score": 0.10360965132713318,
+      "peak_hop": 13,
+      "peak_before_tail": 0.10360965132713318,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1266004",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.503125,
+      "peak_score": 0.11059063673019409,
+      "peak_hop": 17,
+      "peak_before_tail": 0.11059063673019409,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1267633",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.7905,
+      "peak_score": 0.09740281105041504,
+      "peak_hop": 11,
+      "peak_before_tail": 0.09740281105041504,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1267870",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.346375,
+      "peak_score": 0.10556486248970032,
+      "peak_hop": 10,
+      "peak_before_tail": 0.10556486248970032,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1270143",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.2941875,
+      "peak_score": 0.09751781821250916,
+      "peak_hop": 14,
+      "peak_before_tail": 0.09751781821250916,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1274766",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.346375,
+      "peak_score": 0.09249207377433777,
+      "peak_hop": 14,
+      "peak_before_tail": 0.09249207377433777,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1274834",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.2941875,
+      "peak_score": 0.09208551049232483,
+      "peak_hop": 15,
+      "peak_before_tail": 0.09208551049232483,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1274990",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.84275,
+      "peak_score": 0.2824728190898895,
+      "peak_hop": 10,
+      "peak_before_tail": 0.2824728190898895,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    },
+    {
+      "clip": "tatoeba_1283242",
+      "category": "russian_speech",
+      "group": "tatoeba:EugeneGS",
+      "duration_s": 1.659875,
+      "peak_score": 0.11098307371139526,
+      "peak_hop": 18,
+      "peak_before_tail": 0.11098307371139526,
+      "event_hops": [],
+      "first_delay_from_clip_end_ms": null
+    }
+  ],
+  "dev_with_negative_tail": {
+    "threshold": 0.88,
+    "miss_count": 1,
+    "positive_count": 3,
+    "miss_rate": 0.3333333333333333,
+    "false_events": 0,
+    "negative_exposure_hours": 0.038505850694444434,
+    "false_events_per_hour": 0.0,
+    "negative_count": 48,
+    "positive_speakers": [
+      "dataset_5"
+    ],
+    "misses": [
+      "train/dataset_5/dataset_5_wave3_01.wav"
+    ],
+    "false_examples": {},
+    "false_by_category": {
+      "background": {
+        "events": 0,
+        "triggered_clips": 0,
+        "hours": 0.027777777777777766,
+        "events_per_hour": 0.0
+      },
+      "near_phrase": {
+        "events": 0,
+        "triggered_clips": 0,
+        "hours": 0.003931371527777778,
+        "events_per_hour": 0.0
+      },
+      "russian_speech": {
+        "events": 0,
+        "triggered_clips": 0,
+        "hours": 0.00679670138888889,
+        "events_per_hour": 0.0
+      }
+    },
+    "miss_rate_upper_95_one_sided": 0.8646496378284161,
+    "false_events_per_hour_upper_95_one_sided": 77.7994050131766,
+    "median_delay_from_clip_end_ms": 120
+  },
+  "dev_without_positive_tail": {
+    "threshold": 0.88,
+    "miss_count": 3,
+    "positive_count": 3,
+    "miss_rate": 1.0,
+    "false_events": 0,
+    "negative_exposure_hours": 0.038505850694444434,
+    "false_events_per_hour": 0.0,
+    "negative_count": 48,
+    "positive_speakers": [
+      "dataset_5"
+    ],
+    "misses": [
+      "train/dataset_5/dataset_5_wave1_01.wav",
+      "review/train/dataset_5/dataset_5_wave2_01.wav",
+      "train/dataset_5/dataset_5_wave3_01.wav"
+    ],
+    "false_examples": {},
+    "false_by_category": {
+      "background": {
+        "events": 0,
+        "triggered_clips": 0,
+        "hours": 0.027777777777777766,
+        "events_per_hour": 0.0
+      },
+      "near_phrase": {
+        "events": 0,
+        "triggered_clips": 0,
+        "hours": 0.003931371527777778,
+        "events_per_hour": 0.0
+      },
+      "russian_speech": {
+        "events": 0,
+        "triggered_clips": 0,
+        "hours": 0.00679670138888889,
+        "events_per_hour": 0.0
+      }
+    },
+    "miss_rate_upper_95_one_sided": 1.0,
+    "false_events_per_hour_upper_95_one_sided": 77.7994050131766,
+    "median_delay_from_clip_end_ms": null
+  },
+  "onnx_matches_openwakeword_on_dev": true
+}

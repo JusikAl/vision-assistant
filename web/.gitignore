@@ -1,0 +1,10 @@
+.venv/
+.env
+.postgres*/
+media/
+staticfiles/
+__pycache__/
+*.pyc
+*.log
+.coverage
+test-artifacts/

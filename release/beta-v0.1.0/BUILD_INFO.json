@@ -1,0 +1,110 @@
+{
+  "application_id": "com.example.camera",
+  "version_code": 9,
+  "version_name": "0.1.0-beta.1",
+  "min_sdk": 26,
+  "target_sdk": 36,
+  "abis": [
+    "arm64-v8a"
+  ],
+  "apk_bytes": 116905376,
+  "apk_sha256": "fae543784c3173ed02f79909c04fd538dc230ae0f74633e0148042b35f97ad88",
+  "certificate_sha256": "35e2a756b7ba99137a2ab21e33e379fec7d57d52094788b70c732e1b6eb60ef8",
+  "entrypoint_build_argument": "lib/main.dart",
+  "features": {
+    "OFFLINE_ONLY": true,
+    "OWW_ENABLED": true,
+    "OWW_ACTIONS_ENABLED": true,
+    "VOSK_ACTIONS_ENABLED": false,
+    "VOSK_DIAGNOSTICS_ENABLED": false
+  },
+  "packaged_models_verified": {
+    "melspectrogram.onnx": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
+    "embedding_model.onnx": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
+    "hey_navi.onnx": "bb3bcbed762348052e5df5211497ae6a3b9ec1b1697be5b0d7565b30423f2fff",
+    "yolo11n_rod.tflite": "81e210968f0706d1fc1d78ab43ab4cc1e491a4a11eb7b691f3c1e7a4768f6386"
+  },
+  "vosk_manifest_files_verified": 15,
+  "runtime_configuration_absolute_paths": [],
+  "native_libraries": [
+    {
+      "library": "lib/arm64-v8a/libapp.so",
+      "load_segment_alignment": [
+        65536,
+        65536,
+        65536
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libflutter.so",
+      "load_segment_alignment": [
+        65536,
+        65536,
+        65536
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libimage_processing_util_jni.so",
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libjnidispatch.so",
+      "load_segment_alignment": [
+        16384,
+        16384
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libonnxruntime.so",
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libonnxruntime4j_jni.so",
+      "load_segment_alignment": [
+        16384,
+        16384
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libsurface_util_jni.so",
+      "load_segment_alignment": [
+        16384,
+        16384
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libtensorflowlite_gpu_jni.so",
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libtensorflowlite_jni.so",
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    {
+      "library": "lib/arm64-v8a/libvosk.so",
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ]
+    }
+  ],
+  "all_native_load_segments_16k_aligned": true
+}

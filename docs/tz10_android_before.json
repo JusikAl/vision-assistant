@@ -1,0 +1,119 @@
+{
+  "synthetic_speech_evidence": true,
+  "camera_metrics_source": "real NV21 camera -> local YOLO result, Dart callback anchors",
+  "tts_onset": "native start callback; not acoustic ground truth",
+  "baseline": {
+    "oww_enabled": false,
+    "real_camera_to_yolo_ms": {
+      "n": 71,
+      "p50": 201.916,
+      "p95": 580.445
+    },
+    "yolo_inference_ms": {
+      "n": 71,
+      "p50": 190.253,
+      "p95": 561.231
+    },
+    "frames": 71,
+    "window_ms": 20009,
+    "synthetic_safety_ms": {
+      "camera_to_yolo_ms": {
+        "n": 8,
+        "p50": 188.177,
+        "p95": 188.177
+      },
+      "yolo_to_confirmation_ms": {
+        "n": 8,
+        "p50": 152.055,
+        "p95": 153.145
+      },
+      "confirmation_to_tts_ms": {
+        "n": 8,
+        "p50": 312.956,
+        "p95": 357.565
+      },
+      "camera_to_tts_ms": {
+        "n": 8,
+        "p50": 653.546,
+        "p95": 697.797
+      }
+    }
+  },
+  "oww": {
+    "oww_enabled": true,
+    "real_camera_to_yolo_ms": {
+      "n": 68,
+      "p50": 239.26,
+      "p95": 460.453
+    },
+    "yolo_inference_ms": {
+      "n": 68,
+      "p50": 224.56,
+      "p95": 449.109
+    },
+    "frames": 68,
+    "window_ms": 20009,
+    "synthetic_safety_ms": {
+      "camera_to_yolo_ms": {
+        "n": 8,
+        "p50": 247.625,
+        "p95": 247.625
+      },
+      "yolo_to_confirmation_ms": {
+        "n": 8,
+        "p50": 151.412,
+        "p95": 154.207
+      },
+      "confirmation_to_tts_ms": {
+        "n": 8,
+        "p50": 300.538,
+        "p95": 496.583
+      },
+      "camera_to_tts_ms": {
+        "n": 8,
+        "p50": 699.826,
+        "p95": 895.608
+      }
+    }
+  },
+  "vlm": {
+    "state": "idle",
+    "duplicate_rejected": true,
+    "camera_continued": true,
+    "measurement": {
+      "request_id": "vlm-1795410294450441-3",
+      "status": "success",
+      "description": "На снимке видна часть интерьера комнаты с большим зеркалом, отражающим лестницу и часть мебели. Слева от зеркала находится светлый шкаф с дверцами, а справа — тёмная тканевая штора. В комнате также виден черный рюкзак и часть офисного стула.",
+      "first_completed_request": false,
+      "ollama_http_ms": 2048.18,
+      "model": "qwen3-vl:2b-instruct",
+      "captured_at": "2026-11-23T05:04:54.484629+00:00",
+      "processing_ms": 2196.98,
+      "preprocessing_ms": 2.61,
+      "image_width": 360,
+      "image_height": 640,
+      "timings": {
+        "load_ms": 5.3,
+        "prompt_eval_ms": 1076.86,
+        "eval_ms": 804.71,
+        "total_ms": 2036.95
+      },
+      "client_transport": {
+        "multipart_prepare_ms": 0.3,
+        "request_to_headers_ms": 2247.785,
+        "response_body_ms": 10.967
+      },
+      "http_ms": 2260.03,
+      "capture_preprocessing_ms": 299.64,
+      "frame_acquisition_ms": 34.163,
+      "jpeg_bytes": 31521,
+      "full_response_ms": 2594.239,
+      "tts_queued_at": "2026-11-23T05:04:57.044838Z",
+      "tts_queue_ms": 2057.26,
+      "tts_native_start_ms": 1064.234,
+      "tts_queue_and_speech_ms": 19834.151
+    }
+  },
+  "wake_listening_at_end": false,
+  "passed": true
+}

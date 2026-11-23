@@ -18,7 +18,7 @@ class _Speech {
   final Object? owner;
   final bool Function()? isCurrent;
   final bool remember;
-  final String text;
+  String text;
   final DateTime createdAt;
   final SafetyAlert? alert;
   final done = Completer<void>();
@@ -57,6 +57,8 @@ class SafetyTtsService {
   bool Function(int priority)? deferAlert;
   double? lastResponseMs, lastObstacleToSpeechMs;
   void Function(double responseMs, double? obstacleMs)? onSpeechStarted;
+  void Function(Map<String, double> metrics)? onLatencyMeasured;
+  void Function(Object? owner, Map<String, double> metrics)? onMessageStarted;
   DateTime? _speakRequestedAt;
   final Map<String, DateTime> _confirmedAt = {};
   final Map<String, DateTime> _failedUntil = {};
@@ -67,6 +69,7 @@ class SafetyTtsService {
 
   bool get enabled => _enabled;
   bool get isSpeaking => _active != null;
+  bool get isWarning => _active?.alert != null;
   String get currentText => _active?.text ?? '';
   String lastSpokenText = '';
   bool offlineVoiceReady = false;
@@ -115,6 +118,13 @@ class SafetyTtsService {
         }
       }
       final alert = active.alert;
+      if (alert == null) {
+        onMessageStarted?.call(active.owner, {
+          'tts_queue_ms':
+              now.difference(active.createdAt).inMicroseconds / 1000,
+          'tts_native_start_ms': ?lastResponseMs,
+        });
+      }
       if (alert != null &&
           alert.confirmedAt != null &&
           alert.firstResultAt != null &&
@@ -127,6 +137,25 @@ class SafetyTtsService {
           'camera_to_tts_ms=${now.difference(alert.firstCameraAt!).inMicroseconds / 1000} '
           'evidence_age_at_tts_ms=${now.difference(alert.observedAt).inMicroseconds / 1000}',
         );
+        // Collect first announcements separately from cooldown repeats.
+        if (!repeat) {
+          onLatencyMeasured?.call({
+            'camera_to_yolo_ms':
+                alert.firstResultAt!
+                    .difference(alert.firstCameraAt!)
+                    .inMicroseconds /
+                1000,
+            'yolo_to_confirmation_ms':
+                alert.confirmedAt!
+                    .difference(alert.firstResultAt!)
+                    .inMicroseconds /
+                1000,
+            'confirmation_to_tts_ms':
+                now.difference(alert.confirmedAt!).inMicroseconds / 1000,
+            'camera_to_tts_ms':
+                now.difference(alert.firstCameraAt!).inMicroseconds / 1000,
+          });
+        }
       }
       if (lastResponseMs != null) {
         onSpeechStarted?.call(lastResponseMs!, lastObstacleToSpeechMs);
@@ -361,7 +390,7 @@ class SafetyTtsService {
 
         debugPrint(
           'TTS ${job.alert == null ? 'COMMAND' : 'WARNING'} '
-          'priority=${job.priority}: ${job.text}',
+          'priority=${job.priority}',
         );
         final watch = Stopwatch()..start();
         try {
@@ -378,6 +407,13 @@ class SafetyTtsService {
             continue;
           }
           _speakRequestedAt = _clock();
+          final distanceExpiry = job.alert?.distanceValidUntil;
+          if (distanceExpiry != null &&
+              !distanceExpiry.isAfter(
+                _clock().add(const Duration(milliseconds: 250)),
+              )) {
+            job.text = job.alert!.qualitativeText ?? job.text;
+          }
           final result = await Future.any<dynamic>([
             _tts.speak(job.text),
             job.cancelled.future.then((_) => 0),

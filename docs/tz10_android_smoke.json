@@ -1,0 +1,138 @@
+{
+  "synthetic_speech_evidence": true,
+  "camera_metrics_source": "real NV21 camera -> local YOLO result, Dart callback anchors",
+  "tts_onset": "native start callback; not acoustic ground truth",
+  "baseline": {
+    "oww_enabled": false,
+    "real_camera_to_yolo_ms": {
+      "n": 73,
+      "p50": 210.882,
+      "p95": 421.02
+    },
+    "yolo_inference_ms": {
+      "n": 73,
+      "p50": 197.181,
+      "p95": 414.357
+    },
+    "frames": 73,
+    "window_ms": 20002,
+    "synthetic_safety_ms": {
+      "camera_to_yolo_ms": {
+        "n": 8,
+        "p50": 332.32,
+        "p95": 332.32
+      },
+      "yolo_to_confirmation_ms": {
+        "n": 8,
+        "p50": 151.278,
+        "p95": 151.9
+      },
+      "confirmation_to_tts_ms": {
+        "n": 8,
+        "p50": 322.536,
+        "p95": 785.631
+      },
+      "camera_to_tts_ms": {
+        "n": 8,
+        "p50": 805.966,
+        "p95": 1268.913
+      }
+    }
+  },
+  "oww": {
+    "oww_enabled": true,
+    "real_camera_to_yolo_ms": {
+      "n": 83,
+      "p50": 201.821,
+      "p95": 292.338
+    },
+    "yolo_inference_ms": {
+      "n": 83,
+      "p50": 189.693,
+      "p95": 279.697
+    },
+    "frames": 83,
+    "window_ms": 20002,
+    "synthetic_safety_ms": {
+      "camera_to_yolo_ms": {
+        "n": 8,
+        "p50": 163.776,
+        "p95": 163.776
+      },
+      "yolo_to_confirmation_ms": {
+        "n": 8,
+        "p50": 151.631,
+        "p95": 152.246
+      },
+      "confirmation_to_tts_ms": {
+        "n": 8,
+        "p50": 301.75,
+        "p95": 487.055
+      },
+      "camera_to_tts_ms": {
+        "n": 8,
+        "p50": 617.157,
+        "p95": 802.691
+      }
+    }
+  },
+  "vlm": {
+    "state": "idle",
+    "duplicate_rejected": true,
+    "camera_continued": true,
+    "camera_during_vlm": {
+      "capturing": {
+        "n": 1,
+        "p50": 165.549,
+        "p95": 165.549
+      },
+      "processing": {
+        "n": 8,
+        "p50": 209.473,
+        "p95": 476.376,
+        "fps": 3.410923726872719
+      },
+      "speaking": {
+        "n": 60,
+        "p50": 209.788,
+        "p95": 495.746,
+        "fps": 3.5324307074800116
+      }
+    },
+    "measurement": {
+      "request_id": "vlm-1795410686034583-3",
+      "status": "success",
+      "description": "На снимке видна часть интерьера комнаты, включая деревянный шкаф с зеркалом, отражающим лестницу и люстру. Слева от зеркала находится черный рюкзак и офисное кресло. В правом нижнем углу виден фрагмент тёмного шторного материала.",
+      "first_completed_request": false,
+      "ollama_http_ms": 1922.99,
+      "model": "qwen3-vl:2b-instruct",
+      "captured_at": "2026-11-23T05:11:25.835776+00:00",
+      "processing_ms": 2081.77,
+      "preprocessing_ms": 2.57,
+      "image_width": 360,
+      "image_height": 640,
+      "timings": {
+        "load_ms": 6.12,
+        "prompt_eval_ms": 986.16,
+        "eval_ms": 767.07,
+        "total_ms": 1913.39
+      },
+      "client_transport": {
+        "multipart_prepare_ms": 0.221,
+        "request_to_headers_ms": 2104.195,
+        "response_body_ms": 0.882
+      },
+      "http_ms": 2106.425,
+      "capture_preprocessing_ms": 311.317,
+      "frame_acquisition_ms": 11.644,
+      "jpeg_bytes": 33198,
+      "full_response_ms": 2429.553,
+      "tts_queued_at": "2026-11-23T05:11:28.464255Z",
+      "tts_queue_ms": 1184.529,
+      "tts_native_start_ms": 998.859,
+      "tts_queue_and_speech_ms": 17358.815
+    }
+  },
+  "wake_listening_at_end": true,
+  "passed": true
+}

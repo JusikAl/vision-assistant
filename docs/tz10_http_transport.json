@@ -1,0 +1,27 @@
+{
+  "request_id": "tz10-http-1795411104567387",
+  "status": "success",
+  "description": "На снимке видны ровные, вертикальные полосы, которые могут быть частью структуры, например, лестницы или перекрытия. Слева и справа от центра расположены горизонтальные полосы, которые могут быть частью структуры или текстуры. Видимые объекты не содержат людей, дверей или других заметных деталей.",
+  "first_completed_request": false,
+  "ollama_http_ms": 1576.76,
+  "model": "qwen3-vl:2b-instruct",
+  "captured_at": "2026-11-23T05:18:24.567387+00:00",
+  "processing_ms": 1837.84,
+  "preprocessing_ms": 7.11,
+  "image_width": 640,
+  "image_height": 640,
+  "timings": {
+    "load_ms": 12.82,
+    "prompt_eval_ms": 96.81,
+    "eval_ms": 1061.57,
+    "total_ms": 1568.18
+  },
+  "client_transport": {
+    "multipart_prepare_ms": 12.686,
+    "request_to_headers_ms": 1940.786,
+    "request_body_stream_ms": 9.073,
+    "body_to_headers_ms": 1846.49,
+    "response_body_ms": 5.953
+  },
+  "abort_honored": true
+}

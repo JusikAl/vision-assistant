@@ -1,0 +1,13 @@
+{
+    "mobile_data_restored":  "0",
+    "wifi_before":  "1",
+    "complete":  true,
+    "native_start_callbacks":  1,
+    "passed":  true,
+    "wifi_restored":  "1",
+    "synthetic":  true,
+    "mobile_data_during":  "0",
+    "completed_utterances":  1,
+    "mobile_data_before":  "0",
+    "wifi_during":  "0"
+}

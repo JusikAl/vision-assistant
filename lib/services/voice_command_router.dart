@@ -3,6 +3,8 @@ import 'voice_command_parser.dart';
 /// One final result per current PTT session. No substring or fuzzy matching.
 class VoiceCommandRouter {
   int? _session, _consumed;
+  String? lastRejection;
+  VoiceCommand primaryCandidate = VoiceCommand.unknown;
   void begin(int session) {
     _session = session;
     _consumed = null;
@@ -32,15 +34,23 @@ class VoiceCommandRouter {
     required bool isFinal,
     Iterable<String> alternatives = const [],
   }) {
+    lastRejection = null;
+    primaryCandidate = VoiceCommand.unknown;
     if (!isFinal || session != _session || _consumed == session) {
+      lastRejection = 'invalid_session';
       return VoiceCommand.unknown;
     }
     _consumed = session;
     final command = phrases[VoiceCommandParser.normalize(raw)];
-    if (command == null ||
-        alternatives.any(
-          (text) => phrases[VoiceCommandParser.normalize(text)] != command,
-        )) {
+    primaryCandidate = command ?? VoiceCommand.unknown;
+    if (command == null) {
+      lastRejection = 'primary_unknown';
+      return VoiceCommand.unknown;
+    }
+    if (alternatives.any(
+      (text) => phrases[VoiceCommandParser.normalize(text)] != command,
+    )) {
+      lastRejection = 'alternatives_conflict';
       return VoiceCommand.unknown;
     }
     return command;

@@ -11,6 +11,10 @@ import 'package:flutter/services.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'app_config.dart';
+import 'object_labels.dart';
+import 'wake_word_service.dart';
+import 'services/beta_diagnostics.dart';
+import 'beta_diagnostics_page.dart';
 import 'safety_tts_service.dart';
 import 'services/detection_mode_manager.dart';
 import 'services/local_yolo_service.dart';
@@ -209,7 +213,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     'OFFLINE_ONLY',
     defaultValue: true,
   );
-  String _offlineModelStatus = 'loading';
+  String _offlineModelStatus = 'загрузка';
   int _session = 0;
   Stopwatch? _detectStartup;
   bool _awaitingFirstResult = false;
@@ -219,7 +223,61 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   double offlinePostprocessMs = 0;
 
   final _performance = PerformanceReport();
+  final BetaDiagnostics _beta = BetaDiagnostics();
+  Timer? _wakeRetry;
+  int _wakeRetries = 0;
   bool _speechOwnsAudio = false;
+  static const _wakeEnabled = bool.fromEnvironment(
+    'OWW_ENABLED',
+    defaultValue: true,
+  );
+  final WakeWordService _wake = WakeWordService();
+  bool _foreground = true;
+  bool _wakeDiagnosticsSuspended = false;
+  Timer? _wakeResume;
+
+  void _resumeWake() {
+    _wakeResume?.cancel();
+    if (!_wakeEnabled ||
+        _wakeDiagnosticsSuspended ||
+        !_foreground ||
+        !mounted ||
+        _speechOwnsAudio ||
+        processingVoiceCommand) {
+      return;
+    }
+    // Acoustic tail guard after TTS. The native frontend resets and warms up.
+    _wakeResume = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted ||
+          _wakeDiagnosticsSuspended ||
+          !_foreground ||
+          _speechOwnsAudio ||
+          processingVoiceCommand) {
+        return;
+      }
+      unawaited(
+        _wake.start(
+          onDetected: () => activateVoiceCommand(fromWake: true),
+          onError: (error) {
+            debugPrint('OWW ERROR code=activation_unavailable');
+            _beta.count('wake_errors');
+            _beta.error(
+              'oww',
+              _wake.retryableError ? 'audio_failed' : 'init_failed',
+            );
+            if (_wake.retryableError &&
+                _wakeRetries < 3 &&
+                _foreground &&
+                mounted) {
+              final delay = [1, 2, 5][_wakeRetries++];
+              _wakeRetry?.cancel();
+              _wakeRetry = Timer(Duration(seconds: delay), _resumeWake);
+            }
+          },
+        ),
+      );
+    });
+  }
 
   final SafetyTtsService _safetyTts = SafetyTtsService();
   late final VlmService _vlm = VlmService(
@@ -230,11 +288,13 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     cancelSpeech: _safetyTts.cancelMessage,
   );
   Completer<VlmFrame>? _vlmFrameRequest;
+  CameraImage? _latestVlmFrame;
+  DateTime? _latestVlmFrameAt, _vlmRequestedAt;
   int _vlmCaptureEpoch = 0;
   String _vlmCameraMessage = '';
 
-  // Live acceptance failed (negative/silence false activations). Production
-  // retains manual actions; explicit opt-in is for further controlled testing.
+  // Legacy manual Vosk actions remain opt-in after earlier live false positives.
+  // Wake-gated sessions use their own feature flag and the same strict router.
   static const _voiceActionsAccepted = bool.fromEnvironment(
     'VOSK_ACTIONS_ENABLED',
     defaultValue: false,
@@ -278,7 +338,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   double cameraToResultMs = 0;
   bool depthEnabled = false;
 
-  String status = 'Initializing camera';
+  String status = 'Подготовка камеры';
   String lastSafetyWarning = '';
 
   List<dynamic> detections = [];
@@ -317,17 +377,72 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
     WidgetsBinding.instance.addObserver(this);
     _performance.start();
+    unawaited(
+      BetaPlatform()
+          .metadata()
+          .then((data) {
+            if (mounted) _beta.configure(data);
+          })
+          .catchError((Object _) {}),
+    );
+    _beta.status('mode', 'stopped');
+    _wake.onActivation = _beta.wakeDetected;
+    _wake.onSignalMeasured = (peak, rms) {
+      _beta.metric('oww_score_peak', peak);
+      _beta.metric('microphone_rms', rms);
+    };
+    _wake.onChanged = () {
+      if (!mounted) return;
+      _beta.status(
+        'oww',
+        _wake.lastError != null
+            ? 'error'
+            : _wake.isListening
+            ? 'listening'
+            : !_foreground || _speechOwnsAudio
+            ? 'idle'
+            : processingVoiceCommand
+            ? 'handoff'
+            : 'loading',
+      );
+      setState(() {});
+    };
+    _wake.onInferenceMeasured = (ms) {
+      _performance.record('oww_inference_ms', ms);
+      _beta.metric('oww_inference_ms', ms);
+    };
+    if (_wakeEnabled) {
+      unawaited(
+        _vosk.initialize().then((_) => _resumeWake()).catchError((
+          Object error,
+        ) {
+          debugPrint('OWW VOSK INIT: $error');
+        }),
+      );
+    }
     _vlm.onChanged = () {
       if (mounted) setState(() {});
     };
     _vosk.onStateChanged = (state) {
       if (!mounted) return;
+      _beta.status('vosk', state.name);
+      if (state == VoskState.error) _beta.error('vosk', 'recognition_failed');
       setState(() => voiceListening = state == VoskState.listening);
     };
     _vosk.onPartial = (text) {
-      if (mounted) setState(() => recognizedVoiceText = 'Слышу: $text');
+      if (mounted) setState(() => recognizedVoiceText = 'Слышу речь…');
     };
     _vosk.onMeasured = (metrics) {
+      _beta.metric('vosk_load_ms', _vosk.loadMs);
+      _beta.metric('vosk_audio_ms', (metrics['audio_ms'] as num?)?.toDouble());
+      _beta.metric(
+        'vosk_after_speech_ms',
+        (metrics['after_speech_ms'] as num?)?.toDouble(),
+      );
+      _beta.metric(
+        'vosk_compute_ms',
+        (metrics['native_compute_ms'] as num?)?.toDouble(),
+      );
       _performance.record(
         'vosk_recording_ms',
         (metrics['audio_ms'] as num?)?.toDouble(),
@@ -363,14 +478,45 @@ class _LiveCameraPageState extends State<LiveCameraPage>
             }
           };
     _safetyTts.onSpeechStarted = (response, obstacle) {
+      _beta.metric('tts_native_start_ms', response);
       _performance.record('tts_response_ms', response);
       _performance.record('confirmed_to_speech_ms', obstacle);
     };
     _safetyTts.onSpeakingChanged = (speaking) async {
+      if (speaking && _safetyTts.isWarning) {
+        _beta.interruptTrial('safety_warning');
+      }
+      _beta.status(
+        'tts',
+        speaking
+            ? 'speaking'
+            : _safetyTts.offlineVoiceReady
+            ? 'ready'
+            : 'unavailable',
+      );
       _speechOwnsAudio = speaking;
       if (speaking) _voiceRouter.cancel();
+      final release = Stopwatch()..start();
+      if (speaking && _wakeEnabled) await _wake.stop();
       await _vosk.setSpeaking(speaking);
+      if (speaking) {
+        _performance.record(
+          'microphone_release_ms',
+          release.elapsedMicroseconds / 1000,
+        );
+      }
       if (mounted) setState(() => voiceListening = false);
+      if (!speaking) _resumeWake();
+    };
+    _safetyTts.onLatencyMeasured = (metrics) {
+      for (final entry in metrics.entries) {
+        _performance.record(entry.key, entry.value);
+        _beta.metric(entry.key, entry.value);
+      }
+    };
+    _safetyTts.onMessageStarted = (owner, metrics) {
+      _vlm.recordSpeechStart(owner, metrics);
+      if (processingVoiceCommand) _beta.speechStarted();
     };
     // Informational narration can wait for a short voice operation. Warnings
     // and critical alerts always remain eligible and cancel microphone work.
@@ -390,9 +536,16 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     unawaited(
       _safetyTts.initialize().then<void>(
         (_) {
-          if (mounted) setState(() {});
+          if (mounted) {
+            _beta.status('tts', 'ready');
+            setState(() {});
+          }
         },
         onError: (Object error) {
+          if (mounted) {
+            _beta.status('tts', 'unavailable');
+            _beta.error('tts', 'init_failed');
+          }
           debugPrint('TTS initialization error: $error');
           if (mounted) setState(() {});
         },
@@ -401,12 +554,20 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   }
 
   Future<void> _preloadLocalYolo() async {
+    _beta.status('yolo', 'loading');
     try {
       await _localYolo.initialize();
-      if (mounted) setState(() => _offlineModelStatus = 'ready');
+      if (mounted) {
+        _beta.status('yolo', 'ready');
+        setState(() => _offlineModelStatus = 'готова');
+      }
     } catch (error) {
       debugPrint('OFFLINE PRELOAD ERROR: $error');
-      if (mounted) setState(() => _offlineModelStatus = 'unavailable');
+      if (mounted) {
+        _beta.status('yolo', 'unavailable');
+        _beta.error('yolo', 'init_failed');
+        setState(() => _offlineModelStatus = 'недоступна');
+      }
     }
   }
 
@@ -425,18 +586,26 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) {
+      _beta.interruptTrial('background');
+      _voiceRouter.cancel();
+      unawaited(_vosk.cancel());
+      voiceListening = false;
+      _wakeResume?.cancel();
+      _wakeRetry?.cancel();
+      if (_wakeEnabled) unawaited(_wake.stop());
+    }
     if (state != AppLifecycleState.resumed) cancelEnvironmentDescription();
     if (state == AppLifecycleState.resumed) {
+      _wakeRetries = 0;
       _safetyTts.setEnabled(voiceEnabled);
+      _resumeWake();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       _safetyTts.setEnabled(false);
 
       unawaited(_safetyTts.stop());
-      _voiceRouter.cancel();
-      unawaited(_vosk.cancel());
-
-      voiceListening = false;
     }
   }
 
@@ -452,7 +621,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       final cameras = await availableCameras();
 
       if (cameras.isEmpty) {
-        throw StateError('No cameras found');
+        throw StateError('Камеры не найдены');
       }
 
       final selected = cameras.firstWhere(
@@ -478,12 +647,12 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
       setState(() {
         controller = camera;
-        status = 'Camera ready';
+        status = 'Камера готова';
       });
     } catch (error) {
       if (mounted) {
         setState(() {
-          status = 'Camera error: $error';
+          status = 'Ошибка камеры. Проверьте разрешение и повторите запуск.';
         });
       }
     }
@@ -515,8 +684,8 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     final wasPreloaded = _localYolo.isReady;
     setState(
       () => status = wasPreloaded
-          ? 'Starting detection...'
-          : 'Preparing offline YOLO...',
+          ? 'Запускаю обнаружение…'
+          : 'Подготовка автономного обнаружения…',
     );
     try {
       try {
@@ -547,7 +716,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         return;
       }
       if (!_modeManager.isConnected) _modeManager.setOffline();
-      _offlineModelStatus = _localYolo.isReady ? 'ready' : 'unavailable';
+      _offlineModelStatus = _localYolo.isReady ? 'готова' : 'недоступна';
       running = true;
       waitingForResponse = false;
       _localYolo.beginSession();
@@ -568,11 +737,13 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       }
       setState(() {
         status = _modeManager.isConnected
-            ? 'Connected: YOLO + Depth'
-            : 'OFFLINE: YOLO + voice warnings, no distance';
+            ? 'Подключено: обнаружение и глубина'
+            : 'Автономный режим: обнаружение и голос, расстояние недоступно';
       });
     } catch (error) {
-      await stopDetection(errorMessage: 'NO DETECTION: $error');
+      await stopDetection(
+        errorMessage: 'Обнаружение недоступно. Повторите запуск.',
+      );
       if (voiceEnabled && mounted) {
         await _safetyTts.speakMessage('Внимание. Обнаружение недоступно.');
       }
@@ -597,12 +768,12 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       },
       onError: (Object error) {
         if (identical(socket, channel)) {
-          unawaited(_switchToOffline('Connection error: $error'));
+          unawaited(_switchToOffline('Ошибка соединения'));
         }
       },
       onDone: () {
         if (identical(socket, channel)) {
-          unawaited(_switchToOffline('Server disconnected'));
+          unawaited(_switchToOffline('Сервер отключён'));
         }
       },
     );
@@ -653,7 +824,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         imageWidth = 0;
         imageHeight = 0;
         depthEnabled = false;
-        status = 'Connected: server restored';
+        status = 'Подключение к серверу восстановлено';
         lastSafetyWarning = '';
       });
     } catch (error) {
@@ -685,7 +856,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     } catch (_) {}
 
     if (!mounted || !running || stopping || session != _session) return;
-    setState(() => status = 'Switching to offline: $reason');
+    setState(() => status = 'Переключение в автономный режим: $reason');
     try {
       await _localYolo.initialize();
       if (!mounted || !running || stopping || session != _session) return;
@@ -703,7 +874,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         offlinePreprocessMs = 0;
         offlinePostprocessMs = 0;
         lastSafetyWarning = '';
-        status = 'OFFLINE: YOLO + voice warnings, no distance';
+        status = 'Автономный режим: обнаружение и голос, расстояние недоступно';
       });
       if (voiceEnabled && mounted) {
         unawaited(
@@ -713,7 +884,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         );
       }
     } catch (error) {
-      await stopDetection(errorMessage: 'NO DETECTION: $error');
+      await stopDetection(
+        errorMessage: 'Обнаружение недоступно. Повторите запуск.',
+      );
       if (voiceEnabled && mounted) {
         await _safetyTts.speakMessage('Внимание. Обнаружение недоступно.');
       }
@@ -737,6 +910,8 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   }
 
   void processFrame(CameraImage frame) {
+    _latestVlmFrame = frame;
+    _latestVlmFrameAt = DateTime.now().toUtc();
     _offerVlmFrame(
       frame,
     ); // One requested frame; never await VLM from the detection pipeline.
@@ -792,6 +967,10 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       }
       cameraToResultMs =
           DateTime.now().difference(receivedAt).inMicroseconds / 1000;
+      _beta.status('mode', 'offline');
+      _beta.status('yolo', 'ready');
+      _beta.metric('camera_to_yolo_ms', cameraToResultMs);
+      _beta.metric('yolo_inference_ms', result.yoloMs);
       _logFirstDetectionResult('offline');
       final alerts = _safetyTts.onDetections(
         detections: result.detections,
@@ -836,7 +1015,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       debugPrint('OFFLINE YOLO ERROR: $error');
       if (running && _modeManager.isOffline && !stopping) {
         await stopDetection(
-          errorMessage: 'NO DETECTION: offline YOLO failed ($error)',
+          errorMessage: 'Обнаружение недоступно: ошибка локальной модели',
         );
         if (voiceEnabled && mounted) {
           await _safetyTts.speakMessage('Ошибка локального обнаружения.');
@@ -866,7 +1045,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
       responseTimeout = Timer(const Duration(seconds: 10), () {
         if (running) {
-          unawaited(_switchToOffline('Server response timeout'));
+          unawaited(_switchToOffline('Сервер не ответил вовремя'));
         }
       });
     } catch (error) {
@@ -874,7 +1053,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       debugPrint('Frame processing error: $error');
       waitingForResponse = false;
       if (running && _modeManager.isConnected && !stopping) {
-        unawaited(_switchToOffline('Camera/frame encoding error: $error'));
+        unawaited(_switchToOffline('Ошибка обработки кадра'));
       }
     }
   }
@@ -908,6 +1087,24 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         frameAgeMs: DateTime.now().difference(lastSent).inMicroseconds / 1000,
       );
       _performance.yoloResult();
+      final roundTrip =
+          DateTime.now().difference(lastSent).inMicroseconds / 1000;
+      _beta.status('mode', 'connected');
+      _beta.metric('camera_to_yolo_ms', roundTrip);
+      _performance.record('camera_to_result_ms', roundTrip);
+      _performance.record(
+        'server_yolo_ms',
+        (data['yolo_ms'] as num?)?.toDouble(),
+      );
+      _performance.record(
+        'server_depth_ms',
+        (data['depth_ms'] as num?)?.toDouble(),
+      );
+      final backendMs = (data['processing_ms'] as num?)?.toDouble();
+      _performance.record('server_processing_ms', backendMs);
+      if (backendMs != null) {
+        _performance.record('network_and_encoding_ms', roundTrip - backendMs);
+      }
       _performance.record('safety_ms', _safetyTts.lastSafetyMs);
       final currentWarning = alerts.isEmpty ? '' : alerts.first.text;
 
@@ -997,6 +1194,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   // ======================================
 
   Future<void> stopDetection({String? errorMessage}) async {
+    _beta.status('mode', 'stopped');
     cancelEnvironmentDescription();
     if (stopping) return;
 
@@ -1047,7 +1245,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
           fps = 0;
 
           depthEnabled = false;
-          status = errorMessage ?? 'Stopped';
+          status = errorMessage ?? 'Обнаружение остановлено';
         });
       }
     }
@@ -1061,7 +1259,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     final camera = controller;
 
     if (camera == null || !camera.value.isInitialized) {
-      if (status.startsWith('Camera error')) {
+      if (status.startsWith('Ошибка камеры')) {
         return Center(child: Text(status, textAlign: TextAlign.center));
       }
 
@@ -1071,13 +1269,18 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     return Container(
       color: Colors.black,
       alignment: Alignment.center,
-      child: CameraPreview(
-        camera,
-        child: CustomPaint(
-          painter: LiveDetectionPainter(
-            detections: detections,
-            imageWidth: imageWidth,
-            imageHeight: imageHeight,
+      child: Semantics(
+        image: true,
+        label: 'Изображение с камеры',
+        excludeSemantics: true,
+        child: CameraPreview(
+          camera,
+          child: CustomPaint(
+            painter: LiveDetectionPainter(
+              detections: detections,
+              imageWidth: imageWidth,
+              imageHeight: imageHeight,
+            ),
           ),
         ),
       ),
@@ -1089,6 +1292,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   // ======================================
 
   Future<VlmFrame> _captureVlmFrame() async {
+    _vlmRequestedAt = DateTime.now().toUtc();
     final token = ++_vlmCaptureEpoch;
     await _encoder.start();
     if (!mounted ||
@@ -1099,6 +1303,14 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     }
     final request = Completer<VlmFrame>();
     _vlmFrameRequest = request;
+    final latest = _latestVlmFrame;
+    final captured = _latestVlmFrameAt;
+    if (latest != null &&
+        captured != null &&
+        DateTime.now().toUtc().difference(captured) <
+            const Duration(milliseconds: 250)) {
+      _offerVlmFrame(latest, capturedAt: captured);
+    }
     try {
       return await request.future.timeout(const Duration(seconds: 2));
     } finally {
@@ -1106,13 +1318,17 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     }
   }
 
-  void _offerVlmFrame(CameraImage frame) {
+  void _offerVlmFrame(CameraImage frame, {DateTime? capturedAt}) {
     final request = _vlmFrameRequest;
     if (request == null || request.isCompleted || !running || _encoder.isBusy) {
       return;
     }
     _vlmFrameRequest = null;
-    final capturedAt = DateTime.now().toUtc();
+    capturedAt ??= DateTime.now().toUtc();
+    final acquisitionMs = _vlmRequestedAt == null
+        ? 0.0
+        : DateTime.now().toUtc().difference(_vlmRequestedAt!).inMicroseconds /
+              1000;
     final sensor = controller?.description.sensorOrientation ?? 90;
     final rotation = frame.width > frame.height
         ? (sensor % 360 + 360) % 360
@@ -1127,7 +1343,8 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                 request.complete(
                   VlmFrame(
                     jpeg,
-                    capturedAt,
+                    capturedAt!,
+                    acquisitionMs: acquisitionMs,
                     preprocessingMs: watch.elapsedMicroseconds / 1000,
                   ),
                 );
@@ -1143,18 +1360,21 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   Future<String?> describeEnvironment() async {
     if (!mounted) return null;
     if (!running || controller?.value.isStreamingImages != true) {
-      setState(
-        () => _vlmCameraMessage =
-            'Сначала запустите камеру кнопкой Start Detection',
-      );
+      const message = 'Сначала нажмите «Начать обнаружение»';
+      setState(() => _vlmCameraMessage = message);
+      await _safetyTts.speakMessage(message);
       return null;
     }
     if (_vlm.isBusy) return null;
     setState(() => _vlmCameraMessage = '');
+    await _safetyTts.speakMessage('Запрашиваю подробное описание на сервере');
+    if (!mounted || !_foreground || !running) return null;
     return _vlm.describe();
   }
 
   void cancelEnvironmentDescription() {
+    _latestVlmFrame = null;
+    _latestVlmFrameAt = null;
     ++_vlmCaptureEpoch;
     _vlm.cancel();
     final pending = _vlmFrameRequest;
@@ -1170,6 +1390,28 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       throw StateError('Explicit VLM diagnostics build required');
     }
     return _vlm;
+  }
+
+  WakeWordService get diagnosticWake {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('OWW_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit OWW diagnostics build required');
+    }
+    return _wake;
+  }
+
+  Future<void> setWakeListeningForDiagnostics(bool enabled) async {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('OWW_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit OWW diagnostics build required');
+    }
+    _wakeDiagnosticsSuspended = !enabled;
+    _wakeResume?.cancel();
+    if (enabled) {
+      _resumeWake();
+    } else {
+      await _wake.stop();
+    }
   }
 
   SafetyTtsService get diagnosticSpeech {
@@ -1201,7 +1443,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     return _vosk;
   }
 
-  Future<void> activateVoiceCommand() async {
+  Future<void> activateVoiceCommand({bool fromWake = false}) async {
     if (!mounted || _speechOwnsAudio) return;
     if (_vosk.isListening) {
       await _vosk.stopListening();
@@ -1219,13 +1461,22 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       id = _vosk.session;
       _voiceRouter.begin(id);
       final text = await pending;
+      if (mounted && !_speechOwnsAudio && text == null && _vosk.isCurrent(id)) {
+        _beta.count('no_command');
+        _beta.error('vosk', 'no_command');
+        if (fromWake) {
+          await _safetyTts.speakMessage(
+            'Команда не распознана. Повторите после «Эй, Нави».',
+          );
+        }
+        return;
+      }
       if (!mounted ||
           _speechOwnsAudio ||
           text == null ||
           !_vosk.isCurrent(id)) {
         return;
       }
-      setState(() => recognizedVoiceText = text);
       final command = _voiceRouter.route(
         text,
         session: id,
@@ -1233,15 +1484,47 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         alternatives: _vosk.alternatives,
       );
       debugPrint(
-        'VOSK ROUTE session=$id text=$text command=${command.name} camera_active=$running',
+        'VOSK ROUTE session=$id command=${command.name} camera_active=$running',
       );
-      final execute =
-          _voiceActionsAccepted &&
-          command != VoiceCommand.unknown &&
-          command != VoiceCommand.describeEnvironment;
+      _beta.recognized(command);
+      if (command == VoiceCommand.unknown) {
+        if (_voiceRouter.lastRejection == 'primary_unknown') {
+          _beta.count('vosk_primary_unknown');
+        } else if (_voiceRouter.lastRejection == 'alternatives_conflict') {
+          _beta.count('vosk_alternatives_conflict');
+          if (_voiceRouter.primaryCandidate == VoiceCommand.describe) {
+            _beta.count('vosk_rejected_describe');
+          } else if (_voiceRouter.primaryCandidate ==
+              VoiceCommand.describeEnvironment) {
+            _beta.count('vosk_rejected_describe_environment');
+          }
+        }
+        debugPrint(
+          'VOSK REJECT reason=${_voiceRouter.lastRejection} candidate=${_voiceRouter.primaryCandidate.name}',
+        );
+      }
+      setState(() => recognizedVoiceText = betaCommandLabels[command]!);
+      final actionsEnabled =
+          (_voiceActionsAccepted ||
+          (fromWake &&
+              _wakeEnabled &&
+              const bool.fromEnvironment(
+                'OWW_ACTIONS_ENABLED',
+                defaultValue: true,
+              )));
+      final execute = actionsEnabled && command != VoiceCommand.unknown;
+      if (fromWake && command == VoiceCommand.unknown) {
+        await _safetyTts.speakMessage(
+          'Команда не распознана. Повторите попытку.',
+        );
+      }
       if (execute) {
         if (!_vosk.beginExecution(id)) return;
-        await _executeVoiceCommand(command);
+        if (command == VoiceCommand.describeEnvironment) {
+          await describeEnvironment();
+        } else {
+          await _executeVoiceCommand(command);
+        }
       }
       lastVoiceAction = {
         'session': id,
@@ -1249,37 +1532,82 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         'raw_text': text,
         'running_after': running,
         'reply': lastVoiceReply,
-        'actions_enabled': _voiceActionsAccepted,
+        'actions_enabled': actionsEnabled,
+        'wake_gated': fromWake,
         'executed': execute,
-        'intent_only': command == VoiceCommand.describeEnvironment,
+        'intent_only': !execute && command == VoiceCommand.describeEnvironment,
       };
-      unawaited(
-        NativeVoskBackend.channel
-            .invokeMethod<void>('logAction', {
-              'type': 'action',
-              'session': id,
-              'command': command.name,
-              'raw_text': text,
-              'running_after': running,
-              'reply': lastVoiceReply,
-              'actions_enabled': _voiceActionsAccepted,
-              'executed': execute,
-              'intent_only': command == VoiceCommand.describeEnvironment,
-              'wall_time_ms': DateTime.now().millisecondsSinceEpoch,
-            })
-            .catchError((Object error) {
-              debugPrint('Vosk action logging: $error');
-            }),
-      );
+      if (const bool.fromEnvironment('VOSK_DIAGNOSTICS_ENABLED')) {
+        unawaited(
+          NativeVoskBackend.channel
+              .invokeMethod<void>('logAction', {
+                'diagnostic_capture': true,
+                'type': 'action',
+                'session': id,
+                'command': command.name,
+                'raw_text': text,
+                'running_after': running,
+                'reply': lastVoiceReply,
+                'actions_enabled': actionsEnabled,
+                'wake_gated': fromWake,
+                'executed': execute,
+                'intent_only':
+                    !execute && command == VoiceCommand.describeEnvironment,
+                'wall_time_ms': DateTime.now().millisecondsSinceEpoch,
+              })
+              .catchError((Object error) {
+                debugPrint('Vosk action logging: $error');
+              }),
+        );
+      }
       debugPrint(
         'VOSK ACTION session=$id command=${command.name} running=$running',
       );
     } catch (error) {
-      if (mounted) setState(() => recognizedVoiceText = error.toString());
+      _beta.count('voice_errors');
+      _beta.error('vosk', 'recognition_failed');
+      debugPrint('VOSK COMMAND ERROR code=recognition_failed');
+      if (mounted) {
+        setState(
+          () => recognizedVoiceText =
+              'Не удалось распознать команду. Повторите попытку.',
+        );
+      }
     } finally {
+      _beta.commandFinished();
       if (id != null) _vosk.endExecution(id);
       if (mounted) setState(() => processingVoiceCommand = false);
+      _resumeWake();
     }
+  }
+
+  BetaDiagnostics get betaDiagnostics => _beta;
+
+  void _openBetaDiagnostics() async {
+    try {
+      _beta.configure(await BetaPlatform().metadata());
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BetaDiagnosticsPage(
+          diagnostics: _beta,
+          onRetry: () {
+            _wakeRetries = 0;
+            _resumeWake();
+          },
+          onInstructionsVisibilityChanged: (visible) async {
+            _wakeDiagnosticsSuspended = visible;
+            if (visible) {
+              _wakeResume?.cancel();
+              await _wake.stop();
+            } else {
+              _resumeWake();
+            }
+          },
+        ),
+      ),
+    );
   }
 
   // ======================================
@@ -1292,8 +1620,15 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Navigation Assistant'),
+        title: const Text('Навигационный помощник'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Диагностика беты',
+            icon: const Icon(Icons.science_outlined),
+            onPressed: _openBetaDiagnostics,
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -1307,8 +1642,8 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      Text('Status: $status', textAlign: TextAlign.center),
-                      Text('Offline YOLO: $_offlineModelStatus'),
+                      Text('Состояние: $status', textAlign: TextAlign.center),
+                      Text('Локальная модель: $_offlineModelStatus'),
                       if (voiceEnabled && !_safetyTts.offlineVoiceReady)
                         Text(
                           _safetyTts.lastError == null
@@ -1321,10 +1656,10 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
                       Text(
                         _modeManager.isOffline
-                            ? 'MODE: OFFLINE · Visual warnings · Distance unavailable'
+                            ? 'Автономный режим · Расстояние недоступно'
                             : _modeManager.isConnected
-                            ? 'MODE: CONNECTED'
-                            : 'MODE: NO DETECTION',
+                            ? 'Подключено к серверу'
+                            : 'Обнаружение не запущено',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -1333,7 +1668,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                       ),
 
                       Text(
-                        'WebSocket: $serverDebugAddress',
+                        'Сервер: $serverDebugAddress',
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 11),
                       ),
@@ -1341,21 +1676,21 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                       const SizedBox(height: 8),
 
                       Text(
-                        'Objects: ${detections.length} | '
-                        'FPS: ${fps.toStringAsFixed(1)}',
+                        'Объектов: ${detections.length} | '
+                        'Кадров в секунду: ${fps.toStringAsFixed(1)}',
                       ),
 
                       const SizedBox(height: 4),
 
                       Text(
                         _modeManager.isOffline
-                            ? 'Offline total: ${processingMs.toStringAsFixed(0)} ms | '
-                                  'Prep: ${offlinePreprocessMs.toStringAsFixed(0)} ms | '
-                                  'YOLO: ${yoloMs.toStringAsFixed(0)} ms | '
-                                  'Post: ${offlinePostprocessMs.toStringAsFixed(0)} ms'
-                            : 'Server: ${processingMs.toStringAsFixed(0)} ms | '
-                                  'YOLO: ${yoloMs.toStringAsFixed(0)} ms | '
-                                  'Depth: ${depthEnabled ? '${depthMs.toStringAsFixed(0)} ms' : 'off'}',
+                            ? 'Локальная обработка: ${processingMs.toStringAsFixed(0)} мс | '
+                                  'Подготовка: ${offlinePreprocessMs.toStringAsFixed(0)} мс | '
+                                  'YOLO: ${yoloMs.toStringAsFixed(0)} мс | '
+                                  'Результат: ${offlinePostprocessMs.toStringAsFixed(0)} мс'
+                            : 'Сервер: ${processingMs.toStringAsFixed(0)} мс | '
+                                  'YOLO: ${yoloMs.toStringAsFixed(0)} мс | '
+                                  'Глубина: ${depthEnabled ? '${depthMs.toStringAsFixed(0)} мс' : 'выключена'}',
                         textAlign: TextAlign.center,
                       ),
 
@@ -1363,7 +1698,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                         const SizedBox(height: 4),
 
                         Text(
-                          'Frame: '
+                          'Кадр: '
                           '$imageWidth x $imageHeight',
                         ),
                       ],
@@ -1372,7 +1707,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Только Offline YOLO (для проверки)'),
+                        title: const Text('Только автономное обнаружение'),
                         subtitle: Text(
                           _offlineOnly
                               ? 'Обнаружение работает без сервера. Подробное описание требует Wi-Fi.'
@@ -1387,7 +1722,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Голосовые предупреждения'),
-                        subtitle: const Text('YOLO Safety Assistant'),
+                        subtitle: const Text(
+                          'Предупреждать об обнаруженных объектах',
+                        ),
                         secondary: const Icon(Icons.record_voice_over),
                         value: voiceEnabled,
                         onChanged: (value) {
@@ -1430,7 +1767,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                                 VoskState.error =>
                                   'Распознавание недоступно. Можно повторить',
                                 _ =>
-                                  _voiceActionsAccepted
+                                  _wakeEnabled
+                                      ? 'Голосовые команды: начать, закончить, что впереди, опиши окружение'
+                                      : _voiceActionsAccepted
                                       ? 'Нажмите микрофон: начать, закончить, что впереди, опиши окружение'
                                       : 'Голос в режиме проверки. Для управления используйте кнопки.',
                               },
@@ -1452,8 +1791,25 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
                       const SizedBox(height: 8),
 
+                      if (_wakeEnabled)
+                        Semantics(
+                          excludeSemantics: true,
+                          label:
+                              _wake.lastError ??
+                              (_wake.isListening
+                                  ? 'Голосовая активация готова. Можно произнести ключевую фразу.'
+                                  : 'Подготовка голосовой активации'),
+                          child: Text(
+                            _wake.lastError ??
+                                (_wake.isListening
+                                    ? 'Скажите «Эй, Нави», затем команду'
+                                    : 'Подготовка активации голосом…'),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+
                       OutlinedButton.icon(
-                        onPressed: activateVoiceCommand,
+                        onPressed: () => activateVoiceCommand(fromWake: false),
                         icon: const Icon(Icons.mic),
                         label: Text(
                           processingVoiceCommand
@@ -1466,7 +1822,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
                       if (_vlm.statusText.isNotEmpty)
                         Semantics(
-                          liveRegion: true,
+                          liveRegion:
+                              _vlm.state == VlmState.capturing ||
+                              _vlm.state == VlmState.processing,
                           child: Text(
                             _vlm.statusText,
                             textAlign: TextAlign.center,
@@ -1500,6 +1858,12 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                         maxLines: 2,
                       ),
                     ),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        _executeVoiceCommand(VoiceCommand.describe),
+                    icon: const Icon(Icons.volume_up),
+                    label: const Text('Что впереди'),
+                  ),
                   FilledButton.icon(
                     onPressed: _vlm.isBusy ? null : () => describeEnvironment(),
                     icon: const Icon(Icons.image_search),
@@ -1527,7 +1891,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                           : startDetection,
                       icon: Icon(running ? Icons.stop : Icons.play_arrow),
                       label: Text(
-                        running ? 'Stop Detection' : 'Start Detection',
+                        running
+                            ? 'Остановить обнаружение'
+                            : 'Начать обнаружение',
                       ),
                     ),
                   ),
@@ -1546,6 +1912,13 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   @override
   void dispose() {
+    _wakeRetry?.cancel();
+    _wake.onActivation = null;
+    _wake.onSignalMeasured = null;
+    _wakeResume?.cancel();
+    _wake.onChanged = null;
+    _wake.onInferenceMeasured = null;
+    unawaited(_wake.dispose());
     _vlm.onChanged = null;
     cancelEnvironmentDescription();
     _vlm.dispose();
@@ -1564,6 +1937,8 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     _safetyTts.onSpeakingChanged = null;
     _safetyTts.deferAlert = null;
     _safetyTts.onSpeechStarted = null;
+    _safetyTts.onLatencyMeasured = null;
+    _safetyTts.onMessageStarted = null;
     _vosk.onStateChanged = null;
     _vosk.onMeasured = null;
     unawaited(_vosk.dispose());
@@ -1580,6 +1955,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     unawaited(_localYolo.dispose());
 
     unawaited(_safetyTts.dispose());
+    _beta.dispose();
 
     super.dispose();
   }
@@ -1663,19 +2039,22 @@ class LiveDetectionPainter extends CustomPainter {
 
       canvas.drawRect(rect, boxPaint);
 
-      final name = item['class_name']?.toString() ?? 'Object';
+      final name = russianObjectLabel(item['class_name']?.toString() ?? '');
 
       final confidence = (item['confidence'] as num?)?.toDouble() ?? 0;
 
       final distance = (item['distance_m'] as num?)?.toDouble();
 
       final validDistance =
-          distance != null && distance.isFinite && distance > 0;
+          distance != null &&
+          distance.isFinite &&
+          distance >= 0.5 &&
+          distance <= 5;
 
       final label =
           '$name '
           '${(confidence * 100).toStringAsFixed(0)}%'
-          '${validDistance ? ' · ${distance.toStringAsFixed(2)} m' : ''}';
+          '${validDistance ? ' · оценка ≈${distance.toStringAsFixed(1).replaceAll('.', ',')} м' : ''}';
 
       final textPainter = TextPainter(
         text: TextSpan(

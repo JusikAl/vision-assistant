@@ -1,0 +1,79 @@
+"""Inspect the signed distributable without embedding signing credentials."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import struct
+import zipfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--apk', type=Path, required=True)
+parser.add_argument('--certificate', type=Path, required=True)
+parser.add_argument('--badging', type=Path, required=True)
+parser.add_argument('--output', type=Path, required=True)
+args = parser.parse_args()
+
+def read_text(path):
+    raw = path.read_bytes()
+    return raw.decode('utf-16' if raw.startswith(b'\xff\xfe') else 'utf-8-sig')
+
+certificate = read_text(args.certificate)
+assert 'CN=Android Debug' not in certificate, 'Distribution must not use Android Debug'
+fingerprint = re.search(r'Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})', certificate).group(1)
+badging = read_text(args.badging)
+package = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
+assert package and package[1] == 'com.example.camera'
+assert int(package[2]) > 1 and package[3].startswith('0.1.0-beta.')
+assert "sdkVersion:'26'" in badging and "targetSdkVersion:'36'" in badging
+assets_root = 'assets/flutter_assets/assets/models/'
+hashes = {}
+elf = []
+absolute_paths = []
+with zipfile.ZipFile(args.apk) as apk:
+    names = set(apk.namelist())
+    config = json.loads(apk.read(assets_root + 'openwakeword/config.json'))
+    assert config['selected_variant'] == 'B' and config['selected_epoch'] == 3
+    assert json.loads(apk.read(assets_root + 'openwakeword/threshold.json'))['threshold'] == .88
+    for name, expected in {**config['frontend_sha256'], 'hey_navi.onnx': config['model_sha256']}.items():
+        actual = hashlib.sha256(apk.read(assets_root + 'openwakeword/' + name)).hexdigest()
+        assert actual == expected, name
+        hashes[name] = actual
+    yolo = apk.read(assets_root + 'yolo11n_rod.tflite')
+    assert hashlib.sha256(yolo).digest() == hashlib.sha256(Path('assets/models/yolo11n_rod.tflite').read_bytes()).digest()
+    hashes['yolo11n_rod.tflite'] = hashlib.sha256(yolo).hexdigest()
+    manifest = json.loads(apk.read('assets/vosk-model-small-ru-0.22/manifest.json'))
+    for name, expected in manifest['files'].items():
+        assert hashlib.sha256(apk.read('assets/vosk-model-small-ru-0.22/' + name)).hexdigest() == expected, name
+    abis = sorted({name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')})
+    assert abis == ['arm64-v8a']
+    for name in sorted(names):
+        if name.startswith('lib/') and name.endswith('.so'):
+            data = apk.read(name)
+            assert data[:6] == b'\x7fELF\x02\x01'
+            assert struct.unpack_from('<H', data, 18)[0] == 183, name
+            start = struct.unpack_from('<Q', data, 32)[0]
+            size, count = struct.unpack_from('<HH', data, 54)
+            aligns = [struct.unpack_from('<Q', data, start + i*size + 48)[0]
+                      for i in range(count) if struct.unpack_from('<I', data, start+i*size)[0] == 1]
+            elf.append({'library': name, 'load_segment_alignment': aligns})
+        if name.startswith('assets/flutter_assets/') and name.endswith(('.json', '.yaml', '.env')):
+            data = apk.read(name)
+            if len(data) < 1024*1024:
+                text = data.decode('utf-8', errors='ignore')
+                if re.search(r'\b[A-Za-z]:[\\/]|/(?:Users|home)/', text):
+                    absolute_paths.append(name)
+    assert not absolute_paths, absolute_paths
+    assert any(x['library'].endswith('/libonnxruntime.so') for x in elf)
+    assert any(x['library'].endswith('/libonnxruntime4j_jni.so') for x in elf)
+result = {'application_id': package[1], 'version_code': int(package[2]), 'version_name': package[3],
+          'min_sdk': 26, 'target_sdk': 36, 'abis': abis, 'apk_bytes': args.apk.stat().st_size,
+          'apk_sha256': hashlib.sha256(args.apk.read_bytes()).hexdigest(), 'certificate_sha256': fingerprint,
+          'entrypoint_build_argument': 'lib/main.dart', 'features': {'OFFLINE_ONLY': True, 'OWW_ENABLED': True,
+          'OWW_ACTIONS_ENABLED': True, 'VOSK_ACTIONS_ENABLED': False, 'VOSK_DIAGNOSTICS_ENABLED': False},
+          'packaged_models_verified': hashes, 'vosk_manifest_files_verified': len(manifest['files']),
+          'runtime_configuration_absolute_paths': absolute_paths, 'native_libraries': elf,
+          'all_native_load_segments_16k_aligned': all(all(a >= 16384 for a in x['load_segment_alignment']) for x in elf)}
+args.output.write_text(json.dumps(result, indent=2), encoding='utf-8')
+(args.apk.parent / 'SHA256SUMS.txt').write_text(result['apk_sha256'] + '  ' + args.apk.name + '\n', encoding='ascii')
+print(json.dumps({k: result[k] for k in ['version_name', 'version_code', 'apk_sha256', 'certificate_sha256']}))
