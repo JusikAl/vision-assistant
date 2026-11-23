@@ -1,0 +1,19 @@
+{
+  "offline_voice_selected": true,
+  "wifi_before": "1",
+  "passed": true,
+  "wifi_restored": "1",
+  "package": "com.example.camera",
+  "mobile_data_restored": "0",
+  "mobile_data_during": "0",
+  "safety_result_log_count": 3,
+  "mobile_data_before": "0",
+  "wake_errors": 0,
+  "wifi_during": "0",
+  "pid": "1940",
+  "startup_log_source": "Continuous logcat capture, including startup before Android ring buffer rolled over",
+  "ui_dump_during_detection": "uiautomator could not reach idle; not used as success evidence",
+  "backend_running": false,
+  "ollama_running": false,
+  "continuous_safety_result_count": 18
+}

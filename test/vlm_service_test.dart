@@ -183,14 +183,43 @@ void main() {
       Uri.parse('http://localhost:8000'),
       client: client,
     );
-    expect(
-      (await httpBackend.describe(
-        frame,
-        'http-test',
-        Completer<void>().future,
-      ))['status'],
-      'success',
+    final measured = await httpBackend.describe(
+      frame,
+      'http-test',
+      Completer<void>().future,
     );
+    expect(measured['status'], 'success');
+    final timing = measured['client_transport'] as Map;
+    expect(timing['request_body_stream_ms'], greaterThanOrEqualTo(0));
+    expect(timing['body_to_headers_ms'], greaterThanOrEqualTo(0));
     httpBackend.dispose();
   });
+  test(
+    'only owning VLM speech updates timing; later manual speech is ignored',
+    () async {
+      late Object speechOwner;
+      final pendingSpeech = Completer<void>();
+      final tracked = VlmService(
+        backend: backend,
+        capture: () async => frame,
+        clock: () => now,
+        speak: (_, owner, current) {
+          speechOwner = owner;
+          return pendingSpeech.future;
+        },
+        cancelSpeech: cancelled.add,
+      );
+      final pending = tracked.describe();
+      await settle();
+      tracked.recordSpeechStart(Object(), {'tts_queue_ms': 99});
+      expect(tracked.lastMeasurement!['tts_queue_ms'], isNull);
+      tracked.recordSpeechStart(speechOwner, {'tts_queue_ms': 15});
+      expect(tracked.lastMeasurement!['tts_queue_ms'], 15);
+      pendingSpeech.complete();
+      await pending;
+      tracked.recordSpeechStart(null, {'tts_queue_ms': 999});
+      expect(tracked.lastMeasurement!['tts_queue_ms'], 15);
+      tracked.dispose();
+    },
+  );
 }

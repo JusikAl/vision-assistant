@@ -1,0 +1,38 @@
+{
+  "sha256": {
+    "melspectrogram.onnx": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
+    "embedding_model.onnx": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
+    "hey_navi.onnx": "bb3bcbed762348052e5df5211497ae6a3b9ec1b1697be5b0d7565b30423f2fff"
+  },
+  "input_sha256": "b8e75542a26d70bab9325231b7c2a4e99f7bececd1428b065b715ddcf646d77f",
+  "hops": 74,
+  "warmup_hops": 30,
+  "openwakeword": "0.6.0",
+  "python_onnxruntime": "1.32.0",
+  "synthetic": true,
+  "mels": {
+    "max_absolute_error": 1.9073486328125e-06,
+    "tolerance": 0.001,
+    "passed": true
+  },
+  "embeddings": {
+    "max_absolute_error": 5.7220458984375e-05,
+    "tolerance": 0.001,
+    "passed": true
+  },
+  "scores": {
+    "max_absolute_error": 1.1324882507324219e-06,
+    "tolerance": 0.0001,
+    "passed": true
+  },
+  "android_chunk_sizes": [
+    1,
+    511,
+    4097,
+    19,
+    2560,
+    777
+  ],
+  "activations_match": true,
+  "passed": true
+}

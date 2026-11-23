@@ -141,6 +141,8 @@ class SmartSceneAnalyzer {
           firstResultAt: a.firstResultAt,
           firstCameraAt: a.firstCameraAt,
           confirmedAt: a.confirmedAt,
+          distanceValidUntil: members.length == 1 ? a.distanceValidUntil : null,
+          qualitativeText: members.length == 1 ? a.qualitativeText : null,
         ),
       );
     }

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 
 import 'app_config.dart';
+import 'object_labels.dart';
 
 class CameraPage extends StatefulWidget {
   const CameraPage({super.key});
@@ -55,7 +56,7 @@ class _CameraPageState extends State<CameraPage> {
       if (!mounted) return;
 
       setState(() {
-        errorMessage = 'Could not load image: $e';
+        errorMessage = 'Не удалось открыть изображение';
       });
     }
   }
@@ -78,9 +79,7 @@ class _CameraPageState extends State<CameraPage> {
           .timeout(const Duration(seconds: 60));
 
       if (response.statusCode != 200) {
-        throw Exception(
-          'Server error ${response.statusCode}: ${response.body}',
-        );
+        throw Exception('Ошибка сервера: ${response.statusCode}');
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -92,23 +91,23 @@ class _CameraPageState extends State<CameraPage> {
       setState(() {
         detections = result;
       });
-    } on SocketException catch (e) {
+    } on SocketException {
       if (!mounted) return;
 
       setState(() {
-        errorMessage = 'Cannot connect to server: $apiUrl\n$e';
+        errorMessage = 'Сервер недоступен. Проверьте соединение.';
       });
-    } on HttpException catch (e) {
+    } on HttpException {
       if (!mounted) return;
 
       setState(() {
-        errorMessage = 'HTTP error: $e';
+        errorMessage = 'Ошибка соединения';
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        errorMessage = e.toString();
+        errorMessage = 'Не удалось обработать изображение. Повторите попытку.';
       });
     } finally {
       if (mounted) {
@@ -122,7 +121,7 @@ class _CameraPageState extends State<CameraPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('YOLO Object Detection')),
+      appBar: AppBar(title: const Text('Обнаружение на снимке')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -136,7 +135,11 @@ class _CameraPageState extends State<CameraPage> {
                     ? Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.file(image!, fit: BoxFit.contain),
+                          Image.file(
+                            image!,
+                            fit: BoxFit.contain,
+                            semanticLabel: 'Выбранный снимок',
+                          ),
                           if (detections.isNotEmpty &&
                               imageWidth != null &&
                               imageHeight != null)
@@ -149,7 +152,7 @@ class _CameraPageState extends State<CameraPage> {
                             ),
                         ],
                       )
-                    : const Center(child: Text('No image selected')),
+                    : const Center(child: Text('Изображение не выбрано')),
               ),
 
               const SizedBox(height: 16),
@@ -162,14 +165,14 @@ class _CameraPageState extends State<CameraPage> {
                         ? null
                         : () => pickImage(ImageSource.camera),
                     icon: const Icon(Icons.camera_alt),
-                    label: const Text('Camera'),
+                    label: const Text('Камера'),
                   ),
                   ElevatedButton.icon(
                     onPressed: isLoading
                         ? null
                         : () => pickImage(ImageSource.gallery),
                     icon: const Icon(Icons.photo_library),
-                    label: const Text('Gallery'),
+                    label: const Text('Галерея'),
                   ),
                 ],
               ),
@@ -179,7 +182,7 @@ class _CameraPageState extends State<CameraPage> {
               ElevatedButton.icon(
                 onPressed: image == null || isLoading ? null : detectObjects,
                 icon: const Icon(Icons.search),
-                label: Text(isLoading ? 'Detecting...' : 'Detect Objects'),
+                label: Text(isLoading ? 'Обнаружение…' : 'Найти объекты'),
               ),
 
               if (isLoading) ...[
@@ -187,7 +190,7 @@ class _CameraPageState extends State<CameraPage> {
                 const Center(child: CircularProgressIndicator()),
                 const SizedBox(height: 8),
                 const Text(
-                  'YOLO is processing the image...',
+                  'Обрабатываю изображение…',
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -195,7 +198,7 @@ class _CameraPageState extends State<CameraPage> {
               if (errorMessage != null) ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Error: $errorMessage',
+                  'Ошибка: $errorMessage',
                   style: const TextStyle(color: Colors.red),
                 ),
               ],
@@ -206,7 +209,7 @@ class _CameraPageState extends State<CameraPage> {
                 const SizedBox(height: 20),
 
                 Text(
-                  'Detected objects: ${detections.length}',
+                  'Найдено объектов: ${detections.length}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
 
@@ -215,7 +218,9 @@ class _CameraPageState extends State<CameraPage> {
                 ...detections.map((item) {
                   final detection = item as Map<String, dynamic>;
 
-                  final name = detection['class_name'] ?? 'Unknown';
+                  final name = russianObjectLabel(
+                    detection['class_name']?.toString() ?? '',
+                  );
 
                   final confidence = (detection['confidence'] as num)
                       .toDouble();
@@ -228,11 +233,11 @@ class _CameraPageState extends State<CameraPage> {
                         Icons.visibility,
                         color: Colors.green,
                       ),
-                      title: Text('$name'),
+                      title: Text(name),
                       subtitle: Text(
-                        'Confidence: '
+                        'Уверенность: '
                         '${(confidence * 100).toStringAsFixed(1)}%\n'
-                        'BBox: ${bbox.map((v) => (v as num).toStringAsFixed(1)).join(', ')}',
+                        'Границы: ${bbox.map((v) => (v as num).toStringAsFixed(1)).join(', ')}',
                       ),
                       isThreeLine: true,
                     ),
@@ -246,8 +251,8 @@ class _CameraPageState extends State<CameraPage> {
                   detections.isEmpty) ...[
                 const SizedBox(height: 16),
                 const Text(
-                  'No objects detected yet. '
-                  'Press Detect Objects to start.',
+                  'Объекты пока не найдены. '
+                  'Нажмите «Найти объекты».',
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -309,7 +314,9 @@ class DetectionPainter extends CustomPainter {
 
       canvas.drawRect(rect, boxPaint);
 
-      final name = detection['class_name']?.toString() ?? 'Object';
+      final name = russianObjectLabel(
+        detection['class_name']?.toString() ?? '',
+      );
 
       final confidence = (detection['confidence'] as num?)?.toDouble() ?? 0.0;
 

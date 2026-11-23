@@ -1,0 +1,28 @@
+{
+  "activations": [
+    23
+  ],
+  "routed_command": "describeEnvironment",
+  "synthetic": true,
+  "source": "Microsoft Irina Desktop; contiguous wake phrase and command; not live human acceptance",
+  "max_score": 0.9118262529373169,
+  "decoder": {
+    "grammar_id": "v2-context-guards",
+    "endpoint_end_s": 0.8999999761581421,
+    "audio_ms": 4395.0,
+    "pcm_sha256": "b2612ebb70b9224cd93cc8c7d6f6551b2ae620ecf0aa28faab6dc03077bc6bb5",
+    "endpoints": [
+      {
+        "audio_ms": 2800.0,
+        "raw": "{\n  \"alternatives\" : [{\n      \"confidence\" : 183.058380,\n      \"result\" : [{\n          \"end\" : 0.780000,\n          \"start\" : 0.270000,\n          \"word\" : \"опиши\"\n        }, {\n          \"end\" : 1.650000,\n          \"start\" : 0.810000,\n          \"word\" : \"окружение\"\n        }],\n      \"text\" : \"опиши окружение\"\n    }]\n}"
+      }
+    ],
+    "segments": [
+      "{\n  \"alternatives\" : [{\n      \"confidence\" : 183.058380,\n      \"result\" : [{\n          \"end\" : 0.780000,\n          \"start\" : 0.270000,\n          \"word\" : \"опиши\"\n        }, {\n          \"end\" : 1.650000,\n          \"start\" : 0.810000,\n          \"word\" : \"окружение\"\n        }],\n      \"text\" : \"опиши окружение\"\n    }]\n}",
+      "{\n  \"alternatives\" : [{\n      \"confidence\" : 89.898369,\n      \"text\" : \"\"\n    }]\n}"
+    ],
+    "tail_raw": "{\n  \"alternatives\" : [{\n      \"confidence\" : 89.898369,\n      \"text\" : \"\"\n    }]\n}",
+    "raw": "{\"text\":\"опиши окружение\",\"result\":[{\"end\":0.78,\"start\":0.27,\"word\":\"опиши\"},{\"end\":1.65,\"start\":0.81,\"word\":\"окружение\"}],\"alternatives\":[{\"text\":\"опиши окружение\"}]}",
+    "native_compute_ms": 1166.252708
+  }
+}

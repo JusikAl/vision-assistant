@@ -14,6 +14,8 @@ class SafetyAlert {
     this.firstCameraAt,
     this.confirmedAt,
     this.riskScore = 0,
+    this.distanceValidUntil,
+    this.qualitativeText,
   });
 
   String get cooldownKey => priority == 3 ? key : key.split(':').first;
@@ -24,6 +26,8 @@ class SafetyAlert {
   final double confidence;
   final double riskScore;
   final DateTime? firstResultAt, firstCameraAt, confirmedAt;
+  final DateTime? distanceValidUntil;
+  final String? qualitativeText;
 }
 
 class _Rule {
@@ -247,7 +251,10 @@ class SafetyService {
         _ => 'Впереди',
       };
       var text = '$position ${rule.name}';
-      final distance = allowReliableDepth ? reliableDistance(detection) : null;
+      final qualitative = text;
+      final distance = allowReliableDepth && rule.priority < 3
+          ? reliableDistance(detection, frameAgeMs: frameAgeMs)
+          : null;
       if (distance != null) {
         text +=
             ', примерно ${distance.toStringAsFixed(1).replaceAll('.', ',')} метра';
@@ -263,6 +270,19 @@ class SafetyService {
         firstResultAt: track.firstSeen,
         firstCameraAt: track.firstCameraAt,
         confirmedAt: track.confirmedAt,
+        qualitativeText: qualitative,
+        distanceValidUntil: distance == null
+            ? null
+            : now.add(
+                Duration(
+                  microseconds:
+                      ((1000 -
+                                  frameAgeMs -
+                                  (detection['distance_age_ms'] as num)) *
+                              1000)
+                          .round(),
+                ),
+              ),
       );
       observations.add(
         SceneObject(
@@ -297,7 +317,10 @@ class SafetyService {
 
   /// Current server distance_m alone is experimental and is NOT sufficient.
   /// A future metric-depth provider must supply all this quality metadata.
-  static double? reliableDistance(Map<dynamic, dynamic> detection) {
+  static double? reliableDistance(
+    Map<dynamic, dynamic> detection, {
+    double frameAgeMs = 0,
+  }) {
     final distance = detection['distance_m'];
     final confidence = detection['distance_confidence'];
     final age = detection['distance_age_ms'];
@@ -308,8 +331,8 @@ class SafetyService {
         ].contains(detection['distance_source']) ||
         distance is! num ||
         !distance.isFinite ||
-        distance <= 0 ||
-        distance > 50 ||
+        distance < 0.5 ||
+        distance > 5 ||
         confidence is! num ||
         !confidence.isFinite ||
         confidence < 0.8 ||
@@ -317,7 +340,9 @@ class SafetyService {
         age is! num ||
         !age.isFinite ||
         age < 0 ||
-        age > 1000) {
+        !frameAgeMs.isFinite ||
+        frameAgeMs < 0 ||
+        age + frameAgeMs > 1000) {
       return null;
     }
     return distance.toDouble();

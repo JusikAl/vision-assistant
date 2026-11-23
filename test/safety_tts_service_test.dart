@@ -520,6 +520,29 @@ void main() {
     await tester.pump();
     expect(native.spoken, isEmpty);
   });
+  speechTest('distance expires during audio handoff but warning still speaks', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    service.onSpeakingChanged = (speaking) async {
+      if (speaking) await gate.future;
+    };
+    service.onFrame([
+      SafetyAlert(
+        key: 'car:center',
+        text: 'Впереди автомобиль, примерно 2,5 метра',
+        qualitativeText: 'Впереди автомобиль',
+        distanceValidUntil: now.add(const Duration(milliseconds: 400)),
+        priority: 2,
+        observedAt: now,
+      ),
+    ]);
+    await tester.pump();
+    now = now.add(const Duration(milliseconds: 300));
+    gate.complete();
+    await tester.pump();
+    expect(native.spoken, ['Впереди автомобиль']);
+  });
   speechTest('disappeared warning is discarded after microphone handoff', (
     tester,
   ) async {

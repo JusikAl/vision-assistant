@@ -9,7 +9,7 @@ class FakeVoskBackend implements VoskBackend {
     sync: true,
   );
   int loads = 0, starts = 0, cancels = 0, closes = 0;
-  Completer<void>? loadGate, cancelGate;
+  Completer<void>? loadGate, cancelGate, startGate;
   @override
   Stream<Map<String, dynamic>> get events => controller.stream;
   @override
@@ -22,6 +22,7 @@ class FakeVoskBackend implements VoskBackend {
   @override
   Future<void> start(int session) async {
     starts++;
+    await startGate?.future;
   }
 
   @override
@@ -63,6 +64,35 @@ void main() {
     await backend.controller.close();
   });
   Future<void> settle() => Future<void>.delayed(Duration.zero);
+  test('watchdog includes a stuck native start before acknowledgement', () async {
+    await service.dispose();
+    service = VoskService(backend: backend, timeout: const Duration(milliseconds: 10));
+    backend.startGate = Completer<void>();
+    final result = service.startListening();
+    final failure = expectLater(result, throwsA(isA<TimeoutException>()));
+    await failure;
+    expect(service.state, VoskState.error);
+    backend.startGate!.complete();
+    backend.startGate = null;
+    await settle();
+  });
+  test('malformed partial fails once and allows a fresh session', () async {
+    final pending = service.startListening();
+    await settle();
+    final failure = expectLater(pending, throwsFormatException);
+    backend.controller.add({
+      'type': 'partial',
+      'session': service.session,
+      'raw': '{broken',
+    });
+    await failure;
+    await settle();
+    expect(service.state, VoskState.error);
+    final next = service.startListening();
+    await settle();
+    backend.emit(service.session, 'final');
+    expect(await next, 'начать');
+  });
 
   test(
     'model reused; partial never completes; final consumed exactly once',

@@ -1,0 +1,1 @@
+{% if health %}<div class="alert alert-success mb-0" role="status"><strong>FastAPI доступен</strong><div>YOLO: {{ health.model }} · {{ health.device }}</div><small>Готовность Qwen3-VL/Ollama проверяется реальным VLM-запросом.</small></div>{% else %}<div class="alert alert-warning mb-0" role="status">{{ error }}</div>{% endif %}
