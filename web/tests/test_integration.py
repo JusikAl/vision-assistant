@@ -29,7 +29,7 @@ class IntegrationTests(PlatformTestCase):
         vlm = Analysis.objects.get(model_type="vlm")
         self.assertEqual(self.client.post(reverse("analysis_repeat", args=[vlm.pk])).status_code, 302)
         self.assertEqual(Analysis.objects.count(), 3)
-        for name in ["dashboard", "demo", "history", "experiments", "analytics", "profile", "password_change"]:
+        for name in ["dashboard", "demo", "history", "experiments", "image_analytics", "profile", "password_change"]:
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
         for name, obj in [("image_detail", image), ("analysis_detail", vlm), ("experiment_detail", experiment), ("experiment_edit", experiment)]:
             self.assertEqual(self.client.get(reverse(name, args=[obj.pk])).status_code, 200, name)

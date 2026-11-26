@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from core.models import audit
 from core.permissions import owned
+from core.http import partial_request
 from services.analysis import RateLimited, run_analysis
 from .forms import AnalysisEditForm, ImageEditForm, ImageUploadForm, RunAnalysisForm
 from .models import Analysis, UploadedImage
@@ -122,7 +123,7 @@ def history(request):
     query = request.GET.copy()
     query.pop("page", None)
     context = {"page_obj": page, "filter_form": form, "query_string": query.urlencode()}
-    template = "history/partials/table.html" if request.headers.get("HX-Request") == "true" else "history/index.html"
+    template = "history/partials/table.html" if partial_request(request) else "history/index.html"
     return render(request, template, context)
 
 

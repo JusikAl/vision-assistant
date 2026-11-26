@@ -1,3 +1,5 @@
+import 'services/diagnostic_log.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -80,7 +82,7 @@ class VoiceCommandService {
         _handleEngineError(error.errorMsg);
       },
       onStatus: (status) {
-        debugPrint('STT STATUS: $status');
+        diagnosticLog('STT STATUS: $status');
         if (!_active || _completed) return;
         if (status == stt.SpeechToText.doneStatus ||
             status == stt.SpeechToText.notListeningStatus) {
@@ -101,7 +103,7 @@ class VoiceCommandService {
         break;
       }
     }
-    debugPrint('STT Russian locale: $_localeId');
+    diagnosticLog('STT Russian locale: $_localeId');
     return true;
   }
 
@@ -197,7 +199,7 @@ class VoiceCommandService {
           final words = result.recognizedWords.trim();
           if (words.isNotEmpty) {
             _lastPartial = words;
-            debugPrint(
+            voiceDiagnosticLog(
               'STT ${result.finalResult ? 'FINAL' : 'PARTIAL'}: $words',
             );
             _onPartial?.call(words);
@@ -225,7 +227,7 @@ class VoiceCommandService {
           listenMode: stt.ListenMode.dictation,
         ),
       );
-      debugPrint('STT STARTED');
+      diagnosticLog('STT STARTED');
     } catch (error) {
       _finishWithError(session, 'Ошибка запуска микрофона: $error');
     }
@@ -261,7 +263,7 @@ class VoiceCommandService {
     _finalResultTimer = Timer(_finalResultDelay, () {
       if (!_isCurrent(session)) return;
       if (_lastPartial.trim().isNotEmpty) {
-        debugPrint('STT FALLBACK: $_lastPartial');
+        voiceDiagnosticLog('STT FALLBACK: $_lastPartial');
         _finishWithText(session, _lastPartial);
       } else {
         _finishWithError(session, 'Нет распознанной речи (no_match/timeout)');
@@ -287,7 +289,7 @@ class VoiceCommandService {
         await _releaseRecognizer();
         if (_disposed) return;
         if (session == _sessionId) {
-          debugPrint('STT RECOGNIZED: $message');
+          voiceDiagnosticLog('STT RECOGNIZED: $message');
           onResult?.call(message);
         }
         if (session == _sessionId) {

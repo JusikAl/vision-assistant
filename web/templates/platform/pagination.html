@@ -1,0 +1,5 @@
+{% if page_obj.has_other_pages %}<nav aria-label="Страницы результатов" class="pagination-bar">
+{% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?{{ query_string }}&amp;page={{ page_obj.previous_page_number }}"{% if partial_target %} hx-get="?{{ query_string }}&amp;page={{ page_obj.previous_page_number }}" hx-target="{{ partial_target }}" hx-swap="{% if outer %}outerHTML{% else %}innerHTML{% endif %}" hx-push-url="true"{% endif %}>Предыдущая</a>{% endif %}
+<span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?{{ query_string }}&amp;page={{ page_obj.next_page_number }}"{% if partial_target %} hx-get="?{{ query_string }}&amp;page={{ page_obj.next_page_number }}" hx-target="{{ partial_target }}" hx-swap="{% if outer %}outerHTML{% else %}innerHTML{% endif %}" hx-push-url="true"{% endif %}>Следующая</a>{% endif %}
+</nav>{% endif %}

@@ -1,0 +1,1658 @@
+[
+  {
+    "scenario": "TZ13 G1 central Person is confirmed and spoken",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "Впереди человек"
+    ],
+    "native_stops_before_cleanup": 0,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:48:59.665917Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:48:59.665917Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:1",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:1",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:1",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      },
+      {
+        "event": "TTS_COMPLETED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:1",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "start_to_completion_ms": 0.0
+      },
+      {
+        "event": "WARNING_SPOKEN",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:1",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:48:59.865917Z",
+        "monotonic_us": 200000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 G2 confidence .45 baseline suppresses; experimental confirmation needs three observations",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [],
+    "native_stops_before_cleanup": 0,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.130262Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_FILTERED",
+        "timestamp": "2026-11-23T14:49:00.130262Z",
+        "monotonic_us": 0,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.130262Z",
+        "monotonic_us": 0,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.250262Z",
+        "monotonic_us": 120000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_FILTERED",
+        "timestamp": "2026-11-23T14:49:00.250262Z",
+        "monotonic_us": 120000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.250262Z",
+        "monotonic_us": 120000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.370262Z",
+        "monotonic_us": 240000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_FILTERED",
+        "timestamp": "2026-11-23T14:49:00.370262Z",
+        "monotonic_us": 240000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.370262Z",
+        "monotonic_us": 240000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 G3 large nearby-looking box gives P1 without invented distance",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "Впереди человек"
+    ],
+    "native_stops_before_cleanup": 0,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.164300Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.164300Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.364300Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.364300Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.364300Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.364300Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.364300Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:2",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.364300Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:2",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.364300Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:2",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 G4 grouping retains an individual reliable P0",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "Впереди несколько человек",
+      "Осторожно, впереди человек"
+    ],
+    "native_stops_before_cleanup": 1,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.200525Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.200525Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.200525Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.200525Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 2
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.200525Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.200525Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 3
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 2
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 2,
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 3
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 3,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:group",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:3",
+        "warning_key": "person:group",
+        "track_keys": [
+          "person:track:1:center:3",
+          "person:track:2:center:3",
+          "person:track:3:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:3",
+        "warning_key": "person:group",
+        "track_keys": [
+          "person:track:1:center:3",
+          "person:track:2:center:3",
+          "person:track:3:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:3",
+        "warning_key": "person:group",
+        "track_keys": [
+          "person:track:1:center:3",
+          "person:track:2:center:3",
+          "person:track:3:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 2,
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 3,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:group",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "DUPLICATE",
+        "message_id": "person:group",
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:4",
+        "warning_key": "verified-immediate",
+        "track_keys": [],
+        "priority": "P0"
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:4",
+        "warning_key": "verified-immediate",
+        "track_keys": [],
+        "priority": "P0"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "DUPLICATE",
+        "message_id": "person:group",
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_INTERRUPTED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "HIGHER_PRIORITY",
+        "message_id": "speech:3",
+        "warning_key": "person:group",
+        "track_keys": [
+          "person:track:1:center:3",
+          "person:track:2:center:3",
+          "person:track:3:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.400525Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:4",
+        "warning_key": "verified-immediate",
+        "track_keys": [],
+        "priority": "P0",
+        "enqueue_to_start_ms": 0.0
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 G5 Person preempts VLM description through the same engine",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "На снимке видна улица",
+      "Впереди человек"
+    ],
+    "native_stops_before_cleanup": 1,
+    "events": [
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.243285Z",
+        "monotonic_us": 0,
+        "reason": "MANUAL_REPLY",
+        "message_id": "speech:5",
+        "priority": "P3"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.243285Z",
+        "monotonic_us": 0,
+        "reason": "NATIVE_START",
+        "message_id": "speech:5",
+        "priority": "P3",
+        "enqueue_to_start_ms": 0.0
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.243285Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.243285Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:6",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:6",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_INTERRUPTED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "HIGHER_PRIORITY",
+        "message_id": "speech:5",
+        "priority": "P3"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.443285Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:6",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 G6 a moving person retains its ID through one missing frame",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "Впереди человек"
+    ],
+    "native_stops_before_cleanup": 0,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.275396Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.275396Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:7",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:7",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:7",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      },
+      {
+        "event": "TTS_COMPLETED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:7",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "start_to_completion_ms": 0.0
+      },
+      {
+        "event": "WARNING_SPOKEN",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:7",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.475396Z",
+        "monotonic_us": 200000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.675396Z",
+        "monotonic_us": 400000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.675396Z",
+        "monotonic_us": 400000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.675396Z",
+        "monotonic_us": 400000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 400.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.675396Z",
+        "monotonic_us": 400000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.675396Z",
+        "monotonic_us": 400000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.675396Z",
+        "monotonic_us": 400000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 G7 second central person is independent of previous cooldown",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "Впереди человек",
+      "Впереди человек"
+    ],
+    "native_stops_before_cleanup": 0,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.302543Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.302543Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:8",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:8",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:8",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      },
+      {
+        "event": "TTS_COMPLETED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:8",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "start_to_completion_ms": 0.0
+      },
+      {
+        "event": "WARNING_SPOKEN",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:8",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.502543Z",
+        "monotonic_us": 200000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.602543Z",
+        "monotonic_us": 300000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.602543Z",
+        "monotonic_us": 300000,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 2
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 2
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 2,
+        "priority": "P1"
+      },
+      {
+        "event": "TRACK_LOST",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "EVIDENCE_EXPIRED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:9",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:2:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:9",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:2:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.802543Z",
+        "monotonic_us": 500000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:9",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:2:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 G8 confidence oscillation with single-frame dips does not restart or chop speech",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "Впереди человек"
+    ],
+    "native_stops_before_cleanup": 0,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.331864Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.331864Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.531864Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.531864Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.531864Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.531864Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.531864Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:10",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.531864Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:10",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.531864Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:10",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.631864Z",
+        "monotonic_us": 300000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.631864Z",
+        "monotonic_us": 300000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.631864Z",
+        "monotonic_us": 300000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 300.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.631864Z",
+        "monotonic_us": 300000,
+        "reason": "DUPLICATE",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.731864Z",
+        "monotonic_us": 400000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_FILTERED",
+        "timestamp": "2026-11-23T14:49:00.731864Z",
+        "monotonic_us": 400000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.731864Z",
+        "monotonic_us": 400000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.831864Z",
+        "monotonic_us": 500000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.831864Z",
+        "monotonic_us": 500000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.831864Z",
+        "monotonic_us": 500000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 500.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.831864Z",
+        "monotonic_us": 500000,
+        "reason": "DUPLICATE",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.931864Z",
+        "monotonic_us": 600000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_FILTERED",
+        "timestamp": "2026-11-23T14:49:00.931864Z",
+        "monotonic_us": 600000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.931864Z",
+        "monotonic_us": 600000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:01.031864Z",
+        "monotonic_us": 700000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:01.031864Z",
+        "monotonic_us": 700000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:01.031864Z",
+        "monotonic_us": 700000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 700.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:01.031864Z",
+        "monotonic_us": 700000,
+        "reason": "DUPLICATE",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:01.131864Z",
+        "monotonic_us": 800000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_FILTERED",
+        "timestamp": "2026-11-23T14:49:01.131864Z",
+        "monotonic_us": 800000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:01.131864Z",
+        "monotonic_us": 800000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:01.231864Z",
+        "monotonic_us": 900000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:01.231864Z",
+        "monotonic_us": 900000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:01.231864Z",
+        "monotonic_us": 900000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 900.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:01.231864Z",
+        "monotonic_us": 900000,
+        "reason": "DUPLICATE",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:01.331864Z",
+        "monotonic_us": 1000000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_FILTERED",
+        "timestamp": "2026-11-23T14:49:01.331864Z",
+        "monotonic_us": 1000000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:01.331864Z",
+        "monotonic_us": 1000000,
+        "reason": "LOW_CONFIDENCE",
+        "class_name": "person"
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 1100.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "DUPLICATE",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_COMPLETED",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:10",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "start_to_completion_ms": 900.0
+      },
+      {
+        "event": "WARNING_SPOKEN",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "NATIVE_COMPLETION",
+        "message_id": "speech:10",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:01.431864Z",
+        "monotonic_us": 1100000,
+        "reason": "COOLDOWN",
+        "message_id": "person:center",
+        "priority": "P1"
+      }
+    ]
+  },
+  {
+    "scenario": "TZ13 adaptive proposal comparison at 100ms cadence is simulation, not model accuracy",
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "spoken": [
+      "Впереди человек"
+    ],
+    "native_stops_before_cleanup": 0,
+    "events": [
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.360960Z",
+        "monotonic_us": 0,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.360960Z",
+        "monotonic_us": 0,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.460960Z",
+        "monotonic_us": 100000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "WARNING_SUPPRESSED",
+        "timestamp": "2026-11-23T14:49:00.460960Z",
+        "monotonic_us": 100000,
+        "reason": "NOT_CONFIRMED",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "DETECTION_RECEIVED",
+        "timestamp": "2026-11-23T14:49:00.560960Z",
+        "monotonic_us": 200000,
+        "reason": "YOLO_RESULT",
+        "class_name": "person"
+      },
+      {
+        "event": "TRACK_CONFIRMED",
+        "timestamp": "2026-11-23T14:49:00.560960Z",
+        "monotonic_us": 200000,
+        "reason": "STABLE_OBSERVATIONS",
+        "class_name": "person",
+        "track_id": 1
+      },
+      {
+        "event": "RISK_EVALUATED",
+        "timestamp": "2026-11-23T14:49:00.560960Z",
+        "monotonic_us": 200000,
+        "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+        "class_name": "person",
+        "track_id": 1,
+        "priority": "P1"
+      },
+      {
+        "event": "WARNING_CREATED",
+        "timestamp": "2026-11-23T14:49:00.560960Z",
+        "monotonic_us": 200000,
+        "reason": "CONFIRMED_RISK",
+        "message_id": "person:center",
+        "priority": "P1",
+        "detection_to_decision_ms": 200.0,
+        "latest_result_to_decision_ms": 0.0
+      },
+      {
+        "event": "TTS_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.560960Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:11",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "decision_to_enqueue_ms": 0.0
+      },
+      {
+        "event": "WARNING_ENQUEUED",
+        "timestamp": "2026-11-23T14:49:00.560960Z",
+        "monotonic_us": 200000,
+        "reason": "FRESH_CONFIRMED_WARNING",
+        "message_id": "speech:11",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1"
+      },
+      {
+        "event": "TTS_STARTED",
+        "timestamp": "2026-11-23T14:49:00.560960Z",
+        "monotonic_us": 200000,
+        "reason": "NATIVE_START",
+        "message_id": "speech:11",
+        "warning_key": "person:center",
+        "track_keys": [
+          "person:track:1:center:3"
+        ],
+        "priority": "P1",
+        "enqueue_to_start_ms": 0.0
+      }
+    ]
+  }
+]

@@ -1,0 +1,30 @@
+<header class="site-header">
+<nav class="navbar navbar-expand-xl" aria-label="Основная навигация">
+  <div class="nav-shell">
+    <a class="navbar-brand brand" href="{% url 'landing' %}" aria-label="NaviSense — главная"><span class="brand-mark" aria-hidden="true">{% include 'components/icon.html' with name='sense' %}</span>NaviSense</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topnav" aria-controls="topnav" aria-expanded="false" aria-label="Открыть основное меню"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="topnav">
+      <ul class="navbar-nav primary-nav">
+        <li class="nav-item"><a class="nav-link" href="{% url 'landing' %}"{% if is_home %} aria-current="page"{% endif %}>Главная</a></li>
+        <li class="nav-item dropdown"><button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Сообщество</button><ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'community:index' %}">Обсуждения</a></li><li><a class="dropdown-item" href="{% url 'feedback:bugs' %}">Сообщить об ошибке</a></li><li><a class="dropdown-item" href="{% url 'feedback:features' %}">Предложить улучшение</a></li></ul></li>
+        <li class="nav-item dropdown"><button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Скачать</button><ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'download' %}">Приложение для Android</a></li><li><a class="dropdown-item" href="{% url 'beta' %}">Бета-тестирование</a></li><li><a class="dropdown-item" href="{% url 'releases:index' %}">История версий</a></li></ul></li>
+        <li class="nav-item dropdown"><button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Поддержка</button><ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'support' %}">О проекте и инструкции</a></li><li><a class="dropdown-item" href="{% url 'landing' %}#project-support">Поддержать проект</a></li></ul></li>
+      </ul>
+      <div class="nav-account">
+        <button class="btn accessibility-trigger" type="button" data-open-preferences aria-haspopup="dialog" aria-controls="accessibility-dialog">{% include 'components/icon.html' with name='access' %}<span>Доступность</span></button>
+        {% if user.is_authenticated %}
+        <div class="dropdown"><button class="btn account-trigger dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="avatar-initial" aria-hidden="true">{{ user.username|first|upper }}</span><span class="account-name">Мой кабинет</span></button><ul class="dropdown-menu dropdown-menu-end user-menu">
+          <li><a class="dropdown-item" href="{% url 'profile' %}">Мой профиль</a></li><li><a class="dropdown-item" href="{% url 'profile' %}#my-posts">Мои публикации</a></li><li><a class="dropdown-item" href="{% url 'feedback:bugs' %}?mine=1">Мои обращения</a></li>
+          {% if perms.reports.view_testreport %}<li><a class="dropdown-item" href="{% url 'reports:index' %}?mine=1">Мои отчёты</a></li>{% endif %}
+          {% if perms.reports.add_testreport %}<li><a class="dropdown-item" href="{% url 'reports:import' %}">Импорт отчёта</a></li>{% endif %}
+          {% if perms.reports.view_analytics %}<li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="{% url 'analytics' %}">Панель разработчика</a></li>{% endif %}
+          <li><a class="dropdown-item" href="{% url 'dashboard' %}">Мои анализы изображений</a></li>
+          {% if platform_admin %}<li><a class="dropdown-item" href="{% url 'admin:index' %}">Администрирование</a></li>{% endif %}
+          <li><a class="dropdown-item" href="{% url 'profile' %}#privacy">Настройки профиля</a></li><li><hr class="dropdown-divider"></li><li><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="dropdown-item" type="submit">Выйти из аккаунта</button></form></li>
+        </ul></div>
+        {% else %}<a class="btn btn-link" href="{% url 'login' %}">Войти</a><a class="btn btn-primary" href="{% url 'register' %}">Регистрация</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+</header>

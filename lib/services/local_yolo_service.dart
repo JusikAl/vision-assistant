@@ -1,3 +1,5 @@
+import 'diagnostic_log.dart';
+
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:io';
@@ -197,11 +199,11 @@ void _localYoloWorker(dynamic configuration) {
     final warmupWatch = Stopwatch()..start();
     engine.invoke();
     warmupMs = warmupWatch.elapsedMicroseconds / 1000;
-    debugPrint(
+    diagnosticLog(
       'OFFLINE YOLO ready: CPU threads=${init.threads}, '
       'explicit_xnnpack=${delegate != null}',
     );
-    debugPrint('OFFLINE YOLO shapes: $inputShape -> $outputShape');
+    diagnosticLog('OFFLINE YOLO shapes: $inputShape -> $outputShape');
   } catch (e, st) {
     try {
       interpreter?.close();
@@ -367,7 +369,9 @@ class LocalYoloService {
     final modelData =
         await (modelLoader?.call() ?? rootBundle.load(modelAssetPath));
     modelLoadMs = loadWatch.elapsedMicroseconds / 1000;
-    debugPrint('OFFLINE INIT model_load_ms=${modelLoadMs.toStringAsFixed(2)}');
+    diagnosticLog(
+      'OFFLINE INIT model_load_ms=${modelLoadMs.toStringAsFixed(2)}',
+    );
     final modelBytes = modelData.buffer.asUint8List(
       modelData.offsetInBytes,
       modelData.lengthInBytes,
@@ -409,7 +413,7 @@ class LocalYoloService {
         onExit: errors.sendPort,
       );
       await ready.future.timeout(_initTimeout);
-      debugPrint(
+      diagnosticLog(
         'OFFLINE INIT preload_total_ms='
         '${(startupWatch.elapsedMicroseconds / 1000).toStringAsFixed(2)}',
       );
@@ -428,7 +432,7 @@ class LocalYoloService {
         xnnpackActive = message['xnnpackActive'] == true;
         interpreterInitMs = (message['interpreterInitMs'] as num).toDouble();
         warmupInferenceMs = (message['warmupMs'] as num).toDouble();
-        debugPrint(
+        diagnosticLog(
           'OFFLINE INIT interpreter_init_ms='
           '${interpreterInitMs.toStringAsFixed(2)} '
           'warmup_inference_ms=${warmupInferenceMs.toStringAsFixed(2)} '
@@ -549,9 +553,9 @@ class LocalYoloService {
     });
     final result = await pending.completer.future;
     _completedFrames++;
-    if (!kReleaseMode &&
+    if (appDiagnosticsEnabled &&
         (_completedFrames <= 5 || _completedFrames % 10 == 0)) {
-      debugPrint(
+      diagnosticLog(
         'OFFLINE PERF frame=$_completedFrames '
         'first_camera_frame=${result.isFirstFrame} '
         'preprocess_ms=${result.preprocessMs.toStringAsFixed(2)} '

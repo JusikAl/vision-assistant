@@ -49,6 +49,8 @@ app.*.map.json
 
 # Local model downloads and migration scratch files
 /.codex-tmp/
+__pycache__/
+.pytest_cache/
 *.jks
 *.keystore
 *.p12

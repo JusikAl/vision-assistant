@@ -8,8 +8,18 @@ from .permissions import is_admin
 
 
 def landing(request):
+    from community.models import Post
+    from django.db.models import Count, Q
+    from releases.views import published
     results = Analysis.objects.filter(is_public=True, status="success").select_related("vlm_result").order_by("-created_at")[:6]
-    return render(request, "core/landing.html", {"public_results": results})
+    posts = (Post.objects.filter(is_hidden=False).select_related("author", "author__profile")
+             .annotate(comment_count=Count("comments", filter=Q(comments__is_hidden=False), distinct=True), reaction_count=Count("reactions", distinct=True))[:3])
+    return render(request, "core/landing.html", {"public_results": results, "latest_posts": posts,
+                  "active_release": published().filter(is_active=True).first()})
+
+
+def support(request):
+    return render(request, "core/support.html")
 
 
 def public_result(request, pk):

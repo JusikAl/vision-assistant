@@ -97,6 +97,20 @@ class VlmService:
         self._lock = asyncio.Lock()
         self._completed_requests = 0
 
+    async def health(self):
+        """Probe model inventory only; never load a model or run inference."""
+        available = False
+        try:
+            async with asyncio.timeout(2):
+                async with httpx.AsyncClient(transport=self.transport, timeout=2, trust_env=False) as client:
+                    result = await client.get(self.settings.ollama_url.rstrip("/") + "/api/tags")
+                    result.raise_for_status()
+                    available = any(model.get("name") == self.settings.model or model.get("model") == self.settings.model
+                                    for model in result.json().get("models", []))
+        except (TimeoutError, httpx.HTTPError, ValueError, TypeError, AttributeError):
+            pass
+        return {"status": "ok", "vlm_available": available, "model": self.settings.model}
+
     async def describe(self, *, image, question, request_id, captured_at, owner):
         if self._lock.locked():
             raise HTTPException(429, "VLM busy", headers={"Retry-After": "1"})
@@ -156,10 +170,10 @@ class VlmNetworkAndBodyLimit:
     """Restrict VLM to explicitly trusted LANs and cap multipart BEFORE spooling."""
     def __init__(self, app, settings):
         self.app, self.settings = app, settings
-        self.networks = [ipaddress.ip_network(value.strip()) for value in settings.allowed_networks.split(",")]
+        self.networks = [ipaddress.ip_network(value.strip(), strict=False) for value in settings.allowed_networks.split(",")]
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not scope["path"].startswith("/vlm/"):
+        if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
         from starlette.responses import JSONResponse
         try:
@@ -168,7 +182,11 @@ class VlmNetworkAndBodyLimit:
         except ValueError:
             allowed = False
         if not allowed:
+            if scope["type"] == "websocket":
+                return await send({"type": "websocket.close", "code": 1008})
             return await JSONResponse({"detail": "Trusted LAN only"}, status_code=403)(scope, receive, send)
+        if scope["type"] != "http" or not scope["path"].startswith("/vlm/"):
+            return await self.app(scope, receive, send)
         limit = self.settings.max_image_bytes + 32768  # below UploadFile's 1 MiB spool threshold
         headers = dict(scope["headers"])
         try:
@@ -180,7 +198,11 @@ class VlmNetworkAndBodyLimit:
 
         async def limited_receive():
             nonlocal total
-            message = await receive()
+            try:
+                async with asyncio.timeout(5):
+                    message = await receive()
+            except TimeoutError:
+                raise HTTPException(408, "Request body timeout") from None
             total += len(message.get("body", b""))
             if total > limit:
                 raise HTTPException(413, "Image too large")

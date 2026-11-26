@@ -1,7 +1,8 @@
+import 'services/diagnostic_log.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 
 abstract interface class WakeWordBackend {
   Stream<Map<String, dynamic>> get events;
@@ -103,7 +104,7 @@ class WakeWordService {
     switch (event['type']) {
       case 'detected':
         if (!_listening || _handoff) return;
-        debugPrint('OWW DETECTED score=${event['score']}');
+        diagnosticLog('OWW DETECTED score=${event['score']}');
         _listening = false;
         _handoff = true;
         onActivation?.call();

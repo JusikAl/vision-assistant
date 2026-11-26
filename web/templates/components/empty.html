@@ -1,0 +1,1 @@
+<div class="empty-state {% if compact %}compact{% endif %}"><h3>{{ empty_title|default:'Пока ничего нет' }}</h3><p>{{ empty_message|default:'Добавьте первую запись или измените фильтры.' }}</p>{% if empty_url %}<a class="btn btn-outline-secondary" href="{{ empty_url }}">{{ empty_action|default:'Продолжить' }}</a>{% endif %}</div>

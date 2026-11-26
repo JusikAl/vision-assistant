@@ -1,0 +1,59 @@
+{
+  "phase": "before",
+  "dataset": "Isolated QA database: 24 posts with 3 comments each, 24 synthetic schema 2 reports + 1 real schema 1 fixture. No working database seeding.",
+  "measurements": {
+    "home": {
+      "median_ms": 3.19,
+      "queries": 3,
+      "sql_ms": 0.0,
+      "html_bytes": 11245
+    },
+    "community": {
+      "median_ms": 14.89,
+      "queries": 4,
+      "sql_ms": 4.0,
+      "html_bytes": 17054
+    },
+    "overview": {
+      "median_ms": 29.86,
+      "queries": 15,
+      "sql_ms": 7.0,
+      "html_bytes": 22273
+    },
+    "devices": {
+      "median_ms": 37.12,
+      "queries": 15,
+      "sql_ms": 12.0,
+      "html_bytes": 24581
+    },
+    "sessions": {
+      "median_ms": 16.18,
+      "queries": 4,
+      "sql_ms": 1.0,
+      "html_bytes": 14339
+    },
+    "profile": {
+      "median_ms": 17.06,
+      "queries": 10,
+      "sql_ms": 2.0,
+      "html_bytes": 10979
+    }
+  },
+  "assets": {
+    "css/app.css": {
+      "bytes": 13052,
+      "gzip_bytes": 3829,
+      "sha256": "1e035ae0302c40b0fcc1c86471ce13ed8082656c9cd68a46518a13ddf31bcae7"
+    },
+    "js/app.js": {
+      "bytes": 2805,
+      "gzip_bytes": 1001,
+      "sha256": "02e5c4984b69c7a59440e1b796a8151471327a4ccdcbcd69544084f72842a2a2"
+    },
+    "js/analytics.js": {
+      "bytes": 2508,
+      "gzip_bytes": 1152,
+      "sha256": "9c131f59bee353fd5c5dd3b72d1a098ba4dd566679786b8c10ad2272d6807219"
+    }
+  }
+}

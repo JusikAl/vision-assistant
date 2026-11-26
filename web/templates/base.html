@@ -1,57 +1,33 @@
 {% load static %}
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-bs-theme="light">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Университетская исследовательская платформа компьютерного зрения AI Navigation Assistant">
-  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"includeIndicatorStyles":false,"timeout":150000}'>
-  <title>{% block title %}AI Navigation Assistant{% endblock %} · Vision Lab</title>
+  <meta name="description" content="NaviSense — мобильный помощник с компьютерным зрением и голосовым управлением. Сообщество, тестирование и исследования.">
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"includeIndicatorStyles":false,"timeout":150000,"historyCacheSize":0,"defaultSettleDelay":0}'>
+  <title>{% block title %}Мобильный помощник{% endblock %} · NaviSense</title>
+  <script src="{% static 'js/preferences.js' %}"></script>
   <link href="{% static 'vendor/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'css/app.css' %}" rel="stylesheet">
   <script src="{% static 'vendor/bootstrap.bundle.min.js' %}" defer></script>
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/analytics.js' %}" data-library-url="{% static 'vendor/chart.umd.min.js' %}" defer></script>
 </head>
-<body>
+<body hx-history="false">
 <a class="skip-link" href="#main">Перейти к содержимому</a>
-<nav class="navbar navbar-expand-lg topbar" aria-label="Основная навигация">
-  <div class="container-fluid px-lg-4">
-    <a class="navbar-brand brand" href="{% url 'landing' %}"><span class="brand-mark" aria-hidden="true">◉</span> AI Navigation <span class="brand-label">VISION LAB</span></a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topnav" aria-controls="topnav" aria-expanded="false" aria-label="Открыть меню"><span class="navbar-toggler-icon"></span></button>
-    <div class="collapse navbar-collapse" id="topnav">
-      <div class="navbar-nav ms-auto align-items-lg-center gap-lg-3">
-      {% if user.is_authenticated %}
-        <a class="nav-link" href="{% url 'demo' %}">AI Demo</a><a class="nav-link" href="{% url 'profile' %}">{{ user.username }}</a>
-        <span class="role-badge">{% if platform_admin %}Admin{% else %}User{% endif %}</span>
-        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">Выйти</button></form>
-      {% else %}
-        <a class="nav-link" href="{% url 'landing' %}#technology">Технологии</a><a class="nav-link" href="{% url 'login' %}">Войти</a><a class="btn btn-primary" href="{% url 'register' %}">Создать аккаунт</a>
-      {% endif %}
-      </div>
-    </div>
-  </div>
-</nav>
-<div class="app-layout {% if not user.is_authenticated %}public-layout{% endif %}">
-{% if user.is_authenticated %}
-<aside class="sidebar" aria-label="Рабочее пространство">
-  <div class="sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-  {% with current=request.resolver_match.url_name %}
-  <a class="side-link {% if current == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><span aria-hidden="true">▦</span> Обзор</a>
-  <a class="side-link {% if current == 'demo' or current == 'image_detail' %}active{% endif %}" href="{% url 'demo' %}"><span aria-hidden="true">⌘</span> AI Demo</a>
-  <a class="side-link {% if current == 'history' or current == 'analysis_detail' %}active{% endif %}" href="{% url 'history' %}"><span aria-hidden="true">◷</span> История</a>
-  <a class="side-link {% if current == 'experiments' or current == 'experiment_detail' %}active{% endif %}" href="{% url 'experiments' %}"><span aria-hidden="true">⚗</span> Эксперименты</a>
-  <a class="side-link {% if current == 'analytics' %}active{% endif %}" href="{% url 'analytics' %}"><span aria-hidden="true">▥</span> Аналитика</a>
-  <a class="side-link {% if current == 'profile' %}active{% endif %}" href="{% url 'profile' %}"><span aria-hidden="true">◎</span> Профиль</a>
-  {% if platform_admin %}<div class="sidebar-label mt-4">УПРАВЛЕНИЕ</div><a class="side-link" href="{% url 'operations' %}">Администратор</a><a class="side-link" href="{% url 'admin:index' %}">Django Admin</a>{% endif %}
-  {% endwith %}
-  <div class="sidebar-note"><strong>Исследовательская среда</strong><p>Детекция объектов и описание сцен для университетских экспериментов.</p><span>YOLO · Qwen3-VL</span></div>
-</aside>
-{% endif %}
-<main id="main" class="main-content" tabindex="-1">
-  {% if messages %}<div aria-live="polite">{% for message in messages %}<div role="status" class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}">{{ message }}</div>{% endfor %}</div>{% endif %}
-  <div id="network-error" class="alert alert-danger d-none" role="alert">Запрос не завершён. Проверьте соединение и обновите историю перед повторным запуском.</div>
-  {% block content %}{% endblock %}
-  <footer class="app-footer"><span>AI Navigation Assistant · University Vision Lab</span><span>Исследование компьютерного зрения</span></footer>
-</main>
+{% include 'components/navigation.html' %}
+{% include 'components/accessibility.html' %}
+<div class="app-layout {% if workspace_page and perms.reports.view_analytics %}workspace-layout{% else %}public-layout{% endif %}">
+  {% if workspace_page and perms.reports.view_analytics %}{% include 'components/sidebar.html' %}{% endif %}
+  <main id="main" class="main-content" tabindex="-1">
+    {% if not is_home %}{% include 'components/breadcrumbs.html' %}{% endif %}
+    {% if workspace_page and perms.reports.view_analytics %}<div class="workspace-toolbar"><button class="btn btn-outline-secondary desktop-sidebar-toggle" type="button" data-sidebar-toggle aria-expanded="true" aria-controls="developer-sidebar">Свернуть панель</button><button class="btn btn-outline-secondary mobile-sidebar-toggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#developer-sidebar" aria-controls="developer-sidebar">Разделы аналитики</button><span class="workspace-label">Панель разработчика</span></div>{% endif %}
+    {% if messages %}<div aria-live="polite" id="page-messages">{% for message in messages %}<div role="status" class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    <div id="network-error" class="alert alert-danger d-none" role="alert" tabindex="-1"><strong>Действие не завершено.</strong> <span data-network-message>Проверьте подключение и повторите попытку. Введённые данные сохранены в форме.</span><button type="button" class="btn btn-sm btn-outline-secondary" data-dismiss-error>Закрыть сообщение</button></div>
+    <div id="dynamic-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+    {% block content %}{% endblock %}
+    {% include 'components/footer.html' %}
+  </main>
 </div>
 </body></html>

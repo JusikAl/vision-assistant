@@ -31,6 +31,7 @@ from depth_stabilizer import DepthStabilizer
 from safety_service import SafetyService
 from vlm_router import create_vlm_router
 from vlm_service import VlmService, VlmNetworkAndBodyLimit
+from lan_discovery import start_discovery
 
 
 # =====================================
@@ -44,6 +45,17 @@ app = FastAPI(
 vlm_service = VlmService()
 app.add_middleware(VlmNetworkAndBodyLimit, settings=vlm_service.settings)
 app.include_router(create_vlm_router(vlm_service))
+
+
+@app.on_event("startup")
+async def open_lan_discovery():
+    app.state.lan_discovery = await start_discovery(vlm_service.settings)
+
+
+@app.on_event("shutdown")
+async def close_lan_discovery():
+    if app.state.lan_discovery is not None:
+        app.state.lan_discovery.close()
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -479,6 +491,7 @@ async def analyze(
 @app.get("/health")
 async def health():
     return {
+        **await vlm_service.health(),
         "status": "ok",
         "device": str(DEVICE),
         "gpu": (
@@ -486,7 +499,7 @@ async def health():
             if torch.cuda.is_available()
             else None
         ),
-        "model": MODEL_PATH.name,
+        "detection_model": MODEL_PATH.name,
         "model_path": str(MODEL_PATH),
         "classes_count": len(model.names),
         "classes": model.names,

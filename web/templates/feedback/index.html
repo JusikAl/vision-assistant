@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block title %}{{ title }}{% endblock %}{% block content %}
+<header class="page-heading heading-actions"><div><div class="eyebrow">ОБРАТНАЯ СВЯЗЬ</div><h1>{{ title }}</h1><p>{% if kind == 'bugs' %}Расскажите о проблеме. Приватные обращения видны вам и уполномоченным разработчикам.{% else %}Каким вы хотите видеть NaviSense? Предлагайте улучшения и поддерживайте полезные идеи.{% endif %}</p></div>{% if user.is_authenticated %}{% if kind == 'bugs' %}<a class="btn btn-primary" href="{% url 'feedback:bug_create' %}">Сообщить об ошибке</a>{% else %}<a class="btn btn-primary" href="{% url 'feedback:feature_create' %}">Предложить функцию</a>{% endif %}{% else %}<a class="btn btn-primary" href="{% url 'login' %}">Войти для участия</a>{% endif %}</header>
+{% include 'components/community_tabs.html' with active=kind %}
+{% include 'feedback/partials/page.html' %}{% endblock %}

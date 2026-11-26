@@ -1,0 +1,10 @@
+<div id="community-region" class="community-layout">
+  <section id="community-results" aria-live="polite" tabindex="-1" aria-label="Публикации">{% include 'community/partials/feed.html' %}</section>
+  <aside class="community-tools"><details class="panel" open data-mobile-collapse data-filtered="{% if q or category %}true{% else %}false{% endif %}"><summary>Поиск и фильтры</summary><form method="get" class="filter-bar" hx-get="{% url 'community:index' %}" hx-target="#community-region" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#feed-loading" hx-disabled-elt="find button">
+    <div><label for="feed-q">Поиск</label><input id="feed-q" type="search" name="q" value="{{ q }}" maxlength="120" placeholder="Тема или ключевое слово"></div>
+    <div><label for="feed-category">Категория</label><select id="feed-category" name="category"><option value="">Все категории</option>{% for value, label in categories %}<option value="{{ value }}"{% if value == category %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="feed-sort">Порядок</label><select id="feed-sort" name="sort"><option value="newest">Сначала новые</option><option value="oldest"{% if request.GET.sort == 'oldest' %} selected{% endif %}>Сначала старые</option><option value="popular"{% if request.GET.sort == 'popular' %} selected{% endif %}>Популярные</option></select></div>
+    {% if request.GET.mine %}<input type="hidden" name="mine" value="1">{% endif %}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Найти</button><a href="{% url 'community:index' %}">Сбросить</a></div><span id="feed-loading" class="htmx-indicator" role="status">Ищем публикации…</span>
+  </form></details><div class="panel mt-3 community-hint"><h2 class="h5">Ваша обратная связь важна</h2><p class="data-note">Ошибку можно отправить приватно. Предложения доступны для обсуждения и голосования.</p><a href="{% url 'feedback:bug_create' %}">Сообщить о проблеме</a></div></aside>
+</div>

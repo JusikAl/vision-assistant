@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block title %}{{ title }}{% endblock %}
+{% block content %}<header class="page-heading heading-actions"><div><div class="eyebrow">ТЕСТИРОВАНИЕ И ПРОИЗВОДИТЕЛЬНОСТЬ</div><h1>{{ title }}</h1><p>Реальные технические отчёты. Выберите период и условия, чтобы сравнить результаты.</p></div>{% if perms.reports.add_testreport %}<a class="btn btn-primary" href="{% url 'reports:import' %}">{% include 'components/icon.html' with name='download' %}Импорт отчёта</a>{% endif %}</header>
+<nav class="section-tabs" aria-label="Разделы аналитики">{% for item in analytics_navigation %}{% if item.key == 'overview' or item.key == 'yolo' or item.key == 'devices' or item.key == 'sessions' %}<a data-analytics-section="{{ item.key }}" href="{{ item.url }}"{% if section == item.key %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endif %}{% endfor %}</nav>
+{% include 'analytics/partials/page.html' %}{% endblock %}

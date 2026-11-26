@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 from core.admin import AuditedAdmin
-from .models import User
+from .models import User, UserProfile
 
 
 @admin.register(User)
@@ -24,8 +24,15 @@ class PlatformUserAdmin(AuditedAdmin, UserAdmin):
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         if db_field.name == "groups" and not request.user.is_superuser:
-            kwargs["queryset"] = Group.objects.filter(name__in=["User", "Admin"])
+            kwargs["queryset"] = Group.objects.filter(name__in=["User", "Tester", "Developer", "Admin"])
         return super().formfield_for_manytomany(db_field, request, **kwargs)
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser and (obj is None or obj.pk != request.user.pk)
+
+
+@admin.register(UserProfile)
+class ProfileAdmin(AuditedAdmin):
+    list_display = ["user", "display_name", "show_activity"]
+    search_fields = ["user__username", "display_name"]
+    list_select_related = ["user"]

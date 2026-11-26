@@ -1,0 +1,1227 @@
+{
+  "export_version": 1,
+  "section": "asr",
+  "generated_at": "2026-11-25T17:09:54.819991+00:00",
+  "source": "Authorized imported NaviSense technical snapshots / PostgreSQL",
+  "selected_snapshots": 1,
+  "filters": {
+    "section": "asr",
+    "schema": "1"
+  },
+  "metric_definitions": {
+    "vosk_load_ms": {
+      "key": "vosk_load_ms",
+      "label": "Загрузка распознавания речи",
+      "section": "asr",
+      "unit": "мс",
+      "aggregation": "weighted_mean",
+      "source": "vosk_load_ms",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Имя метрики Vosk сохранено; фактический движок/версия в отчёте не указаны.",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "direction": "lower",
+      "required_source_fields": [
+        "metrics.vosk_load_ms.n",
+        "metrics.vosk_load_ms.sum"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "vosk_audio_ms": {
+      "key": "vosk_audio_ms",
+      "label": "Длительность аудио для ASR",
+      "section": "asr",
+      "unit": "мс",
+      "aggregation": "weighted_mean",
+      "source": "vosk_audio_ms",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Длительность входа, не вычислительная задержка.",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "direction": "lower",
+      "required_source_fields": [
+        "metrics.vosk_audio_ms.n",
+        "metrics.vosk_audio_ms.sum"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "vosk_after_speech_ms": {
+      "key": "vosk_after_speech_ms",
+      "label": "Результат после окончания речи",
+      "section": "asr",
+      "unit": "мс",
+      "aggregation": "weighted_mean",
+      "source": "vosk_after_speech_ms",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Результат после окончания речи",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "direction": "lower",
+      "required_source_fields": [
+        "metrics.vosk_after_speech_ms.n",
+        "metrics.vosk_after_speech_ms.sum"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "vosk_compute_ms": {
+      "key": "vosk_compute_ms",
+      "label": "Обработка распознавания речи",
+      "section": "asr",
+      "unit": "мс",
+      "aggregation": "weighted_mean",
+      "source": "vosk_compute_ms",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Обработка распознавания речи",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "direction": "lower",
+      "required_source_fields": [
+        "metrics.vosk_compute_ms.n",
+        "metrics.vosk_compute_ms.sum"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "microphone_rms": {
+      "key": "microphone_rms",
+      "label": "Уровень сигнала микрофона",
+      "section": "asr",
+      "unit": "RMS",
+      "aggregation": "weighted_mean",
+      "source": "microphone_rms",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Уровень сигнала микрофона",
+      "limitation": "Технический агрегат без аудио/расшифровок; не точность ASR.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "metrics.microphone_rms.n",
+        "metrics.microphone_rms.sum"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "commands_recognized": {
+      "key": "commands_recognized",
+      "label": "Распознанные команды",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "commands_recognized",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Распознанные команды",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.commands_recognized"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "commands_unknown": {
+      "key": "commands_unknown",
+      "label": "Нераспознанные команды",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "commands_unknown",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Нераспознанные команды",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.commands_unknown"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "voice_errors": {
+      "key": "voice_errors",
+      "label": "Счётчик голосовых ошибок",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "voice_errors",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Счётчик голосовых ошибок",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.voice_errors"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "no_command": {
+      "key": "no_command",
+      "label": "Результат «нет команды»",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "no_command",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Результат «нет команды»",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.no_command"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "vosk_primary_unknown": {
+      "key": "vosk_primary_unknown",
+      "label": "Неизвестный основной результат",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "vosk_primary_unknown",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Неизвестный основной результат",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.vosk_primary_unknown"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "vosk_alternatives_conflict": {
+      "key": "vosk_alternatives_conflict",
+      "label": "Конфликт альтернатив ASR",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "vosk_alternatives_conflict",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Конфликт альтернатив ASR",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.vosk_alternatives_conflict"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "vosk_rejected_describe": {
+      "key": "vosk_rejected_describe",
+      "label": "Отклонённая команда описания",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "vosk_rejected_describe",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Отклонённая команда описания",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.vosk_rejected_describe"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "vosk_rejected_describe_environment": {
+      "key": "vosk_rejected_describe_environment",
+      "label": "Отклонённое описание окружения",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "counter",
+      "source": "vosk_rejected_describe_environment",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Отклонённое описание окружения",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.vosk_rejected_describe_environment"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "asr_operational_share": {
+      "key": "asr_operational_share",
+      "label": "Доля распознанных результатов",
+      "section": "asr",
+      "unit": "%",
+      "aggregation": "paired_ratio",
+      "source": "counters.commands_recognized + counters.commands_unknown",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Доля распознанных результатов",
+      "limitation": "Только отчёты с обоими явными счётчиками. Это operational share зарегистрированных результатов, не точность ASR и не доля всех попыток.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "counters.commands_recognized",
+        "counters.commands_unknown"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "asr_model": {
+      "key": "asr_model",
+      "label": "Движок и версия ASR",
+      "section": "asr",
+      "unit": "",
+      "aggregation": "unavailable",
+      "source": "asr_model",
+      "schemas": [],
+      "description": "Движок и версия ASR",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "asr_model"
+      ],
+      "supported_report_schemas": []
+    },
+    "asr_attempts": {
+      "key": "asr_attempts",
+      "label": "Все попытки ASR",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "unavailable",
+      "source": "asr_attempts",
+      "schemas": [],
+      "description": "Все попытки ASR",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "asr_attempts"
+      ],
+      "supported_report_schemas": []
+    },
+    "commands_executed": {
+      "key": "commands_executed",
+      "label": "Выполненные команды",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "unavailable",
+      "source": "commands_executed",
+      "schemas": [],
+      "description": "Выполненные команды",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "commands_executed"
+      ],
+      "supported_report_schemas": []
+    },
+    "all_command_distribution": {
+      "key": "all_command_distribution",
+      "label": "Все команды по типам",
+      "section": "asr",
+      "unit": "",
+      "aggregation": "unavailable",
+      "source": "all_command_distribution",
+      "schemas": [],
+      "description": "Все команды по типам",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "all_command_distribution"
+      ],
+      "supported_report_schemas": []
+    },
+    "asr_error_rate": {
+      "key": "asr_error_rate",
+      "label": "Доля ошибок ASR",
+      "section": "asr",
+      "unit": "%",
+      "aggregation": "unavailable",
+      "source": "asr_error_rate",
+      "schemas": [],
+      "description": "Доля ошибок ASR",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "asr_error_rate"
+      ],
+      "supported_report_schemas": []
+    },
+    "asr_wer": {
+      "key": "asr_wer",
+      "label": "Word Error Rate",
+      "section": "asr",
+      "unit": "%",
+      "aggregation": "unavailable",
+      "source": "asr_wer",
+      "schemas": [],
+      "description": "Word Error Rate",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "asr_wer"
+      ],
+      "supported_report_schemas": []
+    },
+    "asr_error_types": {
+      "key": "asr_error_types",
+      "label": "Типы ошибок в сохранённом окне",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "distribution",
+      "source": "errors[].component + errors[].code",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Типы ошибок в сохранённом окне",
+      "limitation": "Только разрешённые коды; окно schema 1 до 30 записей. Не error rate и не счётчик всех ошибок.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "errors[].component + errors[].code"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    },
+    "asr_trial_commands": {
+      "key": "asr_trial_commands",
+      "label": "Команды в сохранённых ручных попытках",
+      "section": "asr",
+      "unit": "шт.",
+      "aggregation": "distribution",
+      "source": "voice_trials[].recognized_command",
+      "schemas": [
+        1,
+        2
+      ],
+      "description": "Команды в сохранённых ручных попытках",
+      "limitation": "До 100 последних ручных попыток; не распределение всех команд ASR.",
+      "direction": "neutral",
+      "required_source_fields": [
+        "voice_trials[].recognized_command"
+      ],
+      "supported_report_schemas": [
+        1,
+        2
+      ]
+    }
+  },
+  "summary": {
+    "1": {
+      "schema_version": 1,
+      "sessions": 1,
+      "reports": 1,
+      "devices": 0,
+      "errors": 2,
+      "critical": null,
+      "fps_frames": null,
+      "fps_ms": null,
+      "fps_sessions": 0,
+      "schema_count": 1,
+      "schema_min": 1,
+      "fps": null,
+      "frames": null,
+      "detections": null,
+      "commands": 8
+    }
+  },
+  "rows": [
+    {
+      "key": "vosk_load_ms",
+      "label": "Загрузка распознавания речи",
+      "unit": "мс",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 27,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Имя метрики Vosk сохранено; фактический движок/версия в отчёте не указаны.",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": true
+    },
+    {
+      "key": "vosk_load_ms",
+      "label": "Загрузка распознавания речи",
+      "unit": "мс",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Имя метрики Vosk сохранено; фактический движок/версия в отчёте не указаны.",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": false
+    },
+    {
+      "key": "vosk_audio_ms",
+      "label": "Длительность аудио для ASR",
+      "unit": "мс",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 27,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Длительность входа, не вычислительная задержка.",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": true
+    },
+    {
+      "key": "vosk_audio_ms",
+      "label": "Длительность аудио для ASR",
+      "unit": "мс",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Длительность входа, не вычислительная задержка.",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": false
+    },
+    {
+      "key": "vosk_after_speech_ms",
+      "label": "Результат после окончания речи",
+      "unit": "мс",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 25,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Результат после окончания речи",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": true
+    },
+    {
+      "key": "vosk_after_speech_ms",
+      "label": "Результат после окончания речи",
+      "unit": "мс",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Результат после окончания речи",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": false
+    },
+    {
+      "key": "vosk_compute_ms",
+      "label": "Обработка распознавания речи",
+      "unit": "мс",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 27,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Обработка распознавания речи",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": true
+    },
+    {
+      "key": "vosk_compute_ms",
+      "label": "Обработка распознавания речи",
+      "unit": "мс",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Обработка распознавания речи",
+      "limitation": "Среднее требует суммы и n. p50/p95/p99 принадлежат отдельной сессии; окна ограничены.",
+      "observed": false
+    },
+    {
+      "key": "microphone_rms",
+      "label": "Уровень сигнала микрофона",
+      "unit": "RMS",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 120,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Уровень сигнала микрофона",
+      "limitation": "Технический агрегат без аудио/расшифровок; не точность ASR.",
+      "observed": true
+    },
+    {
+      "key": "microphone_rms",
+      "label": "Уровень сигнала микрофона",
+      "unit": "RMS",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Уровень сигнала микрофона",
+      "limitation": "Технический агрегат без аудио/расшифровок; не точность ASR.",
+      "observed": false
+    },
+    {
+      "key": "commands_recognized",
+      "label": "Распознанные команды",
+      "unit": "шт.",
+      "schema": 1,
+      "value": 8,
+      "state": "insufficient",
+      "state_label": "Малая выборка",
+      "samples": 1,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Распознанные команды",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": true
+    },
+    {
+      "key": "commands_recognized",
+      "label": "Распознанные команды",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Распознанные команды",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "commands_unknown",
+      "label": "Нераспознанные команды",
+      "unit": "шт.",
+      "schema": 1,
+      "value": 17,
+      "state": "insufficient",
+      "state_label": "Малая выборка",
+      "samples": 1,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Нераспознанные команды",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": true
+    },
+    {
+      "key": "commands_unknown",
+      "label": "Нераспознанные команды",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Нераспознанные команды",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "voice_errors",
+      "label": "Счётчик голосовых ошибок",
+      "unit": "шт.",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Счётчик голосовых ошибок",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "voice_errors",
+      "label": "Счётчик голосовых ошибок",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Счётчик голосовых ошибок",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "no_command",
+      "label": "Результат «нет команды»",
+      "unit": "шт.",
+      "schema": 1,
+      "value": 2,
+      "state": "insufficient",
+      "state_label": "Малая выборка",
+      "samples": 1,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Результат «нет команды»",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": true
+    },
+    {
+      "key": "no_command",
+      "label": "Результат «нет команды»",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Результат «нет команды»",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_primary_unknown",
+      "label": "Неизвестный основной результат",
+      "unit": "шт.",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Неизвестный основной результат",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_primary_unknown",
+      "label": "Неизвестный основной результат",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Неизвестный основной результат",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_alternatives_conflict",
+      "label": "Конфликт альтернатив ASR",
+      "unit": "шт.",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Конфликт альтернатив ASR",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_alternatives_conflict",
+      "label": "Конфликт альтернатив ASR",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Конфликт альтернатив ASR",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_rejected_describe",
+      "label": "Отклонённая команда описания",
+      "unit": "шт.",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Отклонённая команда описания",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_rejected_describe",
+      "label": "Отклонённая команда описания",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Отклонённая команда описания",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_rejected_describe_environment",
+      "label": "Отклонённое описание окружения",
+      "unit": "шт.",
+      "schema": 1,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Отклонённое описание окружения",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "vosk_rejected_describe_environment",
+      "label": "Отклонённое описание окружения",
+      "unit": "шт.",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Отклонённое описание окружения",
+      "limitation": "Снимки отчётов могут перекрываться; это не число уникальных событий.",
+      "observed": false
+    },
+    {
+      "key": "asr_operational_share",
+      "label": "Доля распознанных результатов",
+      "unit": "%",
+      "schema": 1,
+      "value": 32.0,
+      "state": "available",
+      "state_label": "Доступно",
+      "samples": 25,
+      "mean_samples": null,
+      "report_count": 1,
+      "minimum": null,
+      "maximum": null,
+      "description": "Доля распознанных результатов",
+      "limitation": "Только отчёты с обоими явными счётчиками. Это operational share зарегистрированных результатов, не точность ASR и не доля всех попыток.",
+      "observed": true
+    },
+    {
+      "key": "asr_operational_share",
+      "label": "Доля распознанных результатов",
+      "unit": "%",
+      "schema": 2,
+      "value": null,
+      "state": "missing",
+      "state_label": "Нет данных",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Доля распознанных результатов",
+      "limitation": "Только отчёты с обоими явными счётчиками. Это operational share зарегистрированных результатов, не точность ASR и не доля всех попыток.",
+      "observed": false
+    },
+    {
+      "key": "asr_model",
+      "label": "Движок и версия ASR",
+      "unit": "",
+      "schema": null,
+      "value": null,
+      "state": "unsupported",
+      "state_label": "Источник не поддерживается",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Движок и версия ASR",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "observed": false
+    },
+    {
+      "key": "asr_attempts",
+      "label": "Все попытки ASR",
+      "unit": "шт.",
+      "schema": null,
+      "value": null,
+      "state": "unsupported",
+      "state_label": "Источник не поддерживается",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Все попытки ASR",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "observed": false
+    },
+    {
+      "key": "commands_executed",
+      "label": "Выполненные команды",
+      "unit": "шт.",
+      "schema": null,
+      "value": null,
+      "state": "unsupported",
+      "state_label": "Источник не поддерживается",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Выполненные команды",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "observed": false
+    },
+    {
+      "key": "all_command_distribution",
+      "label": "Все команды по типам",
+      "unit": "",
+      "schema": null,
+      "value": null,
+      "state": "unsupported",
+      "state_label": "Источник не поддерживается",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Все команды по типам",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "observed": false
+    },
+    {
+      "key": "asr_error_rate",
+      "label": "Доля ошибок ASR",
+      "unit": "%",
+      "schema": null,
+      "value": null,
+      "state": "unsupported",
+      "state_label": "Источник не поддерживается",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Доля ошибок ASR",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "observed": false
+    },
+    {
+      "key": "asr_wer",
+      "label": "Word Error Rate",
+      "unit": "%",
+      "schema": null,
+      "value": null,
+      "state": "unsupported",
+      "state_label": "Источник не поддерживается",
+      "samples": 0,
+      "mean_samples": null,
+      "report_count": 0,
+      "minimum": null,
+      "maximum": null,
+      "description": "Word Error Rate",
+      "limitation": "Не экспортируется действующими schema 1/2. Требуется отдельное обновление отчётов в ТЗ №21; эталонные оценки — ТЗ №20.",
+      "observed": false
+    },
+    {
+      "key": "asr_error_types",
+      "schema": 1,
+      "label": "Ошибка аудио",
+      "value": 0,
+      "report_count": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_error_types",
+      "schema": 1,
+      "label": "Ошибка inference",
+      "value": 0,
+      "report_count": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_error_types",
+      "schema": 1,
+      "label": "Ошибка инициализации",
+      "value": 0,
+      "report_count": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_error_types",
+      "schema": 1,
+      "label": "Нет команды",
+      "value": 2,
+      "report_count": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_error_types",
+      "schema": 1,
+      "label": "Ошибка распознавания",
+      "value": 0,
+      "report_count": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_error_types",
+      "schema": 1,
+      "label": "Ошибка экспорта на устройстве",
+      "value": 0,
+      "report_count": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_error_types",
+      "schema": 1,
+      "label": "Тайм-аут",
+      "value": 0,
+      "report_count": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_trial_commands",
+      "schema": 1,
+      "label": "Описать окружение",
+      "value": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_trial_commands",
+      "schema": 1,
+      "label": "Начать",
+      "value": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_trial_commands",
+      "schema": 1,
+      "label": "Остановить",
+      "value": 1,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "asr_trial_commands",
+      "schema": 1,
+      "label": "Неизвестная команда",
+      "value": 3,
+      "unit": "шт.",
+      "state": "available"
+    },
+    {
+      "key": "microphone_rms",
+      "label": "Уровень сигнала микрофона",
+      "unit": "RMS",
+      "schema": 1,
+      "session_id": "3b9a341e-f845-4ab7-9196-ce0ed207b4eb",
+      "samples": 120,
+      "p50": 0.0007632073885600107,
+      "p95": 0.2156636861346386,
+      "p99": null,
+      "state": "session_percentiles"
+    },
+    {
+      "key": "vosk_after_speech_ms",
+      "label": "Результат после окончания речи",
+      "unit": "мс",
+      "schema": 1,
+      "session_id": "3b9a341e-f845-4ab7-9196-ce0ed207b4eb",
+      "samples": 25,
+      "p50": 1060.4458319999999,
+      "p95": 4041.725987,
+      "p99": null,
+      "state": "session_percentiles"
+    },
+    {
+      "key": "vosk_audio_ms",
+      "label": "Длительность аудио для ASR",
+      "unit": "мс",
+      "schema": 1,
+      "session_id": "3b9a341e-f845-4ab7-9196-ce0ed207b4eb",
+      "samples": 27,
+      "p50": 3380.0,
+      "p95": 6000.0,
+      "p99": null,
+      "state": "session_percentiles"
+    },
+    {
+      "key": "vosk_compute_ms",
+      "label": "Обработка распознавания речи",
+      "unit": "мс",
+      "schema": 1,
+      "session_id": "3b9a341e-f845-4ab7-9196-ce0ed207b4eb",
+      "samples": 27,
+      "p50": 1065.73286,
+      "p95": 1802.945724,
+      "p99": null,
+      "state": "session_percentiles"
+    },
+    {
+      "key": "vosk_load_ms",
+      "label": "Загрузка распознавания речи",
+      "unit": "мс",
+      "schema": 1,
+      "session_id": "3b9a341e-f845-4ab7-9196-ce0ed207b4eb",
+      "samples": 27,
+      "p50": 12350.425099,
+      "p95": 12350.425099,
+      "p99": null,
+      "state": "session_percentiles"
+    }
+  ],
+  "limitations": [
+    "Данные — экспортированные снимки. Schema 1 не содержит ID и даты сессии; изменённые снимки могут перекрываться.",
+    "Схемы и типы тестов не объединяются. Окна метрик schema 1 ограничены 120 измерениями, ошибок — 30 записями.",
+    "Среднее требует sum и n; общие процентили из p50/p95 сессий не вычисляются.",
+    "Неизвестное значение, явный ноль, неподдерживаемый источник и недостаточная выборка различаются."
+  ]
+}

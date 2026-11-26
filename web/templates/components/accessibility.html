@@ -1,0 +1,12 @@
+<dialog id="accessibility-dialog" class="preferences-dialog" aria-labelledby="preferences-title">
+  <div class="dialog-heading"><div><span class="eyebrow">ПОД ВАШИ ПРЕДПОЧТЕНИЯ</span><h2 id="preferences-title">Настройки отображения</h2></div><button class="btn btn-outline-secondary" type="button" data-close-preferences aria-label="Закрыть настройки отображения">Закрыть</button></div>
+  <form id="preferences-form">
+    <div class="field"><label for="preference-text">Размер текста</label><select id="preference-text" name="text"><option value="100">Обычный — 100%</option><option value="125">Крупнее — 125%</option><option value="150">Крупный — 150%</option><option value="200">Очень крупный — 200%</option></select></div>
+    <div class="field"><label for="preference-theme">Тема</label><select id="preference-theme" name="theme"><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></div>
+    <div class="check-field"><input id="preference-contrast" name="contrast" type="checkbox"><label for="preference-contrast">Повышенная контрастность</label></div>
+    <div class="check-field"><input id="preference-motion" name="motion" type="checkbox"><label for="preference-motion">Уменьшить анимации</label></div>
+    <p class="form-text">Настройки сохраняются только в этом браузере. Системные настройки движения и контрастности учитываются автоматически.</p>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Готово</button><button class="btn btn-outline-secondary" type="button" data-reset-preferences>Сбросить настройки</button></div>
+    <p id="preferences-status" role="status" aria-live="polite"></p>
+  </form>
+</dialog>

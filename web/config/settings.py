@@ -29,6 +29,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "axes", "core.apps.CoreConfig", "accounts.apps.AccountsConfig",
     "analyses.apps.AnalysesConfig", "experiments.apps.ExperimentsConfig",
+    "reports.apps.ReportsConfig", "community.apps.CommunityConfig",
+    "feedback.apps.FeedbackConfig", "releases.apps.ReleasesConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -96,6 +98,12 @@ FILE_UPLOAD_PERMISSIONS = 0o600
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 DATA_UPLOAD_MAX_NUMBER_FILES = 1
+REPORT_MAX_BYTES = 2 * 1024 * 1024
+SOCIAL_ACTIONS_PER_HOUR = 60
+ANALYTICS_EXPORT_MAX_SESSIONS = 1000
+ANALYTICS_EXPORT_MAX_ROWS = 5000
+ANALYTICS_EXPORT_MAX_BYTES = 2 * 1024 * 1024
+ANALYTICS_EXPORT_TIMEOUT_MS = 5000
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
@@ -117,3 +125,4 @@ AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "60"))
 AI_REQUESTS_PER_MINUTE = int(os.getenv("AI_REQUESTS_PER_MINUTE", "6"))
 PROJECT_REPOSITORY_URL = os.getenv("PROJECT_REPOSITORY_URL", "")
 PROJECT_CONTACT_EMAIL = os.getenv("PROJECT_CONTACT_EMAIL", "")
+DONATIONALERTS_URL = os.getenv("DONATIONALERTS_URL", "").strip()

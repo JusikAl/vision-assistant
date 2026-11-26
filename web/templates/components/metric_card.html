@@ -1,0 +1,1 @@
+<div class="panel stat-card {% if featured %}metric-card-featured{% endif %}"><span>{{ label }}</span><strong>{{ value|default_if_none:'Нет данных' }}{% if unit %}<em> {{ unit }}</em>{% endif %}</strong><small>{{ note }}</small></div>

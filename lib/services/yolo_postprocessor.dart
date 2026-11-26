@@ -5,6 +5,7 @@ import 'yolo_preprocessor.dart';
 
 class _Candidate {
   const _Candidate(
+    this.index,
     this.classId,
     this.score,
     this.x1,
@@ -12,6 +13,8 @@ class _Candidate {
     this.x2,
     this.y2,
   );
+
+  final int index;
 
   final int classId;
   final double score;
@@ -84,8 +87,9 @@ class YoloPostprocessor {
   static List<Map<String, dynamic>> decodeFromFloat32(
     Float32List tensor,
     List<int> shape,
-    PreparedYoloInput geometry,
-  ) {
+    PreparedYoloInput geometry, {
+    void Function(Map<String, Object?> decision)? onDecision,
+  }) {
     final channelsFirst =
         shape.length == 3 &&
         shape[0] == 1 &&
@@ -159,21 +163,54 @@ class YoloPostprocessor {
       final y2 = ((cy + h / 2 - geometry.padTop) / geometry.scale)
           .clamp(0.0, geometry.sourceHeight.toDouble())
           .toDouble();
-      if (x2 - x1 < 1 || y2 - y1 < 1) continue;
-      candidates.add(_Candidate(bestClass, bestScore, x1, y1, x2, y2));
+      if (x2 - x1 < 1 || y2 - y1 < 1) {
+        onDecision?.call({
+          'candidate_index': i,
+          'class_id': bestClass,
+          'confidence': bestScore,
+          'reason': 'SUBPIXEL_BOX',
+          'bbox': [x1, y1, x2, y2],
+        });
+        continue;
+      }
+      candidates.add(_Candidate(i, bestClass, bestScore, x1, y1, x2, y2));
     }
 
     candidates.sort((a, b) => b.score.compareTo(a.score));
     final selected = <_Candidate>[];
     for (final candidate in candidates) {
-      if (selected.length >= maxDetections) break;
+      if (selected.length >= maxDetections) {
+        if (onDecision == null) break;
+        onDecision({
+          'candidate_index': candidate.index,
+          'class_id': candidate.classId,
+          'confidence': candidate.score,
+          'reason': 'MAX_DETECTIONS',
+          'bbox': [candidate.x1, candidate.y1, candidate.x2, candidate.y2],
+        });
+        continue;
+      }
       if (selected.any(
         (previous) =>
             previous.classId == candidate.classId &&
             _iou(previous, candidate) > iouThreshold,
       )) {
+        onDecision?.call({
+          'candidate_index': candidate.index,
+          'class_id': candidate.classId,
+          'confidence': candidate.score,
+          'reason': 'NMS',
+          'bbox': [candidate.x1, candidate.y1, candidate.x2, candidate.y2],
+        });
         continue;
       }
+      onDecision?.call({
+        'candidate_index': candidate.index,
+        'class_id': candidate.classId,
+        'confidence': candidate.score,
+        'reason': 'SELECTED',
+        'bbox': [candidate.x1, candidate.y1, candidate.x2, candidate.y2],
+      });
       selected.add(candidate);
     }
 

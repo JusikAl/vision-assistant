@@ -1,0 +1,180 @@
+[
+  {
+    "event": "DETECTION_RECEIVED",
+    "timestamp": "2026-11-23T14:26:15.242431Z",
+    "monotonic_us": 0,
+    "reason": "YOLO_RESULT",
+    "class_name": "person"
+  },
+  {
+    "event": "WARNING_SUPPRESSED",
+    "timestamp": "2026-11-23T14:26:15.242431Z",
+    "monotonic_us": 0,
+    "reason": "NOT_CONFIRMED",
+    "class_name": "person",
+    "track_id": 1
+  },
+  {
+    "event": "DETECTION_RECEIVED",
+    "timestamp": "2026-11-23T14:26:15.442431Z",
+    "monotonic_us": 200000,
+    "reason": "YOLO_RESULT",
+    "class_name": "person"
+  },
+  {
+    "event": "TRACK_CONFIRMED",
+    "timestamp": "2026-11-23T14:26:15.442431Z",
+    "monotonic_us": 200000,
+    "reason": "STABLE_OBSERVATIONS",
+    "class_name": "person",
+    "track_id": 1
+  },
+  {
+    "event": "RISK_EVALUATED",
+    "timestamp": "2026-11-23T14:26:15.442431Z",
+    "monotonic_us": 200000,
+    "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+    "class_name": "person",
+    "track_id": 1,
+    "priority": "P1"
+  },
+  {
+    "event": "WARNING_CREATED",
+    "timestamp": "2026-11-23T14:26:15.442431Z",
+    "monotonic_us": 200000,
+    "reason": "CONFIRMED_RISK",
+    "message_id": "person:center",
+    "priority": "P1",
+    "detection_to_decision_ms": 200.0,
+    "latest_result_to_decision_ms": 0.0
+  },
+  {
+    "event": "TTS_ENQUEUED",
+    "timestamp": "2026-11-23T14:26:15.442431Z",
+    "monotonic_us": 200000,
+    "reason": "FRESH_CONFIRMED_WARNING",
+    "message_id": "speech:43",
+    "warning_key": "person:center",
+    "track_keys": [
+      "person:track:1:center:3"
+    ],
+    "priority": "P1",
+    "decision_to_enqueue_ms": 0.0
+  },
+  {
+    "event": "WARNING_ENQUEUED",
+    "timestamp": "2026-11-23T14:26:15.442431Z",
+    "monotonic_us": 200000,
+    "reason": "FRESH_CONFIRMED_WARNING",
+    "message_id": "speech:43",
+    "warning_key": "person:center",
+    "track_keys": [
+      "person:track:1:center:3"
+    ],
+    "priority": "P1"
+  },
+  {
+    "event": "TTS_STARTED",
+    "timestamp": "2026-11-23T14:26:15.472431Z",
+    "monotonic_us": 230000,
+    "reason": "NATIVE_START",
+    "message_id": "speech:43",
+    "warning_key": "person:center",
+    "track_keys": [
+      "person:track:1:center:3"
+    ],
+    "priority": "P1",
+    "enqueue_to_start_ms": 30.0
+  },
+  {
+    "event": "TTS_COMPLETED",
+    "timestamp": "2026-11-23T14:26:16.372431Z",
+    "monotonic_us": 1130000,
+    "reason": "NATIVE_COMPLETION",
+    "message_id": "speech:43",
+    "warning_key": "person:center",
+    "track_keys": [
+      "person:track:1:center:3"
+    ],
+    "priority": "P1",
+    "start_to_completion_ms": 900.0
+  },
+  {
+    "event": "WARNING_SPOKEN",
+    "timestamp": "2026-11-23T14:26:16.372431Z",
+    "monotonic_us": 1130000,
+    "reason": "NATIVE_COMPLETION",
+    "message_id": "speech:43",
+    "warning_key": "person:center",
+    "track_keys": [
+      "person:track:1:center:3"
+    ],
+    "priority": "P1"
+  },
+  {
+    "event": "WARNING_SUPPRESSED",
+    "timestamp": "2026-11-23T14:26:16.372431Z",
+    "monotonic_us": 1130000,
+    "reason": "COOLDOWN",
+    "message_id": "person:center",
+    "priority": "P1"
+  },
+  {
+    "event": "WARNING_SUPPRESSED",
+    "timestamp": "2026-11-23T14:26:16.372431Z",
+    "monotonic_us": 1130000,
+    "reason": "COOLDOWN",
+    "message_id": "person:center",
+    "priority": "P1"
+  },
+  {
+    "event": "DETECTION_RECEIVED",
+    "timestamp": "2026-11-23T14:26:16.772431Z",
+    "monotonic_us": 1530000,
+    "reason": "YOLO_RESULT",
+    "class_name": "person"
+  },
+  {
+    "event": "RISK_EVALUATED",
+    "timestamp": "2026-11-23T14:26:16.772431Z",
+    "monotonic_us": 1530000,
+    "reason": "POSITION_WITHOUT_METRIC_DEPTH",
+    "class_name": "person",
+    "track_id": 1,
+    "priority": "P1"
+  },
+  {
+    "event": "WARNING_CREATED",
+    "timestamp": "2026-11-23T14:26:16.772431Z",
+    "monotonic_us": 1530000,
+    "reason": "CONFIRMED_RISK",
+    "message_id": "person:center",
+    "priority": "P1",
+    "detection_to_decision_ms": 1530.0,
+    "latest_result_to_decision_ms": 0.0
+  },
+  {
+    "event": "WARNING_SUPPRESSED",
+    "timestamp": "2026-11-23T14:26:16.772431Z",
+    "monotonic_us": 1530000,
+    "reason": "COOLDOWN",
+    "message_id": "person:center",
+    "priority": "P1"
+  },
+  {
+    "event": "WARNING_SUPPRESSED",
+    "timestamp": "2026-11-23T14:26:16.772431Z",
+    "monotonic_us": 1530000,
+    "reason": "COOLDOWN",
+    "message_id": "person:center",
+    "priority": "P1"
+  },
+  {
+    "event": "WARNING_SUPPRESSED",
+    "timestamp": "2026-11-23T14:26:16.772431Z",
+    "monotonic_us": 1530000,
+    "reason": "COOLDOWN",
+    "message_id": "person:center",
+    "priority": "P1"
+  }
+]

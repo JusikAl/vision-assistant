@@ -1,31 +1,37 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'diagnostic_log.dart';
+
 import 'package:flutter/scheduler.dart';
 
-/// Bounded aggregates, enabled in debug/profile only.
+/// Bounded aggregates, enabled in debug/profile or explicit release diagnostics.
 class PerformanceReport {
   final Map<String, List<double>> _samples = {};
   final Stopwatch _window = Stopwatch();
   Timer? _timer;
   int _camera = 0, _yolo = 0;
   void start() {
-    if (kReleaseMode || _timer != null) return;
+    if (!appDiagnosticsEnabled || _timer != null) return;
     _window.start();
     SchedulerBinding.instance.addTimingsCallback(_timings);
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _report());
   }
 
   void cameraFrame() {
-    if (!kReleaseMode) _camera++;
+    if (appDiagnosticsEnabled) _camera++;
   }
 
   void yoloResult() {
-    if (!kReleaseMode) _yolo++;
+    if (appDiagnosticsEnabled) _yolo++;
   }
 
   void record(String name, double? value) {
-    if (kReleaseMode || value == null || !value.isFinite || value < 0) return;
+    if (!appDiagnosticsEnabled ||
+        value == null ||
+        !value.isFinite ||
+        value < 0) {
+      return;
+    }
     final samples = _samples.putIfAbsent(name, () => []);
     if (samples.length == 120) samples.removeAt(0);
     samples.add(value);
@@ -48,7 +54,7 @@ class PerformanceReport {
         '${entry.key}[p50=${sorted[sorted.length ~/ 2].toStringAsFixed(2)},p95=${sorted[((sorted.length - 1) * .95).ceil()].toStringAsFixed(2)},n=${sorted.length}]',
       );
     }
-    debugPrint(
+    diagnosticLog(
       'NAV PERF window_s=${seconds.toStringAsFixed(1)} '
       'camera_fps=${(_camera / seconds).toStringAsFixed(2)} '
       'yolo_fps=${(_yolo / seconds).toStringAsFixed(2)} ${metrics.join(" ")}',
@@ -59,7 +65,7 @@ class PerformanceReport {
   }
 
   void dispose() {
-    if (kReleaseMode) return;
+    if (!appDiagnosticsEnabled) return;
     _timer?.cancel();
     _timer = null;
     SchedulerBinding.instance.removeTimingsCallback(_timings);

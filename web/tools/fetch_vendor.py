@@ -11,6 +11,8 @@ FILES = {
     "bootstrap.LICENSE": "https://raw.githubusercontent.com/twbs/bootstrap/v5.3.8/LICENSE",
     "htmx.min.js": "https://raw.githubusercontent.com/bigskysoftware/htmx/v2.0.8/dist/htmx.min.js",
     "htmx.LICENSE": "https://raw.githubusercontent.com/bigskysoftware/htmx/v2.0.8/LICENSE",
+    "chart.umd.min.js": "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js",
+    "chart.LICENSE": "https://raw.githubusercontent.com/chartjs/Chart.js/v4.5.1/LICENSE.md",
 }
 
 
@@ -27,4 +29,4 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=5) as pool:
         sums = list(pool.map(download, FILES.items()))
     (ROOT / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
-    print("Downloaded pinned Bootstrap 5.3.8 and HTMX 2.0.8, including licenses.")
+    print("Downloaded pinned Bootstrap 5.3.8, HTMX 2.0.8 and Chart.js 4.5.1, including licenses.")

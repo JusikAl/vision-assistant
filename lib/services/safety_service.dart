@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'smart_scene_analyzer.dart';
+import 'safety_diagnostics.dart';
+import 'yolo_postprocessor.dart';
 
 /// Visual observation, not a claim of collision risk or a movement instruction.
 class SafetyAlert {
@@ -16,9 +18,15 @@ class SafetyAlert {
     this.riskScore = 0,
     this.distanceValidUntil,
     this.qualitativeText,
+    this.identities = const [],
+    this.detectedAtUs,
+    this.decisionAtUs,
   });
 
-  String get cooldownKey => priority == 3 ? key : key.split(':').first;
+  String get cooldownKey => cooldownKeys.first;
+  List<String> get cooldownKeys => identities.isEmpty ? [key] : identities;
+  final List<String> identities;
+  final int? detectedAtUs, decisionAtUs;
   final String key;
   final String text;
   final int priority;
@@ -73,12 +81,14 @@ class _Track {
     this.firstSeen,
     this.lastSeen,
     this.firstCameraAt,
+    this.firstDetectionUs,
   );
   final int id;
   final String name;
   _Box box;
   String side;
   final DateTime firstSeen, firstCameraAt;
+  final int firstDetectionUs;
   DateTime lastSeen;
   DateTime? confirmedAt;
   int frames = 1;
@@ -88,9 +98,36 @@ class _Track {
 /// Mobile adaptation of backend/safety_service.py. One shared policy is used
 /// for offline and connected detections; server depth/UI/protocol stay intact.
 class SafetyService {
-  SafetyService({DateTime Function()? clock, SmartSceneAnalyzer? analyzer})
-    : _clock = clock ?? DateTime.now,
-      _analyzer = analyzer ?? SmartSceneAnalyzer();
+  factory SafetyService({
+    DateTime Function()? clock,
+    SmartSceneAnalyzer? analyzer,
+    SafetyDiagnostics? diagnostics,
+  }) {
+    final timeline = diagnostics ?? SafetyDiagnostics();
+    return SafetyService._(
+      clock ?? timeline.now,
+      analyzer ?? SmartSceneAnalyzer(),
+      timeline,
+    );
+  }
+  SafetyService._(this._clock, this._analyzer, this.diagnostics);
+  final SafetyDiagnostics diagnostics;
+
+  void _event(
+    String event,
+    String reason, {
+    String? name,
+    int? trackId,
+    int? priority,
+  }) => diagnostics.emit(
+    event,
+    reason: reason,
+    data: {
+      'class_name': ?name,
+      'track_id': ?trackId,
+      if (priority != null) 'priority': WarningPriority.label(priority),
+    },
+  );
   final SmartSceneAnalyzer _analyzer;
   int _nextTrackId = 0;
   List<SafetyAlert> _scene = const [];
@@ -142,6 +179,9 @@ class SafetyService {
   };
 
   void reset() {
+    for (final track in _tracks) {
+      _event('TRACK_LOST', 'SCENE_RESET', name: track.name, trackId: track.id);
+    }
     _tracks.clear();
     _analyzer.reset();
     _scene = const [];
@@ -160,6 +200,14 @@ class SafetyService {
         !frameAgeMs.isFinite ||
         frameAgeMs < 0 ||
         frameAgeMs > 1500) {
+      for (final detection in detections.take(80)) {
+        _event(
+          'DETECTION_RECEIVED',
+          'FRAME_REJECTED',
+          name: detection is Map ? detection['class_name']?.toString() : null,
+        );
+        _event('WARNING_SUPPRESSED', 'STALE_FRAME');
+      }
       reset();
       return const [];
     }
@@ -167,6 +215,7 @@ class SafetyService {
     _width = imageWidth;
     _height = imageHeight;
     final now = _clock();
+    final detectedAtUs = diagnostics.nowUs;
     final previous = List<_Track>.of(_tracks);
     _tracks.clear();
     final observations = <SceneObject>[];
@@ -174,10 +223,27 @@ class SafetyService {
     for (final detection in detections.take(80)) {
       if (detection is! Map) continue;
       var name = detection['class_name']?.toString().trim().toLowerCase() ?? '';
+      final classId = detection['class_id'];
+      if (name.isEmpty &&
+          classId is int &&
+          classId >= 0 &&
+          classId < YoloPostprocessor.classNames.length) {
+        name = YoloPostprocessor.classNames[classId].toLowerCase();
+      }
+      _event('DETECTION_RECEIVED', 'YOLO_RESULT', name: name);
       if (name == 'teraffic barrel') name = 'traffic barrel';
       final rule = _rules[name];
       final confidence = detection['confidence'];
       final raw = detection['bbox'];
+      if (classId is int &&
+          (classId < 0 ||
+              classId >= YoloPostprocessor.classNames.length ||
+              YoloPostprocessor.classNames[classId].toLowerCase() !=
+                  (name == 'traffic barrel' ? 'teraffic barrel' : name))) {
+        _event('DETECTION_FILTERED', 'CLASS_ID_MISMATCH', name: name);
+        _event('WARNING_SUPPRESSED', 'OTHER', name: name);
+        continue;
+      }
       if (rule == null ||
           confidence is! num ||
           !confidence.isFinite ||
@@ -186,6 +252,15 @@ class SafetyService {
           raw is! List ||
           raw.length != 4 ||
           raw.any((v) => v is! num || !v.isFinite)) {
+        final reason =
+            rule != null &&
+                confidence is num &&
+                confidence.isFinite &&
+                confidence < rule.confidence
+            ? 'LOW_CONFIDENCE'
+            : 'OTHER';
+        _event('DETECTION_FILTERED', reason, name: name);
+        _event('WARNING_SUPPRESSED', reason, name: name);
         continue;
       }
       final x1 = (raw[0] as num).toDouble() / imageWidth;
@@ -195,11 +270,14 @@ class SafetyService {
       // Reject invalid/out-of-frame geometry rather than clamping an arbitrary
       // malformed box into an apparently stable obstacle.
       if (x1 < 0 || y1 < 0 || x2 > 1 || y2 > 1 || x2 <= x1 || y2 <= y1) {
+        _event('DETECTION_FILTERED', 'INVALID_BOX', name: name);
+        _event('WARNING_SUPPRESSED', 'OTHER', name: name);
         continue;
       }
       final box = _Box(x1, y1, x2, y2);
       // Duplicate boxes are not independent tracks.
       if (_tracks.any((t) => t.name == name && box.overlap(t.box) > .85)) {
+        _event('WARNING_SUPPRESSED', 'DUPLICATE', name: name);
         continue;
       }
       _Track? match;
@@ -236,12 +314,27 @@ class SafetyService {
           now,
           now,
           now.subtract(Duration(microseconds: (frameAgeMs * 1000).round())),
+          diagnostics.nowUs,
         );
       }
       _tracks.add(track);
       if (track.frames < confirmationFrames ||
           now.difference(track.firstSeen) < minConfirmationTime) {
+        _event(
+          'WARNING_SUPPRESSED',
+          'NOT_CONFIRMED',
+          name: name,
+          trackId: track.id,
+        );
         continue;
+      }
+      if (track.confirmedAt == null) {
+        _event(
+          'TRACK_CONFIRMED',
+          'STABLE_OBSERVATIONS',
+          name: name,
+          trackId: track.id,
+        );
       }
       track.confirmedAt ??= now;
       final key = '$name:${track.side}';
@@ -252,17 +345,38 @@ class SafetyService {
       };
       var text = '$position ${rule.name}';
       final qualitative = text;
-      final distance = allowReliableDepth && rule.priority < 3
+      final distance = allowReliableDepth
           ? reliableDistance(detection, frameAgeMs: frameAgeMs)
           : null;
-      if (distance != null) {
+      // Central confirmed obstacles get P1. Only fresh reliable metric depth
+      // supports P0 proximity; apparent box size never claims a distance.
+      final priority = track.side == 'center'
+          ? (distance != null && distance <= 1
+                ? WarningPriority.p0.value
+                : WarningPriority.p1.value)
+          : (rule.priority >= 2
+                ? WarningPriority.p2.value
+                : WarningPriority.p3.value);
+      _event(
+        'RISK_EVALUATED',
+        distance == null
+            ? 'POSITION_WITHOUT_METRIC_DEPTH'
+            : 'RELIABLE_METRIC_DEPTH',
+        name: name,
+        trackId: track.id,
+        priority: priority,
+      );
+      if (distance != null && rule.priority < 3 && priority < 4) {
         text +=
             ', примерно ${distance.toStringAsFixed(1).replaceAll('.', ',')} метра';
       }
       final alert = SafetyAlert(
         key: key,
         text: text,
-        priority: rule.priority,
+        priority: priority,
+        identities: ['$name:track:${track.id}:${track.side}:$priority'],
+        detectedAtUs: track.firstDetectionUs,
+        decisionAtUs: diagnostics.nowUs,
         observedAt: now.subtract(
           Duration(microseconds: (frameAgeMs * 1000).round()),
         ),
@@ -296,7 +410,7 @@ class SafetyService {
     }
     // Keep confirmed IDs across one partial-result dropout. No new observation
     // or confirmation is manufactured for an absent box.
-    if (_tracks.isNotEmpty) {
+    {
       _tracks.addAll(
         previous.where((track) {
           final age = now.difference(track.lastSeen);
@@ -304,6 +418,12 @@ class SafetyService {
               track.missed != 0 ||
               age.isNegative ||
               age > maxFrameGap) {
+            _event(
+              'TRACK_LOST',
+              'EVIDENCE_EXPIRED',
+              name: track.name,
+              trackId: track.id,
+            );
             return false;
           }
           track.missed++;
@@ -312,6 +432,20 @@ class SafetyService {
       );
     }
     _scene = _analyzer.analyze(observations, now);
+    for (final alert in _scene) {
+      diagnostics.emit(
+        'WARNING_CREATED',
+        reason: 'CONFIRMED_RISK',
+        data: {
+          'message_id': alert.key,
+          'priority': WarningPriority.label(alert.priority),
+          'detection_to_decision_ms':
+              (diagnostics.nowUs - (alert.detectedAtUs ?? detectedAtUs)) / 1000,
+          'latest_result_to_decision_ms':
+              (diagnostics.nowUs - detectedAtUs) / 1000,
+        },
+      );
+    }
     return _scene;
   }
 

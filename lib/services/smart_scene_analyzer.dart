@@ -70,13 +70,21 @@ class SmartSceneAnalyzer {
       ..addAll(current);
     final groups = <String, List<SceneObject>>{};
     for (final o in visible.values) {
-      final key = o.alert.priority == 3
+      final key =
+          o.alert.priority >= 4 ||
+              o.className == 'stairs' ||
+              o.className == 'manhole'
           ? '${o.className}:track:${o.trackId}'
           : o.className;
       groups.putIfAbsent(key, () => []).add(o);
     }
-    _wording.removeWhere((key, _) => !groups.containsKey(key));
-    _wordingEvidence.removeWhere((key, _) => !groups.containsKey(key));
+    final wordingKeys = groups.entries.map((e) {
+      final sorted = e.value.toList()
+        ..sort((a, b) => b.score.compareTo(a.score));
+      return '${e.key}:${sorted.map((o) => o.trackId).join(',')}';
+    }).toSet();
+    _wording.removeWhere((key, _) => !wordingKeys.contains(key));
+    _wordingEvidence.removeWhere((key, _) => !wordingKeys.contains(key));
     final result = <SafetyAlert>[];
     for (final entry in groups.entries) {
       final members = entry.value..sort((a, b) => b.score.compareTo(a.score));
@@ -105,28 +113,36 @@ class SmartSceneAnalyzer {
       }
       // Require two distinct results before changing established group wording.
       // Never delay or reuse critical wording, or metric-distance updates.
-      if (a.priority < 3 && !text.contains('метра')) {
-        final old = _wording[entry.key];
+      final wordingKey =
+          '${entry.key}:${members.map((o) => o.trackId).join(',')}';
+      if (a.priority < 4 && !text.contains('метра')) {
+        final old = _wording[wordingKey];
         if (old == null ||
             old.$1 == text ||
-            now.difference(_wordingEvidence[entry.key]!) >
+            now.difference(_wordingEvidence[wordingKey]!) >
                 SafetyService.maxFrameGap) {
-          _wording[entry.key] = (text, text, 0);
-          _wordingEvidence[entry.key] = members
+          _wording[wordingKey] = (text, text, 0);
+          _wordingEvidence[wordingKey] = members
               .map((o) => o.alert.observedAt)
               .reduce((x, y) => x.isBefore(y) ? x : y);
         } else {
           final count = old.$2 == text ? old.$3 + 1 : 1;
-          _wording[entry.key] = count >= 2
+          _wording[wordingKey] = count >= 2
               ? (text, text, 0)
               : (old.$1, text, count);
-          text = _wording[entry.key]!.$1;
-          if (count >= 2) _wordingEvidence[entry.key] = a.observedAt;
+          text = _wording[wordingKey]!.$1;
+          if (count >= 2) _wordingEvidence[wordingKey] = a.observedAt;
         }
       }
       result.add(
         SafetyAlert(
-          key: a.priority == 3
+          identities: members.expand((o) => o.alert.cooldownKeys).toList(),
+          detectedAtUs: a.detectedAtUs,
+          decisionAtUs: a.decisionAtUs,
+          key:
+              a.priority >= 4 ||
+                  best.className == 'stairs' ||
+                  best.className == 'manhole'
               ? entry.key
               : members.length > 1
               ? '${entry.key}:group'

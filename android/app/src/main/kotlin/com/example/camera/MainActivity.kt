@@ -9,10 +9,12 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var vosk: VoskBridge? = null
     private var beta: BetaBridge? = null
+    private var lan: LanBridge? = null
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         vosk = VoskBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         beta = BetaBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        lan = LanBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "navigation/performance")
             .setMethodCallHandler { call, result ->
                 if (call.method != "snapshot") {
@@ -49,6 +51,7 @@ class MainActivity : FlutterActivity() {
         vosk?.close()
         vosk = null
         beta?.close(); beta = null
+        lan?.close(); lan = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

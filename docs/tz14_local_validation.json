@@ -1,0 +1,159 @@
+{
+  "scope": "laptop localhost and own LAN interface; no Android/ADB",
+  "lan_ip": "192.168.10.3",
+  "port": 8000,
+  "checks": {
+    "ollama_tags": {
+      "http": 200,
+      "models": [
+        "qwen3-vl:2b-instruct",
+        "gemma3:4b"
+      ]
+    },
+    "health_127.0.0.1": {
+      "http": 200,
+      "elapsed_ms": 338.85,
+      "json": {
+        "status": "ok",
+        "vlm_available": true,
+        "model": "qwen3-vl:2b-instruct",
+        "device": "0",
+        "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "detection_model": "best.pt",
+        "model_path": "D:\\Dart\\flutter\\camera\\backend\\experiments\\runs\\yolo26n_full\\weights\\best.pt",
+        "classes_count": 25,
+        "classes": {
+          "0": "Bike",
+          "1": "Building",
+          "2": "Car",
+          "3": "Person",
+          "4": "Stairs",
+          "5": "Traffic sign",
+          "6": "Electrical Pole",
+          "7": "Road",
+          "8": "Motorcycle",
+          "9": "Dustbin",
+          "10": "Dog",
+          "11": "Manhole",
+          "12": "Tree",
+          "13": "Guard rail",
+          "14": "Pedestrian crosswalk",
+          "15": "Truck",
+          "16": "Bus",
+          "17": "Bench",
+          "18": "Traffic Cone",
+          "19": "Fire hydrant",
+          "20": "Teraffic Barrel",
+          "21": "Plant Pot",
+          "22": "Electrical Box",
+          "23": "Chair",
+          "24": "Bicycle Rack"
+        },
+        "confidence": 0.25,
+        "image_size": 512,
+        "depth_enabled": false,
+        "depth_model": null,
+        "depth_smoothing": true,
+        "safety_enabled": true,
+        "safety_min_confidence": 0.5,
+        "experiment": {
+          "enabled": false,
+          "csv": null
+        }
+      }
+    },
+    "health_192.168.10.3": {
+      "http": 200,
+      "elapsed_ms": 218.75,
+      "json": {
+        "status": "ok",
+        "vlm_available": true,
+        "model": "qwen3-vl:2b-instruct",
+        "device": "0",
+        "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "detection_model": "best.pt",
+        "model_path": "D:\\Dart\\flutter\\camera\\backend\\experiments\\runs\\yolo26n_full\\weights\\best.pt",
+        "classes_count": 25,
+        "classes": {
+          "0": "Bike",
+          "1": "Building",
+          "2": "Car",
+          "3": "Person",
+          "4": "Stairs",
+          "5": "Traffic sign",
+          "6": "Electrical Pole",
+          "7": "Road",
+          "8": "Motorcycle",
+          "9": "Dustbin",
+          "10": "Dog",
+          "11": "Manhole",
+          "12": "Tree",
+          "13": "Guard rail",
+          "14": "Pedestrian crosswalk",
+          "15": "Truck",
+          "16": "Bus",
+          "17": "Bench",
+          "18": "Traffic Cone",
+          "19": "Fire hydrant",
+          "20": "Teraffic Barrel",
+          "21": "Plant Pot",
+          "22": "Electrical Box",
+          "23": "Chair",
+          "24": "Bicycle Rack"
+        },
+        "confidence": 0.25,
+        "image_size": 512,
+        "depth_enabled": false,
+        "depth_model": null,
+        "depth_smoothing": true,
+        "safety_enabled": true,
+        "safety_min_confidence": 0.5,
+        "experiment": {
+          "enabled": false,
+          "csv": null
+        }
+      }
+    },
+    "discovery": {
+      "source": [
+        "192.168.10.3",
+        8001
+      ],
+      "json": {
+        "service": "navi-vlm-v1",
+        "port": 8000,
+        "nonce": "b15c2db7a613c0a306043016b339dd33"
+      }
+    },
+    "describe": {
+      "http": 200,
+      "elapsed_ms": 1325.39,
+      "json": {
+        "request_id": "tz14-local-d876fb7bb52c",
+        "status": "success",
+        "description": "На снимке изображён молодой человек в чёрном худи и брюках, стоящий в помещении с деревянным полом. Справа от него видна стена с компьютерной мебелью, включая монитор и стол. Он держит в руках линейку для измерения.",
+        "first_completed_request": true,
+        "ollama_http_ms": 1102.47,
+        "model": "qwen3-vl:2b-instruct",
+        "captured_at": "2026-11-24T10:10:07.595453+00:00",
+        "processing_ms": 1315.3,
+        "preprocessing_ms": 30.17,
+        "image_width": 346,
+        "image_height": 768,
+        "timings": {
+          "load_ms": 6.53,
+          "prompt_eval_ms": 164.92,
+          "eval_ms": 887.88,
+          "total_ms": 1097.94
+        }
+      }
+    },
+    "cancel_completed_request": {
+      "http": 200,
+      "json": {
+        "request_id": "tz14-local-d876fb7bb52c",
+        "cancelled": false
+      }
+    }
+  }
+}

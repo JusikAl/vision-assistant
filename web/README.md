@@ -1,5 +1,32 @@
 # AI Navigation Assistant — University Vision Lab
 
+## NaviSense Web — ТЗ №18
+
+Обновлены публичная навигация, главная, сообщество, формы, профиль и аналитика.
+Добавлены локальные настройки доступности, системная/светлая/тёмная темы,
+история HTMX-фильтров и мобильная панель разработчика. Новых зависимостей и
+миграций нет. После обновления выполните collectstatic и перезапустите сервер.
+
+[Отчёт UI/UX и QA](docs/TZ18_REPORT.md) ·
+[До/после](docs/screenshots/tz18/README.md) ·
+[Ручные проверки NVDA/TalkBack и mobile](docs/TZ18_MANUAL_QA.md).
+
+## NaviSense Web — ТЗ №17
+
+Расширены существующие Django-приложения: приватный импорт мобильных JSON,
+AI/YOLO/Device Analytics, Chart.js локально, сообщество, Bug Reports,
+Feature Requests, релизы и бета-тестирование. Python-зависимости сохранены.
+
+После обновления выполните `python tools/backup_database.py`, `python manage.py migrate`
+и `python manage.py collectstatic --noinput` в существующем окружении `web/.venv`.
+Новые точки входа: `/community/`, `/reports/`, `/analytics/`, `/bugs/`, `/features/`, `/beta/`.
+Импорт требует Tester, общая аналитика — Developer; роли выдаются через Django Admin.
+Персональная аналитика изображений сохранена на `/analytics/images/`.
+
+[Итоговый отчёт, миграции, маршруты и проверки](docs/TZ17_REPORT.md) ·
+[Контракт импорта и ограничения реальных отчётов](docs/REPORT_FORMAT.md) ·
+[Скриншоты](docs/screenshots/tz17/README.md).
+
 Полноценная самостоятельная платформа в `web/`: **Django 5.2 LTS + PostgreSQL +
 Django Templates + Bootstrap 5 + HTMX + Vanilla JavaScript**. AI вызывается через
 существующий FastAPI. Node.js/npm/React/Vite/Next.js не используются.
@@ -252,6 +279,21 @@ Chromium проверяет настоящий HTMX submit и мобильную
 на 11434 в этой сессии не запущены (`connection refused`); живой inference
 требует их запуска. Полный аудит WCAG и production TLS deployment не проводились.
 
+## Добровольная поддержка проекта
+
+Блок «Поддержать AI Navigation Assistant» расположен внизу главной страницы;
+пункт «Поддержать проект» в меню ведёт к нему без отдельной страницы `/support`.
+Все функции сайта остаются бесплатными.
+
+Чтобы активировать кнопку, добавьте в **web/.env** переменную `DONATIONALERTS_URL`
+со своей HTTPS-ссылкой вида `https://www.donationalerts.com/r/ВАШ_АККАУНТ`
+(вместо заполнителя — настоящее имя из личной ссылки DonationAlerts), затем
+перезапустите Django/Waitress. Принимаются только домены `donationalerts.com`
+и `www.donationalerts.com`, путь `/r/имя`, без учётных данных, query и fragment.
+Пустая или некорректная настройка оставляет кнопку неактивной. Чужого аккаунта
+по умолчанию нет. Карточные данные и платежи обрабатываются только на внешней
+странице DonationAlerts; сайт не получает их и не обращается к платёжным API.
+
 ## Production / Windows WSGI
 
 WhiteNoise раздаёт только собранную публичную статику, не `media/`
@@ -298,3 +340,10 @@ tests/           Автоматические тесты
 tools/           PostgreSQL helper, HTTP smoke, Chromium capture, vendor downloads
 docs/            Архитектура, диаграммы, отчёт, скриншоты
 ```
+
+Расширенная аналитика ТЗ №19: [отчёт и запуск](docs/TZ19_REPORT.md),
+[карта доступности метрик](docs/TZ19_METRIC_MAP.md),
+[QA](docs/TZ19_QA.md), [производительность](docs/TZ19_PERFORMANCE.md).
+Новые разделы доступны через панель разработчика и требуют прежнего
+`reports.view_analytics`. Отсутствующие в мобильных JSON показатели явно
+помечаются; новые зависимости и миграции не нужны.
