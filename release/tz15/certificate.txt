@@ -1,0 +1,4 @@
+﻿Signer #1 certificate DN: CN=AI Navigation Assistant Beta, O=AI Navigation Assistant
+Signer #1 certificate SHA-256 digest: 35e2a756b7ba99137a2ab21e33e379fec7d57d52094788b70c732e1b6eb60ef8
+Signer #1 certificate SHA-1 digest: 1a187e4ef8716b5d529bb4d267d7f09819dc469f
+Signer #1 certificate MD5 digest: d3adb5e2b87394cfa3f9075d2d19b561

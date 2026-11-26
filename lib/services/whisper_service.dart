@@ -1,3 +1,5 @@
+import 'diagnostic_log.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -104,7 +106,7 @@ class WhisperService {
         .initialize()
         .then((metrics) {
           loadMs = (metrics['load_ms'] as num).toDouble();
-          debugPrint('WHISPER LOAD load_ms=$loadMs');
+          diagnosticLog('WHISPER LOAD load_ms=$loadMs');
         })
         .onError((Object e, StackTrace stack) {
           _initialization = null;
@@ -229,7 +231,7 @@ class WhisperService {
       final text = await transcribe(pcm);
       endToResultMs = watch.elapsedMicroseconds / 1000;
       if (_current(id)) {
-        debugPrint(
+        diagnosticLog(
           'WHISPER PERF recording_ms=$recordingMs inference_ms=$recognitionMs end_to_result_ms=$endToResultMs',
         );
         onMeasured?.call();

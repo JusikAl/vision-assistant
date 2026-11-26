@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-24",
+  "flutter": {"command": "flutter test --reporter expanded", "passed": 204, "failed": 0},
+  "analyze": {"command": "flutter analyze", "result": "No issues found"},
+  "python": {
+    "command": ".venv/Scripts/python.exe -m pytest backend/test_vlm.py backend/test_depth_stabilizer.py tool/test_person_evaluation.py tool/test_vosk_recognition_fix_summary.py -q",
+    "passed": 51,
+    "failed": 0,
+    "backend_passed": 36,
+    "tool_regressions_passed": 15
+  },
+  "release": {
+    "path": "release/tz14/ai-navigation-assistant-lan.apk",
+    "bytes": 117823000,
+    "sha256": "d66c51674a8ca5c063f8bc81fec03eb96e9eebd264e7af5ab63781f6c6c9da1e",
+    "signature_verified": true,
+    "trained_models_unchanged_verified": true,
+    "build_info": "release/tz14/BUILD_INFO.json"
+  },
+  "real_endpoints": "docs/tz14_local_validation.json",
+  "lan_ip_at_test": "192.168.10.3",
+  "http_port": 8000,
+  "discovery_udp_port": 8001,
+  "windows_network_profile_at_test": "Public",
+  "firewall_changed": false,
+  "android_device_connected": false,
+  "adb_used": false,
+  "physical_android_wifi_verified": false
+}

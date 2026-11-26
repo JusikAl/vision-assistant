@@ -1,0 +1,405 @@
+{
+  "scope": "READ_ONLY_EXACT_PIXEL_FILE_HASH_AND_FILENAME_FAMILY_AUDIT",
+  "train_images_hashed": 19186,
+  "train_content_fingerprint": "778346b99eb143bd30792d5c9ca2b962d06399d9ae6d53ab45822c888d94d393",
+  "exact_train_overlap_pairs": {
+    "valid": [
+      {
+        "evaluation_image_id": "valid:IMG_20829",
+        "train_image_id": "train:IMG_00039",
+        "sha256": "09dc1ffa9c4260a93798f9d9611636cb483a5d37aefd2e4b287c482a99038bf1"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20833",
+        "train_image_id": "train:IMG_00171",
+        "sha256": "7891dfd78541f336e178d48dcdf904920771da04e54826da63b21d7597dd624a"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20841",
+        "train_image_id": "train:IMG_00193",
+        "sha256": "73446af495fdc9239f5bad1e22aeabdade1db6abf9aff6629d5066efdcc60117"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20853",
+        "train_image_id": "train:IMG_00212",
+        "sha256": "7a1d552de3ab03901d58b62f8803414bc5549d80bc3e6d9629baf9f39528c8f0"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20856",
+        "train_image_id": "train:IMG_00231",
+        "sha256": "2e9cf7e64cda37ed8f30119d99aa5bdd38660556a019573d035da4b81e9bb3b2"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20861",
+        "train_image_id": "train:IMG_00273",
+        "sha256": "85059dd5b4c1cb5994677c4e07c523f22763185049e0c57382cc4ac7a27c103f"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20862",
+        "train_image_id": "train:IMG_00279",
+        "sha256": "1ed02c3655138252c63174896a0b7dc3ebcd06636ca4c1ceceb4d3695cee2f00"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20867",
+        "train_image_id": "train:IMG_00285",
+        "sha256": "a81872d3925081176a68e82306ce27bb3c33c2c067c9a1ec76fe143e8fe61262"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20870",
+        "train_image_id": "train:IMG_00293",
+        "sha256": "6124b46a1f1f641c1acd425a74258a9259b95a47af128d3535b1eb4082651ab7"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20872",
+        "train_image_id": "train:IMG_00297",
+        "sha256": "4810c232194bac918d86c2fdf304c3e6aae814032b0d5e68a2a7e1bb61cd2b62"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_20875",
+        "train_image_id": "train:IMG_00320",
+        "sha256": "138c42d9f2ce2a99f44b0f33929e74de673c623d55f0615ff73e6cdcb5be9821"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_21019",
+        "train_image_id": "train:IMG_01757",
+        "sha256": "2730724bc94f195c950a179c1d10851188d9f438c7a354806aff67c5d396bc07"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_21095",
+        "train_image_id": "train:IMG_02131",
+        "sha256": "1ef8a1add247bdeaf7c16b93f69afe0f3d6febb6ce1866ffb84bbffc0dd66c17"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_21154",
+        "train_image_id": "train:IMG_02419",
+        "sha256": "00d329f67d7c5afd4b627f4338f0e94d67755a3c9e7e540ef13bd0f0c407416d"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_21204",
+        "train_image_id": "train:IMG_02653",
+        "sha256": "73825e5f3d1219cd61e4c37923427c1f73b7b1d019e8b5942ac0ee4e09f8aea7"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22209",
+        "train_image_id": "train:IMG_06890",
+        "sha256": "c6010cd14978685fb971d7026e9e8c38955e09899e60348e688c712fe400085d"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22211",
+        "train_image_id": "train:IMG_06893",
+        "sha256": "e0dba3145c5e35469cd800fca4410af592aec7c464478e3e28a9b43da9803d47"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22212",
+        "train_image_id": "train:IMG_06894",
+        "sha256": "9826d92d182eb436fc4690e9329b94f210c2a76a0e4e143c2ef05fa554158a8b"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22215",
+        "train_image_id": "train:IMG_06904",
+        "sha256": "117a3762e9d3be1a4dda0dfd8343ec3985d34621323c8c1dc6b196c6bbdfd464"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22216",
+        "train_image_id": "train:IMG_06906",
+        "sha256": "19c7fff5a4ed5a9a478dec32aa55543bec2e577871b030f5360318e0ca45a604"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22219",
+        "train_image_id": "train:IMG_06910",
+        "sha256": "b2ef176158c98a0821a31629fc9393979b76195e3120691b4243d1b7d2b0fcb2"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22220",
+        "train_image_id": "train:IMG_06912",
+        "sha256": "62af09c2a831448d22cf11e76281fe748e4848de5430b09c13f32604721ae3eb"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22223",
+        "train_image_id": "train:IMG_06922",
+        "sha256": "0b7a0d96b806fd1f3b17c99650cd2b48ecc610e9dc31248e4095febc9cb58f50"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22226",
+        "train_image_id": "train:IMG_06923",
+        "sha256": "7b7da63c87135ac6a9cb6f1046f45520bae25d45198e2271ef93fd0c0540900f"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22233",
+        "train_image_id": "train:IMG_06927",
+        "sha256": "68252e4c455ccf44efbc3512619a9a04ec5d0cd5969ff78b009f48d9b50285e3"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22234",
+        "train_image_id": "train:IMG_06929",
+        "sha256": "5db81845cf77a83c06415c7c98d68a236a1f53ac58e727f8d11acfacb7a0ea5e"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22235",
+        "train_image_id": "train:IMG_06931",
+        "sha256": "bda31c3a5b313f8ef7fb1cad6e6e2765d9bfb81d6eb1f41086592e530f775ec9"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22248",
+        "train_image_id": "train:IMG_06946",
+        "sha256": "5598dd20ea18decc6ccdfc4bbf322b421f8b81aa3b1cf3b50acd22956a92448a"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22246",
+        "train_image_id": "train:IMG_06947",
+        "sha256": "440a50e9d5dd229e72ea48d2f6e308040ec41f42374c0c1ab1f3dac6dbdd5d1e"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22254",
+        "train_image_id": "train:IMG_06955",
+        "sha256": "e72382aa6c1f9ec7aa262de9ad07ee13dd8d77418d67df285e493223930f877d"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22257",
+        "train_image_id": "train:IMG_06957",
+        "sha256": "d711039ed4cc1c896dbb2d1a9fd2a94fa273bff7292f14a95f712f55fe0f3558"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22258",
+        "train_image_id": "train:IMG_06958",
+        "sha256": "6b5d85a3fb2725e043e29c98473219764a736d8e132408e4a9a71f1ff8004368"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22259",
+        "train_image_id": "train:IMG_06959",
+        "sha256": "dbf6d085c9ff98d7cf8c62d4f52e26c3aecfcd0e809276eb6f60da67777d2725"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22263",
+        "train_image_id": "train:IMG_06962",
+        "sha256": "c61aaae4b06bdfea2f5e5c1a3a848efd8c16f3f566ec8d4753f360b595176777"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22264",
+        "train_image_id": "train:IMG_06963",
+        "sha256": "229ac741ca4880088ff9106e92337cbcb1caf863ac36c14e44b36375bdcad659"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22272",
+        "train_image_id": "train:IMG_06966",
+        "sha256": "1c333f1821a8b66d1902483f15f1a991a75095ba5dc77cec42b41ffe7c4c4c0a"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22282",
+        "train_image_id": "train:IMG_06978",
+        "sha256": "fc505cb03901a4b9afe8e1abc2222a3d4aed6636a5dd08dc16f15a9c26990a40"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22286",
+        "train_image_id": "train:IMG_06981",
+        "sha256": "03413d0e719f208bd7de542592ffe14069155b4f70dac1c4c7276e0ac3e8b80b"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22288",
+        "train_image_id": "train:IMG_06983",
+        "sha256": "8ac6eaf143f5b0d8600e3da20b53bd52ddcf050d3621d38880680bf369739b9f"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22290",
+        "train_image_id": "train:IMG_06986",
+        "sha256": "5c9896506fe3b2ce2599354c3acaf11ef14de406967277537ea2c5715b0d25fa"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22292",
+        "train_image_id": "train:IMG_06991",
+        "sha256": "254a647a1dcfeb7d99b118d965eea3a750439828aeb2d5f6bf41756647fbb2b5"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22299",
+        "train_image_id": "train:IMG_06995",
+        "sha256": "646e55e70c4bef1f20185a280403b1f70b44374af5985b75ce79e865529cb536"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22301",
+        "train_image_id": "train:IMG_06998",
+        "sha256": "3d6d3011bb72c231617c2e886937110f5f7ea9a2354886d1aa07a1ee2a578430"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22305",
+        "train_image_id": "train:IMG_06999",
+        "sha256": "e9de6bb061dfe9344fa3d263aab4d3925f4424288d1b17abb950e99001265028"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22308",
+        "train_image_id": "train:IMG_07003",
+        "sha256": "c0ec7646641ead254d17f0a91d34582db0432caa734fd2ee143f857c9c2064c3"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22309",
+        "train_image_id": "train:IMG_07004",
+        "sha256": "4c604b7adcebbb97b1e6c591a371d7725a48bf6cf5304e091f34b94a18c41785"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22311",
+        "train_image_id": "train:IMG_07009",
+        "sha256": "38ab84c7df35d90667ea3b5bc1330b8adee16e60f500a55b750cb66f51031f48"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22312",
+        "train_image_id": "train:IMG_07010",
+        "sha256": "b81c503a55b04cbe408ebaa44fac0a977fadc46004945582d9a44909782678f1"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22313",
+        "train_image_id": "train:IMG_07015",
+        "sha256": "6b085a08534fd7aa440c0249adf96072cbafe53e76bdc36c5991022119cefba0"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22321",
+        "train_image_id": "train:IMG_07025",
+        "sha256": "9ac99337cd9b12cb45247352631118eaff138e701e9804d440b71140dbc55e04"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_22322",
+        "train_image_id": "train:IMG_07027",
+        "sha256": "15caa1b437a8c4851df16bbc281052306171dac1086a708afb7b450ea74ce837"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_23034",
+        "train_image_id": "train:IMG_12171",
+        "sha256": "9e91b5175f0edc45f5aec9f125d234e67c5f5d268b8f563c19bc276f63eb8a4b"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_23035",
+        "train_image_id": "train:IMG_12174",
+        "sha256": "ef40ffb687405847918191363dcffd3d7c213091c06e2a0bb34484cbf40fd596"
+      },
+      {
+        "evaluation_image_id": "valid:IMG_21228",
+        "train_image_id": "train:IMG_18614",
+        "sha256": "f17e563c8b25709ed83302d8fec030686c1aaf8ed8449d48ae31befb8093cd02"
+      }
+    ],
+    "test": [
+      {
+        "evaluation_image_id": "test:IMG_19189",
+        "train_image_id": "train:IMG_00021",
+        "sha256": "8051ff8741dd4aca7b2b69053a6d1140a65fa69fb546901c210da13798030d30"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19196",
+        "train_image_id": "train:IMG_00217",
+        "sha256": "67922e5996587ef81f470f76984a49579643f8203d342c3cc4677f5f11e34712"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19202",
+        "train_image_id": "train:IMG_00313",
+        "sha256": "6858fef615d43d2b1094363ea6dd4ed40a5ddd82d80203b106f0f6e0c585e4f6"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19217",
+        "train_image_id": "train:IMG_00452",
+        "sha256": "f17a5bfdbd0a7bf0034924cef996407da1b897dac6c4f6a52b16dcc17fb12ef8"
+      },
+      {
+        "evaluation_image_id": "test:IMG_20734",
+        "train_image_id": "train:IMG_02789",
+        "sha256": "3b8f05c797bd479c056572693366ab5993ee4dd575bcf3fa0a3922e9480091d6"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19778",
+        "train_image_id": "train:IMG_06898",
+        "sha256": "807883d5197d7a290db4f6534b19e3e0bea4931812c9a547305cc6816b348ae8"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19780",
+        "train_image_id": "train:IMG_06911",
+        "sha256": "e11dfc966c17b2d98b55b538357f05509399faae3bd4b969a34256d538fe3616"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19781",
+        "train_image_id": "train:IMG_06924",
+        "sha256": "1eec7006faa2c67ac4d29b5c5e0298b91e5afaeb26247019d9ea3b2a8af379da"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19782",
+        "train_image_id": "train:IMG_06925",
+        "sha256": "44fe054c87ee21c44fe3afbab7c61451dd0b6bd4b8050af283ff33c61408cafa"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19787",
+        "train_image_id": "train:IMG_06954",
+        "sha256": "744703da7bca7052336772d8c7ad509b90771c0fbdf5f5ff4d6735cdd177d2be"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19790",
+        "train_image_id": "train:IMG_06961",
+        "sha256": "23f5bfc920a855b82f3452607729217b51eaabad91bbe4c55624bdffa5732942"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19795",
+        "train_image_id": "train:IMG_06980",
+        "sha256": "eea0da31276e77e13cc5584a1bf0e5cde3b5982174a170d56e5ca30698b5eb98"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19798",
+        "train_image_id": "train:IMG_07000",
+        "sha256": "33eedd9af1801689f5e7384698d921acb222ea191215329543f5893218f9f4c3"
+      },
+      {
+        "evaluation_image_id": "test:IMG_19801",
+        "train_image_id": "train:IMG_07008",
+        "sha256": "47bcc0f54ebc4a7a83041e6c72cd7e27083b7c7663d2ee46ad74639235f9501b"
+      }
+    ]
+  },
+  "exact_train_overlap_evaluation_images": {
+    "valid": 54,
+    "test": 14
+  },
+  "original_filename_families_shared_train_test": 223,
+  "original_filename_families_shared_valid_test": 125,
+  "warning": "Filename families are a leakage indicator, not proof of pixel identity. Hashes do not detect near duplicates.",
+  "unchanged_test_primary": true,
+  "supplemental_test_without_exact_train_or_valid_duplicates": {
+    "images": 1606,
+    "excluded_image_ids": [
+      "test:IMG_19189",
+      "test:IMG_19190",
+      "test:IMG_19196",
+      "test:IMG_19202",
+      "test:IMG_19217",
+      "test:IMG_19774",
+      "test:IMG_19777",
+      "test:IMG_19778",
+      "test:IMG_19780",
+      "test:IMG_19781",
+      "test:IMG_19782",
+      "test:IMG_19787",
+      "test:IMG_19788",
+      "test:IMG_19789",
+      "test:IMG_19790",
+      "test:IMG_19791",
+      "test:IMG_19795",
+      "test:IMG_19797",
+      "test:IMG_19798",
+      "test:IMG_19799",
+      "test:IMG_19800",
+      "test:IMG_19801",
+      "test:IMG_20734"
+    ],
+    "person_objects": 320,
+    "threshold": 0.6,
+    "metrics": {
+      "threshold": 0.6,
+      "images": 1606,
+      "tp": 140,
+      "fp": 1,
+      "fn": 180,
+      "precision": 0.9929078014184397,
+      "recall": 0.4375,
+      "f1": 0.6073752711496746,
+      "missed_pedestrians": 180,
+      "fp_per_image": 0.0006226650062266501,
+      "central_fp_objects": 1,
+      "false_warning_count": null,
+      "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+    },
+    "used_for_threshold_selection": false
+  }
+}

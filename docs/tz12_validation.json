@@ -1,0 +1,63 @@
+{
+  "spec": "TZ12",
+  "date": "2026-11-23",
+  "scope": "software validation without Android device or ADB",
+  "flutter_analyze": {
+    "status": "passed",
+    "result": "No issues found",
+    "log": ".codex-tmp/tz12_analyze_accepted.log"
+  },
+  "flutter_test": {
+    "status": "passed",
+    "passed": 177,
+    "new_pipeline_scenarios": 19,
+    "command": "flutter test --reporter expanded --dart-define=TZ12_WRITE_REPLAY=true",
+    "log": ".codex-tmp/tz12_tests_accepted.log"
+  },
+  "kotlin_junit": {
+    "status": "passed",
+    "command": ".\\gradlew.bat :app:testDebugUnitTest --console=plain",
+    "passed": 15,
+    "skipped": 0,
+    "suites": [
+      "com.example.camera.VoskFinalsTest",
+      "com.example.camera.WakeStreamTest",
+      "com.example.camera.WakeTranscriptBoundaryTest"
+    ],
+    "log": ".codex-tmp/tz12_junit.log"
+  },
+  "backend_pytest": {
+    "status": "passed",
+    "passed": 29,
+    "command": ".\\.venv\\Scripts\\python.exe -m pytest backend -q --ignore=backend/test_depth.py --ignore=backend/test_yolo_depth.py",
+    "excluded_scripts": [
+      "backend/test_depth.py",
+      "backend/test_yolo_depth.py"
+    ],
+    "exclusion_reason": "Manual model/image inference scripts execute on import; they are not deterministic pytest test cases.",
+    "log": ".codex-tmp/tz12_backend_final.log"
+  },
+  "synthetic_person_replay": {
+    "artifact": "docs/tz12_person_replay.json",
+    "inference": "fake YOLO class 3 tensor",
+    "camera": "synthetic NV21 passed through real preprocessor",
+    "postprocessing": "real YOLO decoder and NMS",
+    "clock": "fake monotonic microseconds",
+    "tts": "FakeTts",
+    "real_device_performance": false,
+    "metrics_ms": {
+      "detection_to_decision": 200.0,
+      "latest_result_to_decision": 0.0,
+      "decision_to_enqueue": 0.0,
+      "enqueue_to_start": 30.0,
+      "start_to_completion": 900.0
+    }
+  },
+  "priority_mapping": {
+    "P0": 4,
+    "P1": 3,
+    "P2": 2,
+    "P3": 1
+  },
+  "physical_validation_pending": true
+}

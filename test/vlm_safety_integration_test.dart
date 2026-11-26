@@ -6,11 +6,51 @@ import 'safety_tts_service_test.dart' show FakeTts;
 import 'vlm_service_test.dart' show FakeVlmBackend;
 
 import 'dart:typed_data';
+import 'dart:async';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 10));
+  test(
+    'VLM response during P0 waits; snapshot expiring behind P0 is dropped',
+    () async {
+      final native = FakeTts();
+      var now = DateTime.utc(2026, 11, 24);
+      final tts = SafetyTtsService(tts: native, clock: () => now);
+      final backend = FakeVlmBackend()..gate = Completer();
+      final vlm = VlmService(
+        backend: backend,
+        capture: () async => VlmFrame(Uint8List.fromList([255, 216]), now),
+        clock: () => now,
+        speak: (text, owner, current) =>
+            tts.speakMessage(text, owner: owner, isCurrent: current),
+        cancelSpeech: tts.cancelMessage,
+      );
+      final pending = vlm.describe();
+      await settle();
+      tts.onFrame([
+        SafetyAlert(
+          key: 'immediate',
+          text: 'Стоп. Опасность впереди',
+          priority: 4,
+          observedAt: now,
+        ),
+      ]);
+      await settle();
+      final stops = native.stops;
+      backend.gate!.complete(backend.response());
+      await settle();
+      expect(native.spoken, ['Стоп. Опасность впереди']);
+      expect(native.stops, stops);
+      now = now.add(const Duration(seconds: 61));
+      native.complete();
+      await pending;
+      expect(native.spoken, ['Стоп. Опасность впереди']);
+      vlm.dispose();
+      await tts.dispose();
+    },
+  );
   test('critical warning preempts VLM through one speaker; cancelling VLM preserves warning', () async {
     final native = FakeTts();
     final now = DateTime.now();

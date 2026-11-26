@@ -1,0 +1,30 @@
+{
+  "phase": "before",
+  "dataset": "Isolated test DB: 1 real schema1 fixture + 24 schema2 QA reports, 2 builds of QA-1; no working database writes.",
+  "measurements": {
+    "overview": {
+      "median_ms": 23.47,
+      "queries": 13,
+      "sql_ms": 5.0,
+      "html_bytes": 33592
+    },
+    "yolo": {
+      "median_ms": 31.24,
+      "queries": 14,
+      "sql_ms": 7.0,
+      "html_bytes": 38625
+    },
+    "devices": {
+      "median_ms": 31.04,
+      "queries": 13,
+      "sql_ms": 7.0,
+      "html_bytes": 36956
+    },
+    "sessions": {
+      "median_ms": 18.35,
+      "queries": 4,
+      "sql_ms": 1.0,
+      "html_bytes": 22964
+    }
+  }
+}

@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 from datetime import datetime
 from typing import Annotated
 
@@ -24,8 +23,10 @@ def create_vlm_router(service: VlmService):
         finally:
             await form.close()
 
+        watcher_stopped = asyncio.Event()
+
         async def disconnected():
-            while True:
+            while not watcher_stopped.is_set():
                 if await request.is_disconnected():
                     return
                 await asyncio.sleep(.1)
@@ -42,12 +43,14 @@ def create_vlm_router(service: VlmService):
         except asyncio.CancelledError:
             raise HTTPException(499, "Request cancelled") from None
         finally:
+            # Starlette's disconnect probe uses a cancellation scope. An
+            # external cancellation arriving inside it may be consumed there.
+            watcher_stopped.set()
             task.cancel()
             watcher.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-            with contextlib.suppress(asyncio.CancelledError):
-                await watcher
+            # Join both tasks even when inference raised HTTPException. Awaiting
+            # it first used to skip joining the cancelled disconnect watcher.
+            await asyncio.gather(task, watcher, return_exceptions=True)
 
     @router.delete("/requests/{request_id}")
     async def cancel(request_id: str, request: Request):

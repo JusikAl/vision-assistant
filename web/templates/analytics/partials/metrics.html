@@ -1,0 +1,12 @@
+<section class="panel table-responsive mb-4">
+  <h2>Измеренные задержки и показатели</h2>
+  <p>Среднее рассчитывается только из суммы и числа исходных измерений. При наличии только p50/p95 среднее не восстанавливается. Разные схемы разделены.</p>
+  <table class="table">
+    <caption>Включая YOLO, Safety, TTS и VLM — если отчёт содержит эти метрики</caption>
+    <thead><tr><th scope="col">Метрика</th><th scope="col">Схема</th><th scope="col">Сессии</th><th scope="col">n измерений</th><th scope="col">n для среднего</th><th scope="col">Среднее</th><th scope="col">Единицы</th></tr></thead>
+    <tbody>{% for row in metric_aggregates %}<tr>
+      <th scope="row">{{ row.name }}</th><td>{{ row.session__schema_version }}</td><td>{{ row.sessions }}</td><td>{{ row.samples }}</td>
+      <td>{{ row.measured_n|default_if_none:'Нет данных' }}</td><td>{{ row.mean|floatformat:2|default:'Нет данных' }}</td><td>{{ row.unit }}</td>
+    </tr>{% empty %}<tr><td colspan="7">Нет данных</td></tr>{% endfor %}</tbody>
+  </table>
+</section>

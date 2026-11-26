@@ -1,0 +1,7 @@
+<form class="filter-bar panel" method="get" hx-get="{{ request.path }}" hx-target="#feedback-region" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#feedback-loading" hx-disabled-elt="find button">
+  <div><label for="feedback-q">Поиск</label><input id="feedback-q" name="q" type="search" value="{{ q }}" maxlength="120" placeholder="Название или описание"></div>
+  <div><label for="feedback-status">Статус</label><select id="feedback-status" name="status"><option value="">Все статусы</option>{% for value, label in statuses %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div><label for="feedback-sort">Порядок</label><select id="feedback-sort" name="sort"><option value="newest">Сначала новые</option><option value="oldest"{% if request.GET.sort == 'oldest' %} selected{% endif %}>Сначала старые</option>{% if kind == 'features' %}<option value="popular"{% if request.GET.sort == 'popular' %} selected{% endif %}>По популярности</option>{% endif %}</select></div>
+  {% if user.is_authenticated %}<div><label for="feedback-mine">Автор</label><select id="feedback-mine" name="mine"><option value="">Все доступные</option><option value="1"{% if request.GET.mine == '1' %} selected{% endif %}>Только мои</option></select></div>{% endif %}
+  <button class="btn btn-primary" type="submit">Применить</button><a class="btn btn-outline-secondary" href="{{ request.path }}">Сбросить</a><span id="feedback-loading" class="htmx-indicator" role="status">Загрузка…</span>
+</form>

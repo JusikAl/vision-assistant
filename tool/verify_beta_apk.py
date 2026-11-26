@@ -12,6 +12,7 @@ parser.add_argument('--apk', type=Path, required=True)
 parser.add_argument('--certificate', type=Path, required=True)
 parser.add_argument('--badging', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
+parser.add_argument('--lan', action='store_true', help='Record the LAN release build arguments instead of offline beta arguments')
 args = parser.parse_args()
 
 def read_text(path):
@@ -69,11 +70,13 @@ with zipfile.ZipFile(args.apk) as apk:
 result = {'application_id': package[1], 'version_code': int(package[2]), 'version_name': package[3],
           'min_sdk': 26, 'target_sdk': 36, 'abis': abis, 'apk_bytes': args.apk.stat().st_size,
           'apk_sha256': hashlib.sha256(args.apk.read_bytes()).hexdigest(), 'certificate_sha256': fingerprint,
-          'entrypoint_build_argument': 'lib/main.dart', 'features': {'OFFLINE_ONLY': True, 'OWW_ENABLED': True,
+          'entrypoint_build_argument': 'lib/main.dart', 'features': {'OFFLINE_ONLY': not args.lan, 'OWW_ENABLED': True,
           'OWW_ACTIONS_ENABLED': True, 'VOSK_ACTIONS_ENABLED': False, 'VOSK_DIAGNOSTICS_ENABLED': False},
           'packaged_models_verified': hashes, 'vosk_manifest_files_verified': len(manifest['files']),
           'runtime_configuration_absolute_paths': absolute_paths, 'native_libraries': elf,
           'all_native_load_segments_16k_aligned': all(all(a >= 16384 for a in x['load_segment_alignment']) for x in elf)}
+if args.lan:
+    result['features']['SERVER_DETECTION'] = False
 args.output.write_text(json.dumps(result, indent=2), encoding='utf-8')
 (args.apk.parent / 'SHA256SUMS.txt').write_text(result['apk_sha256'] + '  ' + args.apk.name + '\n', encoding='ascii')
 print(json.dumps({k: result[k] for k in ['version_name', 'version_code', 'apk_sha256', 'certificate_sha256']}))

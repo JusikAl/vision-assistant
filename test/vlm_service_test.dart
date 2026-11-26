@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 import 'package:yolo_live_detection/services/vlm_service.dart';
 
 class FakeVlmBackend implements VlmBackend {
-  int calls = 0, cancels = 0;
+  int calls = 0, cancels = 0, disposals = 0;
   Completer<Map<String, dynamic>>? gate;
   String? lastId;
   VlmFrame? lastFrame;
@@ -36,7 +36,9 @@ class FakeVlmBackend implements VlmBackend {
   }
 
   @override
-  void dispose() {}
+  void dispose() {
+    disposals++;
+  }
 }
 
 void main() {
@@ -64,6 +66,63 @@ void main() {
     );
   });
   tearDown(() => service.dispose());
+
+  test('dispose closes backend exactly once', () {
+    service.dispose();
+    service.dispose();
+    expect(backend.disposals, 1);
+  });
+  test(
+    'TTS failure and failed fallback do not escape the request lifecycle',
+    () async {
+      final other = VlmService(
+        backend: backend,
+        capture: () async => frame,
+        clock: () => now,
+        speak: (_, _, _) async => throw StateError('TTS unavailable'),
+        cancelSpeech: (_) {},
+      );
+      expect(await other.describe(), isNull);
+      expect(other.state, VlmState.error);
+      other.dispose();
+    },
+  );
+
+  test('aborted transport does not report network failure', () async {
+    var failures = 0;
+    final transport = HttpVlmBackend.configured(
+      () => Uri.parse('http://192.168.1.5:8000'),
+      client: MockClient(
+        (r) async => throw http.RequestAbortedException(r.url),
+      ),
+      onFailure: () => failures++,
+    );
+    await expectLater(
+      transport.describe(frame, 'cancelled', Completer<void>().future),
+      throwsA(isA<http.RequestAbortedException>()),
+    );
+    expect(failures, 0);
+    transport.dispose();
+  });
+  test(
+    'completed requests leave no cancellation records or extra DELETE calls',
+    () async {
+      final calls = <String>[];
+      final transport = HttpVlmBackend(
+        Uri.parse('http://192.168.1.5:8000'),
+        client: MockClient((r) async {
+          calls.add(r.method);
+          return http.Response('{}', 200);
+        }),
+      );
+      for (var i = 0; i < 50; i++) {
+        await transport.describe(frame, 'done-$i', Completer<void>().future);
+        await transport.cancel('done-$i');
+      }
+      expect(calls, List.filled(50, 'POST'));
+      transport.dispose();
+    },
+  );
 
   test('one user request captures once, correlates and speaks historical description', () async {
     expect(await service.describe(), 'На снимке слева виден стул.');
@@ -147,6 +206,15 @@ void main() {
     backend.gate!.complete({...backend.response(), 'request_id': 'stale'});
     expect(await pending, null);
     expect(spoken.single, 'Подробное описание сейчас недоступно');
+  });
+  test('expired snapshot is never narrated as a current scene', () async {
+    backend.gate = Completer();
+    final pending = service.describe();
+    await settle();
+    now = now.add(const Duration(seconds: 61));
+    backend.gate!.complete(backend.response());
+    expect(await pending, isNull);
+    expect(spoken, ['Подробное описание сейчас недоступно']);
   });
   test('timeout aborts transport and reports unavailable', () async {
     backend.gate = Completer();

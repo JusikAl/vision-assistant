@@ -1,0 +1,156 @@
+ТЗ №14 — беспроводная интеграция VLM
+Дата: 24.11.2026. Проект: D:\Dart\flutter\camera.
+
+Результат
+В существующее приложение добавлены LAN-подключение, ограниченное UDP-обнаружение,
+ручной IPv4:port, сохранение проверенного адреса в Android SharedPreferences,
+повторное подключение и состояния OFFLINE / CONNECTING / CONNECTED /
+VLM_UNAVAILABLE / ERROR. Камера запускается независимо от проверки сервера.
+В LAN-сборке YOLO и Safety Engine работают на телефоне; сервер используется
+для одиночного JPEG по запросу описания. SERVER_DETECTION=false.
+Новых backend-приложений и облачных API нет. Модель YOLO не изменялась.
+Существовавшие правки ТЗ №12–13 сохранены.
+
+Изменённые и добавленные исходные файлы этой задачи
+  start_server.ps1
+  backend/server.py
+  backend/vlm_service.py
+  backend/lan_discovery.py
+  backend/test_vlm.py
+  lib/app_config.dart
+  lib/live_camera_page.dart
+  lib/services/lan_connection_service.dart
+  lib/services/vlm_service.dart
+  android/app/src/main/kotlin/com/example/camera/MainActivity.kt
+  android/app/src/main/kotlin/com/example/camera/LanBridge.kt
+  pubspec.yaml
+  pubspec.lock
+  test/lan_connection_service_test.dart
+  test/vlm_service_test.dart
+  test/vlm_safety_integration_test.dart
+  tool/build_lan.ps1
+  tool/verify_beta_apk.py
+  tool/tz14_local_probe.py
+Отчёт и доказательства: docs/tz14_report.txt, docs/tz14_test_results.json,
+docs/tz14_local_validation.json, release/tz14/BUILD_INFO.json,
+release/tz14/certificate.txt, release/tz14/badging.txt, release/tz14/SHA256SUMS.txt.
+Другие изменения Safety Engine и документы ТЗ №12–13 уже находились в рабочем
+дереве до этой задачи; они не являются новыми изменениями ТЗ №14.
+
+Запуск сервера из корня проекта
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\start_server.ps1
+Проверка без запуска:
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\start_server.ps1 -CheckOnly
+Однократное создание правил Firewall, в PowerShell от администратора:
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\start_server.ps1 -ConfigureFirewall
+Дополнительно можно указать -TrustedClientIp <IPv4 телефона>, чтобы ограничить
+доступ одним устройством вместо локальной подсети.
+Скрипт не скачивает модели, не запускает повторную Ollama и не отключает Firewall.
+Если Ollama выключена или модель отсутствует, backend остаётся работоспособным.
+Используется установленная Ollama и только qwen3-vl:2b-instruct.
+Фактическая команда внутри скрипта, после настройки переменных окружения:
+  .venv\Scripts\python.exe -m uvicorn server:app --app-dir backend --host 0.0.0.0 --port 8000 --no-proxy-headers
+DEPTH_ENABLED=false: ненужная для этого режима серверная Depth не загружается.
+VLM_ALLOWED_NETWORKS включает loopback и фактическую LAN-подсеть либо IPv4 телефона.
+Порт HTTP можно изменить параметром -Port. Обнаружение использует UDP 8001.
+
+Реальные проверки на ноутбуке
+LAN IPv4: 192.168.10.3; HTTP: 8000; обнаружение: UDP 8001.
+Ollama слушает только 127.0.0.1:11434.
+Проверены:
+  GET http://127.0.0.1:11434/api/tags — 200, нужная модель присутствует.
+  GET http://127.0.0.1:8000/health — 200, vlm_available=true.
+  GET http://192.168.10.3:8000/health — 200, vlm_available=true.
+  UDP-запрос к собственному LAN-интерфейсу — правильный nonce и порт 8000.
+  POST http://192.168.10.3:8000/vlm/describe — 200, русский ответ Qwen3-VL.
+  DELETE /vlm/requests/{id} после завершения — 200, cancelled=false.
+Активная отмена и освобождение слота проверены автоматическими backend-тестами.
+Последний реальный запрос после загрузки модели занял 1325,39 мс.
+Первый запрос до прогрева занял 8888,15 мс; эти цифры относятся к ноутбуку.
+Пример начала ответа: «На снимке изображён молодой человек в чёрном худи и брюках,
+стоящий в помещении с деревянным полом».
+Полный JSON ответа и измерений: docs/tz14_local_validation.json.
+Это проверка localhost и собственного LAN-интерфейса, не соединения с Android.
+После проверок тестовый экземпляр FastAPI остановлен. Ollama оставлена работающей.
+
+Автоматические проверки
+  flutter test --reporter expanded — 204 теста прошли.
+  flutter analyze — No issues found.
+  .venv\Scripts\python.exe -m pytest backend/test_vlm.py backend/test_depth_stabilizer.py tool/test_person_evaluation.py tool/test_vosk_recognition_fix_summary.py -q
+  — 51 тест прошёл: 36 backend и 15 регрессионных проверок инструментов.
+Покрыты: health с доступной/выключенной/зависшей Ollama и отсутствующей моделью;
+успех VLM; таймаут; некорректный JPEG; лимиты тела; Wi-Fi loss/recovery через
+mock HTTP; неверный и недоступный IP; VLM_UNAVAILABLE; P0 и P1 через fake TTS;
+одновременные запросы; отмена и поздний ответ; истечение срока снимка в очереди
+за P0; запуск без сервера; OFFLINE_ONLY без HTTP/UDP/VLM/cancel; сохранение и
+повторное использование адреса; смена IP через обнаружение; запрет редиректов.
+Используются mock HTTP, fake clock/fake_async, fake TTS и хранилище в памяти.
+Скрипты backend/test_depth.py и backend/test_yolo_depth.py — самостоятельные
+эксперименты с загрузкой моделей/инференсом, а не изолированные unit-тесты;
+они не запускались как часть pytest.
+Логи: .codex-tmp/tz14/flutter_tests.log, backend_tests.log, analyze.log, build.log.
+Полный повторный запуск сборочного скрипта вместе с проверкой APK: build-final.log.
+
+Release APK
+Сборка:
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\tool\build_lan.ps1
+Артефакт: release/tz14/ai-navigation-assistant-lan.apk
+Размер: 117823000 байт (112,4 MiB); ABI: arm64-v8a.
+Application ID: com.example.camera; версия 0.1.0-beta.1+9.
+minSdk 26; targetSdk 36.
+SHA-256: d66c51674a8ca5c063f8bc81fec03eb96e9eebd264e7af5ab63781f6c6c9da1e
+apksigner verify подтвердил постоянную beta-подпись, не Android Debug.
+Проверены INTERNET permission, отсутствие debuggable=true и существующий
+usesCleartextTraffic=true в упакованном manifest. Хеши YOLO, OpenWakeWord и
+файлы Vosk сверены с исходными моделями; модели не переобучались и не заменялись.
+OFFLINE_ONLY=false, SERVER_DETECTION=false; wake-word флаги сохранены.
+Для принудительно автономной сборки остаётся tool/build_beta.ps1 с OFFLINE_ONLY=true.
+В такой сборке включить сеть переключателем нельзя.
+
+Подключение телефона без кабеля
+1. Один раз передать APK на телефон по локальной сети и установить его обычным
+   установщиком Android. Постоянный USB, ADB и flutter run не требуются.
+2. Подключить телефон и ноутбук к одной доверенной Wi-Fi-сети без изоляции клиентов.
+3. В Windows отметить только эту доверенную сеть как Private. На момент проверки
+   текущая сеть имела профиль Public; профиль и правила Firewall не изменялись.
+4. Запустить установленную Ollama. Один раз создать узкие правила Firewall командой
+   с -ConfigureFirewall выше; затем пользоваться обычным start_server.ps1.
+5. Открыть приложение, разрешить камеру и микрофон. Дождаться CONNECTED.
+   При недоступном UDP открыть кнопку Wi-Fi и ввести IPv4:port, показанные скриптом.
+   Адрес 192.168.10.3:8000 действовал во время проверки, он не зашит в приложение.
+6. Нажать «Начать обнаружение», затем запросить подробное описание. Локальная
+   YOLO продолжает обрабатывать кадры во время запроса и при недоступном сервере.
+7. Переключатель OFFLINE_ONLY полностью отключает сетевую ветку.
+
+Ограничения и безопасность
+HTTP передаёт снимки без шифрования. Схема предназначена только для доверенной
+LAN и не считается безопасной в недоверенном Wi-Fi. UDP nonce защищает от
+несвязанных ответов, но не является аутентификацией сервера. Доступ ограничивают
+CIDR/IP на backend и правила Windows Firewall для Private-профиля и LocalSubnet
+либо указанного телефона. Proxy-заголовки клиента не используются для обхода CIDR.
+Никакой port forwarding, публичный туннель или публикация не создавались.
+Настройки роутера не проверялись; существующий port forwarding нужно исключить.
+Android network security XML не позволяет задать CIDR для произвольных динамических
+IPv4. Существующий usesCleartextTraffic=true сохранён; в рабочем LAN-пути адреса
+ограничены частными IPv4, исключены localhost/эмулятор/публичные адреса, пути,
+учётные данные и HTTP-редиректы. Доменное имя, IPv6 и TLS этой версией не поддержаны.
+UDP broadcast может блокироваться точкой доступа, VPN или гостевой сетью;
+ручной ввод остаётся полноценным способом подключения без сканирования подсети.
+Health ограничен 2 с на backend и 3 с на клиенте. Перепроверка каждые 15 с при
+успехе; backoff 2/4/8/16/32/60 с при ошибках. Один health-запрос одновременно.
+VLM: один запрос на backend, 45 с на обработку, 50 с на клиенте, JPEG до 768 KiB,
+ограничение multipart до JPEG+32 KiB, ожидание следующей части тела до 5 с.
+Устаревшие или отменённые ответы не озвучиваются; снимок старше 60 с отбрасывается,
+включая ожидание за критическим предупреждением. Описание формулируется «На снимке»
+и не служит подтверждением безопасности прохода.
+
+Проверки, остающиеся на настоящем Android
+Телефон не подключался; ADB не использовался. Не подтверждены физически:
+  установка/обновление именно этого подписанного release APK без кабеля;
+  UDP broadcast через реальную Wi-Fi-точку доступа и Windows Firewall;
+  ручное подключение с телефона и сохранение SharedPreferences после перезапуска;
+  потеря/возврат Wi-Fi, смена адреса ноутбука и возврат из фона на устройстве;
+  непрерывная камера/YOLO во время реального VLM-запроса;
+  русский офлайн-голос TTS и прерывание описания предупреждениями P0/P1 вживую;
+  отсутствие пакетов от OFFLINE_ONLY на физическом устройстве.
+Автоматические проверки логики и анализ release APK не заменяют эти испытания.
