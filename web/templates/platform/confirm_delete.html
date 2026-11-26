@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block title %}{{ title }}{% endblock %}
+{% block content %}<header class="page-heading"><h1>{{ title }}</h1></header><div class="panel form-panel"><p>{{ object }}</p><p>Удаление нельзя отменить.</p><form method="post">{% csrf_token %}<button class="btn btn-danger" type="submit">Подтвердить удаление</button></form></div>{% endblock %}

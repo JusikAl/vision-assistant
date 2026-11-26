@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block title %}Сообщество NaviSense{% endblock %}
+{% block content %}<header class="page-heading heading-actions"><div><div class="eyebrow">ОПЫТ, КОТОРЫМ СТОИТ ДЕЛИТЬСЯ</div><h1>Сообщество</h1><p>Задавайте вопросы, обсуждайте доступность и помогайте улучшать NaviSense.</p></div>{% if perms.community.add_post %}<a class="btn btn-primary" href="{% url 'community:create' %}">{% include 'components/icon.html' with name='community' %}Создать публикацию</a>{% else %}<a class="btn btn-primary" href="{% url 'login' %}">Войти для участия</a>{% endif %}</header>
+{% include 'components/community_tabs.html' with active='posts' %}
+{% include 'community/partials/page.html' %}{% endblock %}

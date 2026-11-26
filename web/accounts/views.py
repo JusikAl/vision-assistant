@@ -6,7 +6,6 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from core.models import audit
 from .forms import EmailAuthenticationForm, ProfileForm, RegistrationForm
-from analytics.queries import statistics
 
 
 class EmailLoginView(LoginView):
@@ -40,5 +39,11 @@ def profile(request):
             audit(request.user, "profile.update", user)
         messages.success(request, "Профиль обновлён.")
         return redirect("profile")
-    _, stats = statistics(request.user, personal=True)
-    return render(request, "accounts/profile.html", {"form": form, "stats": stats})
+    from community.models import Comment, Post
+    from feedback.models import BugReport
+    from reports.models import TestSession
+    return render(request, "accounts/profile.html", {"form": form,
+        "own_posts": Post.objects.filter(author=request.user).only("id", "title", "is_hidden")[:10],
+        "own_comments": Comment.objects.filter(author=request.user).only("id", "post_id", "body").order_by("-created_at")[:10],
+        "own_bugs": BugReport.objects.filter(author=request.user).only("id", "title", "status")[:10],
+        "own_sessions": TestSession.objects.filter(owner=request.user).only("id", "app_version", "imported_at")[:10] if request.user.has_perm("reports.view_testreport") else TestSession.objects.none()})

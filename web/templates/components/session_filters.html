@@ -1,0 +1,27 @@
+<details class="panel filter-panel"{% if form.errors or active_filters or section == 'versions' %} open{% endif %}>
+  <summary>Период, устройства и версии <span class="filter-summary">{% if active_filters %}Активных фильтров: {{ active_filters|length }}{% else %}Все доступные отчёты{% endif %}</span></summary>
+  <form method="get" hx-get="{{ request.path }}" hx-target="{{ filter_target }}" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#filter-loading" hx-disabled-elt="find button">
+    {% include 'components/form_errors.html' %}
+    {% if request.GET.mine %}<input type="hidden" name="mine" value="1">{% endif %}
+    {% if section != 'devices' and request.GET.compare_devices %}<input type="hidden" name="compare_devices" value="{{ request.GET.compare_devices }}">{% endif %}
+    {% if section == 'export' %}<input type="hidden" name="section" value="{{ export_form.section.value }}"><input type="hidden" name="format" value="{{ export_form.format.value }}">{% for key,value in download_params %}{% if key == 'versions' or key == 'baseline' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}{% endif %}
+    <div class="filter-grid">
+      {% include 'components/field.html' with field=form.q %}
+      {% include 'components/field.html' with field=form.start %}{% include 'components/field.html' with field=form.end %}
+      {% include 'components/field.html' with field=form.device %}{% include 'components/field.html' with field=form.android %}
+      {% include 'components/field.html' with field=form.app %}{% include 'components/field.html' with field=form.model %}
+      {% include 'components/field.html' with field=form.mode %}{% include 'components/field.html' with field=form.schema %}
+      {% include 'components/field.html' with field=form.test_type %}
+      {% if section == 'devices' %}{% include 'components/field.html' with field=form.device_sort %}{% endif %}
+      {% if is_sessions %}{% include 'components/field.html' with field=form.sort %}{% endif %}
+    </div>
+    {% if section == 'versions' %}<fieldset class="form-section mt-3"><legend>Версии и базовая сборка</legend><div class="filter-grid">{% include 'components/field.html' with field=version_form.versions %}{% include 'components/field.html' with field=version_form.baseline %}</div></fieldset>{% endif %}
+    {% if section == 'devices' %}<fieldset class="form-section mt-3"><legend>Выберите до 10 моделей для сравнения</legend>
+      {% if device_choices %}<div class="device-picker">{% for choice in device_choices %}<label><input type="checkbox" value="{{ choice.value }}" data-device-choice{% if choice.selected %} checked{% endif %}>{{ choice.value }}</label>{% endfor %}</div>{% endif %}
+      {% include 'components/field.html' with field=form.compare_devices %}
+      <p class="form-text">Без выбора отображаются все доступные модели. Названия также можно указать через запятую.</p>
+    </fieldset>{% endif %}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Применить фильтры</button><a class="btn btn-outline-secondary" href="{{ request.path }}">Сбросить</a><span id="filter-loading" class="htmx-indicator" role="status">Обновление данных…</span></div>
+  </form>
+</details>
+{% if active_filters %}<div class="active-filters" aria-label="Активные фильтры">{% for filter in active_filters %}<span>{{ filter.label }}: {{ filter.value }}</span>{% endfor %}</div>{% endif %}

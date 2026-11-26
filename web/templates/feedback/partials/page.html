@@ -1,0 +1,5 @@
+<div id="feedback-region">
+{% if kind == 'features' %}<nav class="section-tabs" aria-label="Выбор предложений"><a href="{% url 'feedback:features' %}"{% if not request.GET.status and not request.GET.sort %} aria-current="page"{% endif %}>Все</a><a href="?sort=popular"{% if request.GET.sort == 'popular' %} aria-current="page"{% endif %}>Популярные</a><a href="?sort=newest">Новые</a><a href="?status=planned"{% if status == 'planned' %} aria-current="page"{% endif %}>Запланированные</a><a href="?status=development"{% if status == 'development' %} aria-current="page"{% endif %}>В разработке</a><a href="?status=implemented"{% if status == 'implemented' %} aria-current="page"{% endif %}>Реализованные</a></nav>{% endif %}
+{% include 'feedback/partials/filters.html' %}
+<section id="feedback-results" aria-live="polite" tabindex="-1">{% include 'feedback/partials/list.html' %}</section>
+</div>

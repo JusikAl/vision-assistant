@@ -1,6 +1,7 @@
+import 'services/diagnostic_log.dart';
+
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate';
 
 import 'package:camera/camera.dart';
 import 'package:camera_android_camerax/camera_android_camerax.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'app_config.dart';
+import 'lan_settings_dialog.dart';
 import 'object_labels.dart';
 import 'wake_word_service.dart';
 import 'services/beta_diagnostics.dart';
@@ -23,165 +25,9 @@ import 'services/voice_command_handler.dart';
 import 'services/vosk_service.dart';
 import 'services/voice_command_router.dart';
 import 'services/vlm_service.dart';
-import 'services/nv21_jpeg_encoder.dart';
+import 'services/lan_connection_service.dart';
+import 'services/frame_encoder.dart';
 import 'services/performance_report.dart';
-
-// ==========================================
-// FRAME ENCODER ISOLATE
-// ==========================================
-
-void _encoderIsolateEntry(SendPort mainPort) {
-  final receivePort = ReceivePort();
-
-  mainPort.send(receivePort.sendPort);
-
-  receivePort.listen((dynamic message) {
-    try {
-      final job = message as List<dynamic>;
-
-      final data = (job[0] as TransferableTypedData)
-          .materialize()
-          .asUint8List();
-
-      final width = job[1] as int;
-      final height = job[2] as int;
-      final stride = job[3] as int;
-      final rotation = job[4] as int;
-
-      final maxDimension = job[5] as int;
-
-      final jpeg = encodeNv21Jpeg(
-        data,
-        width,
-        height,
-        stride,
-        rotation,
-        maxDimension: maxDimension,
-      );
-
-      mainPort.send([true, jpeg]);
-    } catch (error) {
-      mainPort.send([false, error.toString()]);
-    }
-  });
-}
-
-// ==========================================
-// FRAME ENCODER
-// ==========================================
-
-class _FrameEncoder {
-  Isolate? _isolate;
-  ReceivePort? _receivePort;
-  StreamSubscription<dynamic>? _receiveSubscription;
-
-  SendPort? _sendPort;
-  Completer<Uint8List>? _pending;
-  Future<void>? _starting;
-
-  bool _disposed = false;
-  bool get isBusy => _pending != null;
-
-  Future<void> start() {
-    if (_disposed) {
-      return Future.error(StateError('Encoder already disposed'));
-    }
-
-    return _starting ??= _initialize();
-  }
-
-  Future<void> _initialize() async {
-    final ready = Completer<SendPort>();
-
-    _receivePort = ReceivePort();
-
-    _receiveSubscription = _receivePort!.listen((dynamic message) {
-      if (message is SendPort) {
-        if (!ready.isCompleted) {
-          ready.complete(message);
-        }
-        return;
-      }
-
-      if (message is List && message.length == 2) {
-        final request = _pending;
-        _pending = null;
-
-        if (request == null || request.isCompleted) {
-          return;
-        }
-
-        if (message[0] == true) {
-          request.complete(message[1] as Uint8List);
-        } else {
-          request.completeError(StateError(message[1].toString()));
-        }
-      }
-    });
-
-    _isolate = await Isolate.spawn<SendPort>(
-      _encoderIsolateEntry,
-      _receivePort!.sendPort,
-    );
-
-    _sendPort = await ready.future;
-  }
-
-  Future<Uint8List> encode(
-    CameraImage frame,
-    int rotation, {
-    int maxDimension = 960,
-  }) {
-    if (_disposed || _sendPort == null || _pending != null) {
-      return Future.error(StateError('Encoder is unavailable'));
-    }
-
-    if (frame.format.group != ImageFormatGroup.nv21 ||
-        frame.planes.length != 1) {
-      return Future.error(UnsupportedError('Expected single-plane NV21'));
-    }
-
-    final pending = Completer<Uint8List>();
-    _pending = pending;
-
-    try {
-      final plane = frame.planes.first;
-
-      final payload = TransferableTypedData.fromList([plane.bytes]);
-
-      _sendPort!.send([
-        payload,
-        frame.width,
-        frame.height,
-        plane.bytesPerRow,
-        rotation,
-        maxDimension,
-      ]);
-    } catch (error, stackTrace) {
-      _pending = null;
-      pending.completeError(error, stackTrace);
-    }
-
-    return pending.future;
-  }
-
-  void dispose() {
-    _disposed = true;
-
-    final pending = _pending;
-    _pending = null;
-
-    if (pending != null && !pending.isCompleted) {
-      pending.completeError(StateError('Encoder disposed'));
-    }
-
-    unawaited(_receiveSubscription?.cancel());
-    _receivePort?.close();
-
-    _isolate?.kill(priority: Isolate.immediate);
-    _sendPort = null;
-  }
-}
 
 // ==========================================
 // LIVE CAMERA PAGE
@@ -204,15 +50,42 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   Timer? responseTimeout;
 
-  final _encoder = _FrameEncoder();
+  final _encoder = FrameEncoder();
   final DetectionModeManager _modeManager = DetectionModeManager();
   final LocalYoloService _localYolo = LocalYoloService();
   Timer? _reconnectTimer;
   bool _reconnecting = false;
-  bool _offlineOnly = const bool.fromEnvironment(
+  static const _forcedOffline = bool.fromEnvironment(
     'OFFLINE_ONLY',
-    defaultValue: true,
+    defaultValue: false,
   );
+  bool _offlineOnly = _forcedOffline;
+  static const _serverDetection = bool.fromEnvironment('SERVER_DETECTION');
+  final _lanDiscovery = LanDiscovery();
+  late final _lan = LanConnectionService(
+    store: PlatformLanAddressStore(),
+    discover: _lanDiscovery.find,
+    cancelDiscovery: _lanDiscovery.cancel,
+    enabled: !_offlineOnly,
+  );
+
+  void _lanChanged() {
+    AppConfig.lanServer = _lan.address;
+    if (!_lan.available && _vlm.isBusy) cancelEnvironmentDescription();
+    if (mounted) setState(() {});
+  }
+
+  void _setOfflineOnly(bool value) {
+    if (_forcedOffline && !value) return;
+    setState(() => _offlineOnly = value);
+    if (value) {
+      cancelEnvironmentDescription();
+      _lanDiscovery.cancel();
+      _reconnectTimer?.cancel();
+    }
+    _lan.setEnabled(!value);
+  }
+
   String _offlineModelStatus = 'загрузка';
   int _session = 0;
   Stopwatch? _detectStartup;
@@ -281,7 +154,12 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   final SafetyTtsService _safetyTts = SafetyTtsService();
   late final VlmService _vlm = VlmService(
-    backend: HttpVlmBackend.configured(() => AppConfig.vlmBaseUrl),
+    backend: HttpVlmBackend.configured(
+      () => _lan.address!,
+      canRequest: () => !_offlineOnly && _lan.available,
+      onFailure: _lan.reportFailure,
+    ),
+    canRequest: () => !_offlineOnly && _lan.available,
     capture: _captureVlmFrame,
     speak: (text, owner, isCurrent) =>
         _safetyTts.speakMessage(text, owner: owner, isCurrent: isCurrent),
@@ -351,6 +229,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   double depthMs = 0;
   double fps = 0;
 
+  final Stopwatch _frameRoundTrip = Stopwatch();
   DateTime lastSent = DateTime.fromMillisecondsSinceEpoch(0);
 
   DateTime? lastResult;
@@ -376,6 +255,8 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    _lan.addListener(_lanChanged);
+    unawaited(_lan.start());
     _performance.start();
     unawaited(
       BetaPlatform()
@@ -578,7 +459,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       'detect_startup_ms',
       _detectStartup!.elapsedMicroseconds / 1000,
     );
-    debugPrint(
+    diagnosticLog(
       'DETECT PERF mode=$mode detect_startup_ms='
       '${(_detectStartup!.elapsedMicroseconds / 1000).toStringAsFixed(2)}',
     );
@@ -587,6 +468,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    _lan.setForeground(_foreground);
     if (!_foreground) {
       _beta.interruptTrial('background');
       _voiceRouter.cancel();
@@ -598,6 +480,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     }
     if (state != AppLifecycleState.resumed) cancelEnvironmentDescription();
     if (state == AppLifecycleState.resumed) {
+      unawaited(_lan.check());
       _wakeRetries = 0;
       _safetyTts.setEnabled(voiceEnabled);
       _resumeWake();
@@ -693,7 +576,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
       } catch (error) {
         // Online remains available if the local asset/native runtime fails.
         debugPrint('Local YOLO unavailable at Start: $error');
-        if (_offlineOnly) rethrow;
+        if (_offlineOnly || !_serverDetection || _lan.address == null) rethrow;
         final channel = await _modeManager.tryConnect(serverUrl);
         if (!mounted || session != _session) {
           unawaited(channel?.sink.close());
@@ -725,7 +608,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
       await camera.startImageStream(processFrame);
       if (!mounted || !running) return;
-      debugPrint(
+      diagnosticLog(
         'DETECT PERF detect_stream_start_ms='
         '${(_detectStartup!.elapsedMicroseconds / 1000).toStringAsFixed(2)} '
         'preloaded=$wasPreloaded mode=${_modeManager.mode.name}',
@@ -781,7 +664,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   void _startReconnectTimer() {
     _reconnectTimer?.cancel();
-    if (_offlineOnly) return;
+    if (_offlineOnly || !_serverDetection) return;
     _reconnectTimer = Timer.periodic(
       const Duration(seconds: 15),
       (_) => unawaited(_reconnectIfPossible()),
@@ -793,7 +676,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         !running ||
         stopping ||
         !_modeManager.isOffline ||
-        _offlineOnly) {
+        _offlineOnly ||
+        !_serverDetection ||
+        _lan.address == null) {
       return;
     }
     _reconnecting = true;
@@ -935,6 +820,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
     waitingForResponse = true;
     lastSent = now;
+    _frameRoundTrip
+      ..reset()
+      ..start();
 
     final sensorOrientation = controller?.description.sensorOrientation ?? 90;
 
@@ -953,7 +841,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   Future<void> _processOfflineFrame(CameraImage frame, int rotation) async {
     final session = _session;
-    final receivedAt = DateTime.now();
+    final frameWatch = Stopwatch()..start();
     try {
       // Connected Mode continues using the original JPEG/WebSocket encoder.
       // Offline Mode reads NV21 directly and avoids the JPEG round-trip.
@@ -965,8 +853,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
           stopping) {
         return;
       }
-      cameraToResultMs =
-          DateTime.now().difference(receivedAt).inMicroseconds / 1000;
+      cameraToResultMs = frameWatch.elapsedMicroseconds / 1000;
       _beta.status('mode', 'offline');
       _beta.status('yolo', 'ready');
       _beta.metric('camera_to_yolo_ms', cameraToResultMs);
@@ -976,7 +863,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         detections: result.detections,
         imageWidth: result.imageWidth,
         imageHeight: result.imageHeight,
-        frameAgeMs: DateTime.now().difference(receivedAt).inMicroseconds / 1000,
+        frameAgeMs: frameWatch.elapsedMicroseconds / 1000,
       );
       _performance.record('camera_to_result_ms', cameraToResultMs);
       _performance.record('inference_ms', result.yoloMs);
@@ -1084,11 +971,10 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         imageWidth: frameWidth,
         imageHeight: frameHeight,
         allowReliableDepth: data['depth_enabled'] == true,
-        frameAgeMs: DateTime.now().difference(lastSent).inMicroseconds / 1000,
+        frameAgeMs: _frameRoundTrip.elapsedMicroseconds / 1000,
       );
       _performance.yoloResult();
-      final roundTrip =
-          DateTime.now().difference(lastSent).inMicroseconds / 1000;
+      final roundTrip = _frameRoundTrip.elapsedMicroseconds / 1000;
       _beta.status('mode', 'connected');
       _beta.metric('camera_to_yolo_ms', roundTrip);
       _performance.record('camera_to_result_ms', roundTrip);
@@ -1359,6 +1245,14 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   Future<String?> describeEnvironment() async {
     if (!mounted) return null;
+    if (_offlineOnly || !_lan.available) {
+      final message = _offlineOnly
+          ? 'Сеть отключена в автономном режиме'
+          : 'Подробное описание недоступно. Проверьте подключение к серверу';
+      setState(() => _vlmCameraMessage = message);
+      await _safetyTts.speakMessage(message);
+      return null;
+    }
     if (!running || controller?.value.isStreamingImages != true) {
       const message = 'Сначала нажмите «Начать обнаружение»';
       setState(() => _vlmCameraMessage = message);
@@ -1370,6 +1264,17 @@ class _LiveCameraPageState extends State<LiveCameraPage>
     await _safetyTts.speakMessage('Запрашиваю подробное описание на сервере');
     if (!mounted || !_foreground || !running) return null;
     return _vlm.describe();
+  }
+
+  Future<void> _openLanSettings() async {
+    final value = await showDialog<String>(
+      context: context,
+      builder: (_) => LanSettingsDialog(address: _lan.address),
+    );
+    if (value != null && mounted) {
+      cancelEnvironmentDescription();
+      await _lan.connect(value);
+    }
   }
 
   void cancelEnvironmentDescription() {
@@ -1483,7 +1388,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         isFinal: true,
         alternatives: _vosk.alternatives,
       );
-      debugPrint(
+      diagnosticLog(
         'VOSK ROUTE session=$id command=${command.name} camera_active=$running',
       );
       _beta.recognized(command);
@@ -1499,7 +1404,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
             _beta.count('vosk_rejected_describe_environment');
           }
         }
-        debugPrint(
+        diagnosticLog(
           'VOSK REJECT reason=${_voiceRouter.lastRejection} candidate=${_voiceRouter.primaryCandidate.name}',
         );
       }
@@ -1560,7 +1465,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
               }),
         );
       }
-      debugPrint(
+      diagnosticLog(
         'VOSK ACTION session=$id command=${command.name} running=$running',
       );
     } catch (error) {
@@ -1624,6 +1529,11 @@ class _LiveCameraPageState extends State<LiveCameraPage>
         centerTitle: true,
         actions: [
           IconButton(
+            tooltip: 'Настройки LAN-сервера',
+            icon: const Icon(Icons.wifi),
+            onPressed: _openLanSettings,
+          ),
+          IconButton(
             tooltip: 'Диагностика беты',
             icon: const Icon(Icons.science_outlined),
             onPressed: _openBetaDiagnostics,
@@ -1644,6 +1554,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                     children: [
                       Text('Состояние: $status', textAlign: TextAlign.center),
                       Text('Локальная модель: $_offlineModelStatus'),
+                      Text(_lan.label, textAlign: TextAlign.center),
                       if (voiceEnabled && !_safetyTts.offlineVoiceReady)
                         Text(
                           _safetyTts.lastError == null
@@ -1668,7 +1579,7 @@ class _LiveCameraPageState extends State<LiveCameraPage>
                       ),
 
                       Text(
-                        'Сервер: $serverDebugAddress',
+                        'VLM-сервер: ${_lan.address?.authority ?? 'автообнаружение'}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 11),
                       ),
@@ -1707,16 +1618,15 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Только автономное обнаружение'),
+                        title: const Text('OFFLINE_ONLY · Отключить сеть'),
                         subtitle: Text(
-                          _offlineOnly
-                              ? 'Обнаружение работает без сервера. Подробное описание требует Wi-Fi.'
-                              : 'Подробное описание снимка доступно по Wi-Fi.',
+                          _offlineOnly ? 'Все сетевые обращения запрещены.' : 'YOLO работает на телефоне. VLM доступна по Wi-Fi.',
                         ),
                         value: _offlineOnly,
-                        onChanged: running || starting || stopping
+                        onChanged:
+                            _forcedOffline || running || starting || stopping
                             ? null
-                            : (value) => setState(() => _offlineOnly = value),
+                            : _setOfflineOnly,
                       ),
 
                       SwitchListTile(
@@ -1912,6 +1822,9 @@ class _LiveCameraPageState extends State<LiveCameraPage>
 
   @override
   void dispose() {
+    _lan.removeListener(_lanChanged);
+    _lanDiscovery.cancel();
+    _lan.dispose();
     _wakeRetry?.cancel();
     _wake.onActivation = null;
     _wake.onSignalMeasured = null;

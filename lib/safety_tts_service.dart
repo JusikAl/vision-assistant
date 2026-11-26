@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import 'services/safety_service.dart';
+import 'services/safety_diagnostics.dart';
 export 'services/safety_service.dart' show SafetyAlert, SafetyService;
+
+enum SafetyTtsState { idle, speaking, interrupting, error }
 
 class _Speech {
   _Speech(
@@ -14,21 +17,29 @@ class _Speech {
     this.remember = true,
     this.owner,
     this.isCurrent,
-  });
+    this.enqueuedUs = 0,
+    String? messageId,
+  }) : id = messageId ?? 'speech:${++_sequence}';
+  static int _sequence = 0;
+  final int enqueuedUs;
+  int? startedUs;
+  String cancelReason = 'EXPLICIT_CANCEL';
   final Object? owner;
   final bool Function()? isCurrent;
   final bool remember;
   String text;
   final DateTime createdAt;
-  final SafetyAlert? alert;
+  SafetyAlert? alert;
   final done = Completer<void>();
   final cancelled = Completer<void>();
-  int get priority => alert?.priority ?? 0;
+  int get priority => alert?.priority ?? 1;
+  final String id;
   void finish() {
     if (!done.isCompleted) done.complete();
   }
 
-  void cancel() {
+  void cancel([String reason = 'EXPLICIT_CANCEL']) {
+    cancelReason = reason;
     if (!cancelled.isCompleted) cancelled.complete();
   }
 }
@@ -36,10 +47,50 @@ class _Speech {
 /// One engine and one serialized speaker for warnings and voice/VLM replies.
 /// Queue bounds: one active utterance, latest scene alerts, one manual reply.
 class SafetyTtsService {
-  SafetyTtsService({FlutterTts? tts, DateTime Function()? clock})
-    : _tts = tts ?? FlutterTts(),
-      _clock = clock ?? DateTime.now,
-      _safety = SafetyService(clock: clock);
+  factory SafetyTtsService({
+    FlutterTts? tts,
+    DateTime Function()? clock,
+    SafetyDiagnostics? diagnostics,
+  }) {
+    final timeline = diagnostics ?? SafetyDiagnostics();
+    return SafetyTtsService._(
+      tts ?? FlutterTts(),
+      clock ?? timeline.now,
+      timeline,
+    );
+  }
+  SafetyTtsService._(this._tts, this._clock, this.diagnostics)
+    : _safety = SafetyService(clock: _clock, diagnostics: diagnostics);
+  final SafetyDiagnostics diagnostics;
+  SafetyTtsState state = SafetyTtsState.idle;
+  final Map<String, int> _enqueuedUs = {};
+  final Map<String, String> _messageIds = {}, _queueSignatures = {};
+  Timer? _recovery;
+  int _recoveryAttempts = 0;
+  void _event(
+    String event,
+    _Speech job,
+    String reason, [
+    Map<String, Object?> metrics = const {},
+  ]) => diagnostics.emit(
+    event,
+    reason: reason,
+    data: {
+      'message_id': job.id,
+      'warning_key': ?job.alert?.key,
+      'track_keys': ?job.alert?.identities,
+      'priority': WarningPriority.label(job.priority),
+      ...metrics,
+    },
+  );
+  void _suppressed(SafetyAlert alert, String reason) => diagnostics.emit(
+    'WARNING_SUPPRESSED',
+    reason: reason,
+    data: {
+      'message_id': alert.key,
+      'priority': WarningPriority.label(alert.priority),
+    },
+  );
 
   final FlutterTts _tts;
   final DateTime Function() _clock;
@@ -48,7 +99,6 @@ class SafetyTtsService {
   List<SafetyAlert> _visible = const [];
   Future<void>? _initialization, _runner, _stopping;
   _Speech? _active, _message;
-  DateTime? _activeEvidenceAt;
   Timer? _expiry;
   DateTime? _retryAfter;
   bool _enabled = true, _disposed = false, _audioBlocked = false;
@@ -60,6 +110,7 @@ class SafetyTtsService {
   void Function(Map<String, double> metrics)? onLatencyMeasured;
   void Function(Object? owner, Map<String, double> metrics)? onMessageStarted;
   DateTime? _speakRequestedAt;
+  int? _speakRequestedUs;
   final Map<String, DateTime> _confirmedAt = {};
   final Map<String, DateTime> _failedUntil = {};
 
@@ -94,23 +145,37 @@ class SafetyTtsService {
     _tts.setErrorHandler((message) {
       lastError = message;
       offlineVoiceReady = false;
+      state = SafetyTtsState.error;
+      final active = _active;
+      if (active != null) _event('TTS_ERROR', active, 'ENGINE_ERROR');
       debugPrint('TTS ENGINE ERROR: $message');
     });
     _tts.setStartHandler(() {
       final active = _active;
-      if (active == null || active.cancelled.isCompleted) return;
+      if (active == null ||
+          active.cancelled.isCompleted ||
+          _speakRequestedUs == null) {
+        return;
+      }
       final now = _clock();
+      active.startedUs ??= diagnostics.nowUs;
+      state = SafetyTtsState.speaking;
+      _event('TTS_STARTED', active, 'NATIVE_START', {
+        'enqueue_to_start_ms': (diagnostics.nowUs - active.enqueuedUs) / 1000,
+      });
       final repeat = _lastSpoken.containsKey(active.alert?.cooldownKey);
       // Only native-started speech is eligible for the repeat command.
       if (active.remember) lastSpokenText = active.text;
       final requested = _speakRequestedAt;
       if (requested != null) {
-        lastResponseMs = now.difference(requested).inMicroseconds / 1000;
+        lastResponseMs = (diagnostics.nowUs - _speakRequestedUs!) / 1000;
       }
       lastObstacleToSpeechMs = null;
       final key = active.alert?.key;
       if (key != null) {
-        _lastSpoken[active.alert!.cooldownKey] = now;
+        for (final identity in active.alert!.cooldownKeys) {
+          _lastSpoken[identity] = now;
+        }
         final confirmed = _confirmedAt[key];
         if (confirmed != null) {
           lastObstacleToSpeechMs =
@@ -130,7 +195,7 @@ class SafetyTtsService {
           alert.firstResultAt != null &&
           alert.firstCameraAt != null) {
         // Engine start callback, not an acoustic measurement or physical onset.
-        debugPrint(
+        diagnostics.trace(
           'SAFETY LATENCY key=${alert.key} repeat=$repeat '
           'result_to_confirmation_ms=${alert.confirmedAt!.difference(alert.firstResultAt!).inMicroseconds / 1000} '
           'confirmation_to_tts_ms=${now.difference(alert.confirmedAt!).inMicroseconds / 1000} '
@@ -194,7 +259,7 @@ class SafetyTtsService {
       }
       await _tts.setQueueMode(0);
       await _tts.setAudioAttributesForNavigation();
-      debugPrint(
+      diagnostics.trace(
         'TTS OFFLINE voice=${selected['name']} network_required=false',
       );
     }
@@ -205,7 +270,7 @@ class SafetyTtsService {
     offlineVoiceReady = true;
     lastError = null;
     _retryAfter = null;
-    debugPrint('Safety TTS initialized: single speaker');
+    diagnostics.trace('Safety TTS initialized: single speaker');
   }
 
   /// Called once per accepted result. No TTS future is awaited by the camera.
@@ -226,8 +291,8 @@ class SafetyTtsService {
     );
     onFrame(alerts);
     lastSafetyMs = watch.elapsedMicroseconds / 1000;
-    if (++_frames <= 3 || _frames % 30 == 0) {
-      debugPrint(
+    if (diagnostics.verbose && (++_frames <= 3 || _frames % 30 == 0)) {
+      diagnostics.trace(
         'SAFETY PERF safety_ms=${lastSafetyMs.toStringAsFixed(3)} '
         'confirmed=${alerts.length} speaking=$isSpeaking',
       );
@@ -239,17 +304,62 @@ class SafetyTtsService {
   void onFrame(List<SafetyAlert> alerts) {
     if (_disposed || !_enabled) return;
     final now = _clock();
-    _visible = alerts
-        .where(
-          (a) =>
-              a.priority >= 1 &&
-              a.priority <= 3 &&
-              a.key.isNotEmpty &&
-              a.text.isNotEmpty &&
-              _fresh(a, now),
-        )
-        .take(3)
-        .toList();
+    _visible =
+        alerts
+            .where(
+              (a) =>
+                  a.priority >= 1 &&
+                  a.priority <= 4 &&
+                  a.key.isNotEmpty &&
+                  a.text.isNotEmpty &&
+                  _fresh(a, now),
+            )
+            .toList()
+          ..sort((a, b) {
+            final priority = b.priority.compareTo(a.priority);
+            return priority != 0
+                ? priority
+                : b.riskScore.compareTo(a.riskScore);
+          });
+    for (final alert in alerts) {
+      if (!_fresh(alert, now)) _suppressed(alert, 'STALE_FRAME');
+    }
+    final queuedKeys = _visible.map((a) => a.key).toSet();
+    _enqueuedUs.removeWhere((key, _) => !queuedKeys.contains(key));
+    _messageIds.removeWhere((key, _) => !queuedKeys.contains(key));
+    _queueSignatures.removeWhere((key, _) => !queuedKeys.contains(key));
+    for (final alert in _visible) {
+      final active = _active?.alert;
+      if (active?.key == alert.key &&
+          active?.priority == alert.priority &&
+          listEquals(active?.cooldownKeys, alert.cooldownKeys)) {
+        continue;
+      }
+      if (alert.cooldownKeys.every((key) {
+        final spoken = _lastSpoken[key];
+        return spoken != null &&
+            now.difference(spoken) < cooldownFor(alert.priority);
+      })) {
+        _suppressed(alert, 'COOLDOWN');
+        continue;
+      }
+      final signature = '${alert.priority}:${alert.cooldownKeys.join(',')}';
+      if (_queueSignatures[alert.key] != signature) {
+        _enqueuedUs.remove(alert.key);
+        _queueSignatures[alert.key] = signature;
+      }
+      _enqueuedUs.putIfAbsent(alert.key, () {
+        final at = diagnostics.nowUs;
+        final job = _Speech(alert.text, now, alert: alert, enqueuedUs: at);
+        _messageIds[alert.key] = job.id;
+        _event('TTS_ENQUEUED', job, 'FRESH_CONFIRMED_WARNING', {
+          if (alert.decisionAtUs != null)
+            'decision_to_enqueue_ms': (at - alert.decisionAtUs!) / 1000,
+        });
+        _event('WARNING_ENQUEUED', job, 'FRESH_CONFIRMED_WARNING');
+        return at;
+      });
+    }
     _lastSpoken.removeWhere(
       (_, time) => now.difference(time) > const Duration(minutes: 5),
     );
@@ -261,20 +371,13 @@ class SafetyTtsService {
     _failedUntil.removeWhere((_, until) => !now.isBefore(until));
     final active = _active;
     final candidate = _pickAlert();
-    if (active?.alert != null) {
-      for (final alert in _visible) {
-        if (alert.key == active!.alert!.key) {
-          _activeEvidenceAt = alert.observedAt;
-        }
-      }
-    }
-    // A single missed detection must not chop a short phrase in half. The
-    // active observation still expires; waiting warnings disappear immediately.
+    // Evidence freshness applies before native submission. Once started, a
+    // short warning finishes unless a higher priority or explicit stop wins.
     if (active != null &&
         candidate != null &&
-        candidate.priority >= 2 &&
+        candidate.priority >= 3 &&
         candidate.priority > active.priority) {
-      active.cancel();
+      active.cancel('HIGHER_PRIORITY');
     }
     _scheduleExpiry();
     _kick();
@@ -297,22 +400,46 @@ class SafetyTtsService {
     final now = _clock();
     SafetyAlert? best;
     for (final alert in _visible) {
-      if (deferAlert?.call(alert.priority) == true) continue;
-      final spoken = _lastSpoken[alert.cooldownKey];
-      if (!_fresh(alert, now) ||
-          _active?.alert?.key == alert.key ||
-          (_failedUntil[alert.key]?.isAfter(now) ?? false) ||
-          (spoken != null &&
-              now.difference(spoken) < cooldownFor(alert.priority))) {
+      if (deferAlert?.call(alert.priority) == true && alert.priority < 3) {
+        _suppressed(alert, 'LOWER_PRIORITY');
         continue;
       }
-      if (best == null ||
-          alert.priority > best.priority ||
-          (alert.priority == best.priority &&
-              (alert.riskScore > best.riskScore ||
-                  (alert.riskScore == best.riskScore &&
-                      alert.confidence > best.confidence)))) {
+      final coolingDown = alert.cooldownKeys.every((key) {
+        final spoken = _lastSpoken[key];
+        return spoken != null &&
+            now.difference(spoken) < cooldownFor(alert.priority);
+      });
+      if (!_fresh(alert, now) ||
+          _active?.alert?.key == alert.key ||
+          alert.cooldownKeys.every(
+            (identity) => _failedUntil[identity]?.isAfter(now) ?? false,
+          ) ||
+          coolingDown) {
+        _suppressed(
+          alert,
+          !_fresh(alert, now)
+              ? 'STALE_FRAME'
+              : _active?.alert?.key == alert.key
+              ? 'DUPLICATE'
+              : coolingDown
+              ? 'COOLDOWN'
+              : 'QUEUE_POLICY',
+        );
+        continue;
+      }
+      if (best == null || alert.priority > best.priority) {
         best = alert;
+      } else if (alert.priority == best.priority) {
+        final queued = (_enqueuedUs[alert.key] ?? diagnostics.nowUs).compareTo(
+          _enqueuedUs[best.key] ?? diagnostics.nowUs,
+        );
+        if (queued < 0 ||
+            (queued == 0 &&
+                (alert.riskScore > best.riskScore ||
+                    (alert.riskScore == best.riskScore &&
+                        alert.confidence > best.confidence)))) {
+          best = alert;
+        }
       }
     }
     return best;
@@ -324,8 +451,6 @@ class SafetyTtsService {
     if (_disposed) return;
     final deadlines = [
       for (final alert in _visible) alert.observedAt.add(alertMaxAge),
-      if (_activeEvidenceAt != null && _active?.cancelled.isCompleted == false)
-        _activeEvidenceAt!.add(alertMaxAge),
       if (_message != null) _message!.createdAt.add(messageMaxAge),
     ];
     if (deadlines.isEmpty) return;
@@ -333,14 +458,15 @@ class SafetyTtsService {
     final delay = deadlines.first.difference(_clock());
     _expiry = Timer(delay.isNegative ? Duration.zero : delay, () {
       final now = _clock();
-      _visible = _visible.where((a) => _fresh(a, now)).toList();
-      if (_activeEvidenceAt != null &&
-          now.difference(_activeEvidenceAt!) >= alertMaxAge) {
-        _active!.cancel();
-      }
+      _visible = _visible.where((a) {
+        if (_fresh(a, now)) return true;
+        _suppressed(a, 'STALE_FRAME');
+        return false;
+      }).toList();
       final message = _message;
       if (message != null &&
           now.difference(message.createdAt) >= messageMaxAge) {
+        _event('TTS_DROPPED', message, 'STALE_MESSAGE');
         message.finish();
         _message = null;
       }
@@ -372,12 +498,19 @@ class SafetyTtsService {
         final alert = _enabled ? _pickAlert() : null;
         final pendingMessage = _message;
         _Speech? job;
-        if (alert != null && (alert.priority >= 2 || pendingMessage == null)) {
-          job = _Speech(alert.text, _clock(), alert: alert);
+        if (alert != null && (alert.priority >= 3 || pendingMessage == null)) {
+          job = _Speech(
+            alert.text,
+            _clock(),
+            alert: alert,
+            enqueuedUs: _enqueuedUs[alert.key] ?? diagnostics.nowUs,
+            messageId: _messageIds[alert.key],
+          );
         } else if (pendingMessage != null) {
           _message = null;
           if (_clock().difference(pendingMessage.createdAt) >= messageMaxAge ||
               pendingMessage.isCurrent?.call() == false) {
+            _event('TTS_DROPPED', pendingMessage, 'STALE_OR_CANCELLED_MESSAGE');
             pendingMessage.finish();
             continue;
           }
@@ -385,10 +518,9 @@ class SafetyTtsService {
         }
         if (job == null) break;
         _active = job;
-        _activeEvidenceAt = job.alert?.observedAt;
         _scheduleExpiry();
 
-        debugPrint(
+        diagnostics.trace(
           'TTS ${job.alert == null ? 'COMMAND' : 'WARNING'} '
           'priority=${job.priority}',
         );
@@ -403,65 +535,134 @@ class SafetyTtsService {
               (job.alert != null &&
                   (!_fresh(job.alert!, _clock()) ||
                       !_visible.any((a) => a.key == job!.alert!.key)))) {
-            await _stopNative();
+            _event('TTS_DROPPED', job, 'STALE_OR_CANCELLED_BEFORE_START');
             continue;
           }
           _speakRequestedAt = _clock();
+          _speakRequestedUs = diagnostics.nowUs;
           final distanceExpiry = job.alert?.distanceValidUntil;
           if (distanceExpiry != null &&
               !distanceExpiry.isAfter(
                 _clock().add(const Duration(milliseconds: 250)),
               )) {
             job.text = job.alert!.qualitativeText ?? job.text;
+            final old = job.alert!;
+            if (old.priority == WarningPriority.p0.value) {
+              job.alert = SafetyAlert(
+                key: old.key,
+                text: job.text,
+                priority: WarningPriority.p1.value,
+                observedAt: old.observedAt,
+                confidence: old.confidence,
+                identities: old.identities
+                    .map((key) => key.replaceFirst(RegExp(r':4$'), ':3'))
+                    .toList(),
+                firstResultAt: old.firstResultAt,
+                firstCameraAt: old.firstCameraAt,
+                confirmedAt: old.confirmedAt,
+                detectedAtUs: old.detectedAtUs,
+                decisionAtUs: old.decisionAtUs,
+              );
+              _event(
+                'RISK_EVALUATED',
+                job,
+                'METRIC_DEPTH_EXPIRED_DOWNGRADED_TO_P1',
+              );
+            }
           }
           final result = await Future.any<dynamic>([
             _tts.speak(job.text),
             job.cancelled.future.then((_) => 0),
           ]).timeout(Duration(seconds: job.alert == null ? 30 : 8));
           if (job.cancelled.isCompleted) {
+            state = SafetyTtsState.interrupting;
+            _event('TTS_INTERRUPTED', job, job.cancelReason);
+            if (job.cancelReason == 'HIGHER_PRIORITY' && job.alert != null) {
+              for (final key in job.alert!.cooldownKeys) {
+                _lastSpoken.remove(key);
+              }
+            }
             await _stopNative();
           } else if (result == 1) {
             offlineVoiceReady = true;
             lastError = null;
             if (job.alert != null) {
-              _lastSpoken[job.alert!.cooldownKey] = _clock();
+              for (final identity in job.alert!.cooldownKeys) {
+                _lastSpoken[identity] = _clock();
+              }
+            }
+            _event('TTS_COMPLETED', job, 'NATIVE_COMPLETION', {
+              if (job.startedUs != null)
+                'start_to_completion_ms':
+                    (diagnostics.nowUs - job.startedUs!) / 1000,
+            });
+            if (job.alert != null) {
+              _event('WARNING_SPOKEN', job, 'NATIVE_COMPLETION');
             }
           } else {
+            state = SafetyTtsState.error;
+            _event('TTS_ERROR', job, 'INCOMPLETE_SPEECH');
             offlineVoiceReady = false;
             lastError = 'TTS did not complete speech';
             if (job.alert != null) {
-              _lastSpoken.remove(job.alert!.cooldownKey);
-              _failedUntil[job.alert!.key] = _clock().add(
-                const Duration(seconds: 2),
-              );
+              for (final identity in job.alert!.cooldownKeys) {
+                _lastSpoken.remove(identity);
+              }
+              for (final identity in job.alert!.cooldownKeys) {
+                _failedUntil[identity] = _clock().add(
+                  const Duration(seconds: 2),
+                );
+              }
             }
             await _stopNative();
           }
         } catch (error) {
+          state = SafetyTtsState.error;
+          _event(
+            'TTS_ERROR',
+            job,
+            error is TimeoutException ? 'COMPLETION_TIMEOUT' : 'SPEECH_FAILED',
+          );
           lastError = error.toString();
           offlineVoiceReady = false;
           debugPrint('TTS speech failed: $error');
           if (job.alert != null) {
-            _lastSpoken.remove(job.alert!.cooldownKey);
-            _failedUntil[job.alert!.key] = _clock().add(
-              const Duration(seconds: 2),
-            );
+            for (final identity in job.alert!.cooldownKeys) {
+              _lastSpoken.remove(identity);
+            }
+            for (final identity in job.alert!.cooldownKeys) {
+              _failedUntil[identity] = _clock().add(const Duration(seconds: 2));
+            }
           }
           await _stopNative();
         } finally {
-          debugPrint(
+          diagnostics.trace(
             'TTS PERF priority=${job.priority} '
             'speech_ms=${watch.elapsedMilliseconds} cancelled=${job.cancelled.isCompleted}',
           );
           job.finish();
+          if (job.alert != null && _messageIds[job.alert!.key] == job.id) {
+            _enqueuedUs.remove(job.alert!.key);
+            _messageIds.remove(job.alert!.key);
+          }
           _active = null;
-          _activeEvidenceAt = null;
           _speakRequestedAt = null;
-          await onSpeakingChanged?.call(false);
+          _speakRequestedUs = null;
+          if (offlineVoiceReady && !_audioBlocked) state = SafetyTtsState.idle;
+          if (!_audioBlocked) await onSpeakingChanged?.call(false);
           _scheduleExpiry();
         }
       }
     } catch (error) {
+      state = SafetyTtsState.error;
+      diagnostics.emit(
+        'TTS_ERROR',
+        reason: 'INITIALIZATION_OR_AUDIO_HANDOFF_FAILED',
+        data: {
+          'message_id': _message?.id,
+          'priority': WarningPriority.label(_message?.priority ?? 1),
+        },
+      );
       debugPrint('TTS unavailable: $error');
       _message?.finish();
       _message = null;
@@ -478,6 +679,9 @@ class SafetyTtsService {
     if (_disposed || _audioBlocked || text.trim().isEmpty) {
       return Future.value();
     }
+    if (_message != null) {
+      _event('TTS_DROPPED', _message!, 'QUEUE_POLICY_LATEST_REPLY');
+    }
     _message?.finish();
     final job = _Speech(
       text,
@@ -485,9 +689,10 @@ class SafetyTtsService {
       remember: remember,
       owner: owner,
       isCurrent: isCurrent,
+      enqueuedUs: diagnostics.nowUs,
     );
+    _event('TTS_ENQUEUED', job, 'MANUAL_REPLY');
     _message = job;
-    if (_active?.alert == null) _active?.cancel();
     _scheduleExpiry();
     _kick();
     return job.done.future;
@@ -496,6 +701,7 @@ class SafetyTtsService {
   /// Cancel one manual producer without stopping an automatic safety warning.
   void cancelMessage(Object owner) {
     if (identical(_message?.owner, owner)) {
+      if (_message != null) _event('TTS_DROPPED', _message!, 'OWNER_CANCELLED');
       _message?.finish();
       _message = null;
     }
@@ -510,6 +716,9 @@ class SafetyTtsService {
     if (_disposed || _enabled == value) return;
     _enabled = value;
     _visible = const [];
+    _enqueuedUs.clear();
+    _messageIds.clear();
+    _queueSignatures.clear();
     _safety.reset();
     _confirmedAt.clear();
     if (!value && _active?.alert != null) _active!.cancel();
@@ -521,6 +730,9 @@ class SafetyTtsService {
   /// Manual replies survive an automatic mode change.
   void resetScene() {
     _visible = const [];
+    _enqueuedUs.clear();
+    _messageIds.clear();
+    _queueSignatures.clear();
     _safety.reset();
     _confirmedAt.clear();
     if (_active?.alert != null) _active!.cancel();
@@ -528,15 +740,22 @@ class SafetyTtsService {
   }
 
   Future<void> _stopNative() {
-    return _stopping ??= _tts
-        .stop()
+    return _stopping ??= Future.sync(() => _tts.stop())
         .timeout(const Duration(seconds: 2))
         .then<void>(
           (result) {
-            if (result != 1) {
+            if (result == 1) {
+              _audioBlocked = false;
+              _recovery?.cancel();
+              _recovery = null;
+              _recoveryAttempts = 0;
+            } else {
               _audioBlocked = true;
               offlineVoiceReady = false;
               lastError = 'TTS could not confirm stop';
+              if (_active != null) {
+                _event('TTS_ERROR', _active!, 'STOP_NOT_CONFIRMED');
+              }
               _message?.finish();
               _message = null;
             }
@@ -546,6 +765,7 @@ class SafetyTtsService {
             _audioBlocked = true;
             offlineVoiceReady = false;
             lastError = 'TTS stop failed: $error';
+            if (_active != null) _event('TTS_ERROR', _active!, 'STOP_FAILED');
             _message?.finish();
             _message = null;
             debugPrint(lastError);
@@ -553,7 +773,30 @@ class SafetyTtsService {
         )
         .whenComplete(() {
           _stopping = null;
+          if (_audioBlocked && !_disposed && _recoveryAttempts < 3) {
+            state = SafetyTtsState.error;
+            _recovery?.cancel();
+            _recovery = Timer(const Duration(seconds: 2), () {
+              _recoveryAttempts++;
+              unawaited(recoverAudio());
+            });
+          }
         });
+  }
+
+  /// Recovery must confirm native silence before another utterance can start.
+  Future<void> recoverAudio() async {
+    if (_disposed) return;
+    _recovery?.cancel();
+    _recovery = null;
+    await _stopNative();
+    if (!_audioBlocked) {
+      offlineVoiceReady = true;
+      lastError = null;
+      state = SafetyTtsState.idle;
+      await onSpeakingChanged?.call(false);
+      _kick();
+    }
   }
 
   Future<void> stop() {
@@ -572,6 +815,7 @@ class SafetyTtsService {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _recovery?.cancel();
     _enabled = false;
     await stop();
     await _runner;

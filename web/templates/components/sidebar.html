@@ -1,0 +1,9 @@
+<aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="developer-sidebar" aria-labelledby="sidebar-title">
+  <div class="offcanvas-header"><h2 class="offcanvas-title" id="sidebar-title">Рабочее пространство</h2><button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#developer-sidebar" aria-label="Закрыть разделы аналитики"></button></div>
+  <div class="offcanvas-body"><nav class="workspace-navigation" aria-label="Разделы разработчика" data-analytics-filters="{{ analytics_filter_keys }}">
+  {% for item in analytics_navigation %}{% ifchanged item.group %}<div class="sidebar-label">{{ item.group }}</div>{% endifchanged %}<a class="side-link" data-analytics-section="{{ item.key }}" href="{{ item.url }}"{% if current_url_name == item.url_name %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+  {% if perms.reports.add_testreport %}<a class="side-link" href="{% url 'reports:import' %}">{% include 'components/icon.html' with name='download' %}Импорт отчётов</a>{% endif %}
+  <div class="sidebar-label">ИССЛЕДОВАНИЯ</div><a class="side-link" href="{% url 'experiments' %}">Эксперименты</a><a class="side-link" href="{% url 'image_analytics' %}">Аналитика изображений</a><a class="side-link" href="{% url 'demo' %}">Анализ изображения</a><a class="side-link" href="{% url 'history' %}">История анализов</a>
+  {% if perms.community.moderate_post or platform_admin %}<div class="sidebar-label">УПРАВЛЕНИЕ</div><a class="side-link" href="{% url 'community:index' %}">Модерация сообщества</a>{% if platform_admin %}<a class="side-link" href="{% url 'operations' %}">Журнал платформы</a><a class="side-link" href="{% url 'admin:index' %}">Администрирование</a>{% endif %}{% endif %}
+  </nav><div class="sidebar-note">Доступ к данным определяется вашими разрешениями. Технические отчёты остаются приватными.</div></div>
+</aside>

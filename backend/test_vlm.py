@@ -32,6 +32,7 @@ def run_check(check, handler=lambda request: response(), address="127.0.0.1"):
         app = FastAPI()
         app.add_middleware(VlmNetworkAndBodyLimit, settings=service.settings)
         app.include_router(create_vlm_router(service))
+        app.get("/health")(service.health)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=(address, 1234)), base_url="http://test") as client:
             await check(client, service)
     asyncio.run(run())
@@ -152,3 +153,77 @@ def test_chunked_oversize_body_is_rejected_before_file_spooling():
                                    headers={'Content-Type': 'multipart/form-data; boundary=bound'})
         assert result.status_code == 413
     run_check(check)
+
+
+@pytest.mark.parametrize("kind,available", [("ready", True), ("missing", False),
+                                         ("offline", False), ("timeout", False), ("invalid", False)])
+def test_health_checks_inventory_without_inference(kind, available):
+    def handler(request):
+        assert request.method == "GET" and request.url.path == "/api/tags"
+        if kind == "offline":
+            raise httpx.ConnectError("Ollama stopped")
+        if kind == "timeout":
+            raise httpx.ReadTimeout("Ollama hung")
+        if kind == "invalid":
+            return httpx.Response(200, json={"models": None})
+        return httpx.Response(200, json={"models": [{"name": "qwen3-vl:2b-instruct" if kind == "ready" else "other:latest"}]})
+
+    async def check(client, _):
+        result = await client.get("/health")
+        assert result.status_code == 200
+        assert result.json() == {"status": "ok", "vlm_available": available, "model": "qwen3-vl:2b-instruct"}
+    run_check(check, handler)
+
+
+def test_untrusted_health_denied():
+    async def check(client, _):
+        assert (await client.get("/health")).status_code == 403
+    run_check(check, address="8.8.8.8")
+
+
+def test_discovery_is_nonce_bound_private_and_rate_limited():
+    import json
+    from lan_discovery import DiscoveryProtocol
+    class Transport:
+        sent = []
+        def sendto(self, data, address):
+            self.sent.append((json.loads(data), address))
+    protocol = DiscoveryProtocol(VlmSettings(allowed_networks="192.168.10.3/24"), 8123)
+    transport = Transport()
+    protocol.connection_made(transport)
+    query = b"NAVI_VLM_DISCOVER " + b"a" * 32
+    protocol.datagram_received(query, ("8.8.8.8", 1111))
+    protocol.datagram_received(b"bad", ("192.168.10.5", 1111))
+    assert not transport.sent
+    protocol.datagram_received(query, ("192.168.10.5", 1111))
+    protocol.datagram_received(query, ("192.168.10.5", 1111))
+    assert transport.sent == [({"service": "navi-vlm-v1", "port": 8123, "nonce": "a" * 32}, ("192.168.10.5", 1111))]
+
+
+@pytest.mark.parametrize("kind", ["success", "failure", "cancel"])
+def test_vlm_lifecycle_joins_disconnect_watcher_and_inference(kind):
+    ready = asyncio.Event()
+    async def handler(request):
+        if kind == "cancel":
+            ready.set()
+            await asyncio.Event().wait()
+        if kind == "failure":
+            return httpx.Response(503)
+        return response()
+
+    async def check(client, service):
+        before = asyncio.all_tasks()
+        async def post():
+            return await client.post('/vlm/describe', data=request_fields(),
+                                     files={'image': ('f.jpg', jpeg(), 'image/jpeg')})
+        if kind == "cancel":
+            job = asyncio.create_task(post())
+            await ready.wait()
+            assert (await client.delete('/vlm/requests/test-1')).json()['cancelled'] is True
+            result = await job
+        else:
+            result = await post()
+        assert result.status_code == {"success": 200, "failure": 503, "cancel": 499}[kind]
+        assert not service.jobs
+        assert not (asyncio.all_tasks() - before)
+    run_check(check, handler)

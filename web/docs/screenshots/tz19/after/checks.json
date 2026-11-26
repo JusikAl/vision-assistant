@@ -1,0 +1,508 @@
+{
+  "phase": "after",
+  "dataset": "Isolated test DB: 1 real schema1 fixture + 24 schema2 QA reports, 2 builds of QA-1; no working database writes.",
+  "measurements": {
+    "overview": {
+      "median_ms": 24.94,
+      "queries": 15,
+      "sql_ms": 4.0,
+      "html_bytes": 38395
+    },
+    "yolo": {
+      "median_ms": 30.08,
+      "queries": 15,
+      "sql_ms": 6.0,
+      "html_bytes": 40850
+    },
+    "devices": {
+      "median_ms": 29.7,
+      "queries": 14,
+      "sql_ms": 6.0,
+      "html_bytes": 39184
+    },
+    "sessions": {
+      "median_ms": 21.53,
+      "queries": 4,
+      "sql_ms": 2.0,
+      "html_bytes": 23323
+    },
+    "depth": {
+      "median_ms": 17.42,
+      "queries": 3,
+      "sql_ms": 1.0,
+      "html_bytes": 28115
+    },
+    "safety": {
+      "median_ms": 21.65,
+      "queries": 9,
+      "sql_ms": 5.0,
+      "html_bytes": 32993
+    },
+    "scene": {
+      "median_ms": 10.5,
+      "queries": 3,
+      "sql_ms": 0.0,
+      "html_bytes": 27855
+    },
+    "tts": {
+      "median_ms": 22.11,
+      "queries": 9,
+      "sql_ms": 3.0,
+      "html_bytes": 44520
+    },
+    "wake-word": {
+      "median_ms": 27.09,
+      "queries": 9,
+      "sql_ms": 7.0,
+      "html_bytes": 41397
+    },
+    "asr": {
+      "median_ms": 35.23,
+      "queries": 12,
+      "sql_ms": 8.0,
+      "html_bytes": 55431
+    },
+    "vlm": {
+      "median_ms": 13.62,
+      "queries": 6,
+      "sql_ms": 0.0,
+      "html_bytes": 29466
+    },
+    "versions": {
+      "median_ms": 15.19,
+      "queries": 5,
+      "sql_ms": 2.0,
+      "html_bytes": 30768
+    },
+    "export": {
+      "median_ms": 9.75,
+      "queries": 2,
+      "sql_ms": 0.0,
+      "html_bytes": 20624
+    }
+  },
+  "responsive": {
+    "320": {
+      "depth": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "safety": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 1,
+        "canvases": 1,
+        "alternatives": 1,
+        "library": 1
+      },
+      "scene": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "tts": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 3,
+        "canvases": 3,
+        "alternatives": 3,
+        "library": 1
+      },
+      "wake-word": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 4,
+        "canvases": 4,
+        "alternatives": 4,
+        "library": 1
+      },
+      "asr": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 6,
+        "canvases": 6,
+        "alternatives": 6,
+        "library": 1
+      },
+      "vlm": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "versions": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 5,
+        "canvases": 5,
+        "alternatives": 5,
+        "library": 1
+      },
+      "export": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      }
+    },
+    "390": {
+      "depth": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "safety": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 1,
+        "canvases": 1,
+        "alternatives": 1,
+        "library": 1
+      },
+      "scene": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "tts": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 3,
+        "canvases": 3,
+        "alternatives": 3,
+        "library": 1
+      },
+      "wake-word": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 4,
+        "canvases": 4,
+        "alternatives": 4,
+        "library": 1
+      },
+      "asr": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 6,
+        "canvases": 6,
+        "alternatives": 6,
+        "library": 1
+      },
+      "vlm": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "versions": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 5,
+        "canvases": 5,
+        "alternatives": 5,
+        "library": 1
+      },
+      "export": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      }
+    },
+    "768": {
+      "depth": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "safety": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 1,
+        "canvases": 1,
+        "alternatives": 1,
+        "library": 1
+      },
+      "scene": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "tts": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 3,
+        "canvases": 3,
+        "alternatives": 3,
+        "library": 1
+      },
+      "wake-word": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 4,
+        "canvases": 4,
+        "alternatives": 4,
+        "library": 1
+      },
+      "asr": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 6,
+        "canvases": 6,
+        "alternatives": 6,
+        "library": 1
+      },
+      "vlm": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "versions": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 5,
+        "canvases": 5,
+        "alternatives": 5,
+        "library": 1
+      },
+      "export": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      }
+    },
+    "1440": {
+      "depth": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "safety": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 1,
+        "canvases": 1,
+        "alternatives": 1,
+        "library": 1
+      },
+      "scene": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "tts": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 3,
+        "canvases": 3,
+        "alternatives": 3,
+        "library": 1
+      },
+      "wake-word": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 4,
+        "canvases": 4,
+        "alternatives": 4,
+        "library": 1
+      },
+      "asr": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 6,
+        "canvases": 6,
+        "alternatives": 6,
+        "library": 1
+      },
+      "vlm": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "versions": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 5,
+        "canvases": 5,
+        "alternatives": 5,
+        "library": 1
+      },
+      "export": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      }
+    },
+    "1920": {
+      "depth": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "safety": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 1,
+        "canvases": 1,
+        "alternatives": 1,
+        "library": 1
+      },
+      "scene": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "tts": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 3,
+        "canvases": 3,
+        "alternatives": 3,
+        "library": 1
+      },
+      "wake-word": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 4,
+        "canvases": 4,
+        "alternatives": 4,
+        "library": 1
+      },
+      "asr": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 6,
+        "canvases": 6,
+        "alternatives": 6,
+        "library": 1
+      },
+      "vlm": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      },
+      "versions": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 5,
+        "canvases": 5,
+        "alternatives": 5,
+        "library": 1
+      },
+      "export": {
+        "overflow": false,
+        "labels": 0,
+        "duplicates": [],
+        "instances": 0,
+        "canvases": 0,
+        "alternatives": 0,
+        "library": 0
+      }
+    }
+  },
+  "htmx_same_document_filters_history_and_chart_cleanup": true,
+  "version_selection_htmx": true,
+  "dark_theme_high_contrast_all_sections": true,
+  "text_200_reduced_motion": true,
+  "offcanvas_keyboard_focus_and_escape": true,
+  "plain_get_without_javascript": true,
+  "chart_fetch_error_keeps_html_alternatives": true
+}

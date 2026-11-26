@@ -1,0 +1,1610 @@
+{
+  "status": "COMPLETED",
+  "model_sha256": "81e210968f0706d1fc1d78ab43ab4cc1e491a4a11eb7b691f3c1e7a4768f6386",
+  "model_path": "assets/models/yolo11n_rod.tflite",
+  "source_sha256": {
+    "lib/services/yolo_postprocessor.dart": "2eab667784d0f468b8bf47de6a60bae76e98441f7591a87176ae695c7782d974",
+    "lib/services/yolo_preprocessor.dart": "13f7a4e5c2df98bbbbfc792d719bef796a4af5add4c721567c9f5abf11777b54",
+    "tool/tz13_yolo_bridge.dart": "d8538f7a28ff7ef2ae8e8ccf9d751bd1657eb44a5ad8a29eace4e215c4881315",
+    "tool/evaluate_person.py": "520f7004b5a30c31936b5298cba33a2ac46bbb13dc63b76572b24d7795b6d243"
+  },
+  "runtime": {
+    "python": "3.12.0 (tags/v3.12.0:0fb18b0, Oct  2 2023, 13:03:39) [MSC v.1935 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "threads": 4,
+    "packages": {
+      "ai-edge-litert": "2.4.0",
+      "numpy": "2.5.5",
+      "pillow": "13.0.0",
+      "flatbuffers": "25.12.19"
+    },
+    "input_shape": [
+      1,
+      3,
+      320,
+      320
+    ],
+    "output_shape": [
+      1,
+      29,
+      2100
+    ],
+    "warmup_runs": 5,
+    "warmup_total_ms": 50.5485,
+    "target": "PC_CPU_NOT_ANDROID"
+  },
+  "dataset": {
+    "path": "C:\\Users\\Zhaks\\.cache\\kagglehub\\datasets\\abtinzandi\\obstacle-detection-dataset\\versions\\4\\ROD-Dataset\\dataset",
+    "inventory": {
+      "valid": {
+        "images": 3511,
+        "person_images": 347,
+        "objects_by_class": {
+          "0": 95,
+          "1": 101,
+          "2": 1003,
+          "3": 1033,
+          "4": 339,
+          "5": 114,
+          "6": 85,
+          "7": 84,
+          "8": 82,
+          "9": 153,
+          "10": 65,
+          "11": 480,
+          "12": 293,
+          "13": 131,
+          "14": 429,
+          "15": 159,
+          "16": 150,
+          "17": 40,
+          "18": 171,
+          "19": 25,
+          "20": 17,
+          "21": 37,
+          "22": 29,
+          "23": 419,
+          "24": 38
+        },
+        "person_objects": 1033
+      },
+      "test": {
+        "images": 1629,
+        "person_images": 88,
+        "objects_by_class": {
+          "0": 49,
+          "1": 54,
+          "2": 247,
+          "3": 320,
+          "4": 223,
+          "5": 104,
+          "6": 42,
+          "7": 37,
+          "8": 37,
+          "9": 45,
+          "10": 30,
+          "11": 242,
+          "12": 150,
+          "13": 69,
+          "14": 189,
+          "15": 43,
+          "16": 55,
+          "17": 28,
+          "18": 92,
+          "19": 25,
+          "20": 19,
+          "21": 34,
+          "22": 34,
+          "23": 168,
+          "24": 36
+        },
+        "person_objects": 320
+      }
+    },
+    "fingerprints": {
+      "valid": "26e7b07bb36190612216ed36b62a94a55d818af5ccea8c0d867ae55a75114ea8",
+      "test": "ae9e607c6eb76820d6365b56c365b9276eb37f6b306116b3df133fa8fd66abe2"
+    },
+    "validation_test_duplicate_images": 9,
+    "annotated_video_sequences": 0,
+    "person_age_annotations": false,
+    "occlusion_annotations": false,
+    "distance_annotations": false,
+    "provided_class_distribution": [
+      {
+        "class_id": "0",
+        "class_name": "Bike",
+        "train": "323",
+        "valid": "95",
+        "test": "49",
+        "total": "467"
+      },
+      {
+        "class_id": "1",
+        "class_name": "Building",
+        "train": "886",
+        "valid": "101",
+        "test": "54",
+        "total": "1041"
+      },
+      {
+        "class_id": "2",
+        "class_name": "Car",
+        "train": "4328",
+        "valid": "1003",
+        "test": "247",
+        "total": "5578"
+      },
+      {
+        "class_id": "3",
+        "class_name": "Person",
+        "train": "7609",
+        "valid": "1033",
+        "test": "320",
+        "total": "8962"
+      },
+      {
+        "class_id": "4",
+        "class_name": "Stairs",
+        "train": "1125",
+        "valid": "339",
+        "test": "223",
+        "total": "1687"
+      },
+      {
+        "class_id": "5",
+        "class_name": "Traffic sign",
+        "train": "689",
+        "valid": "114",
+        "test": "104",
+        "total": "907"
+      },
+      {
+        "class_id": "6",
+        "class_name": "Electrical Pole",
+        "train": "491",
+        "valid": "85",
+        "test": "42",
+        "total": "618"
+      },
+      {
+        "class_id": "7",
+        "class_name": "Road",
+        "train": "561",
+        "valid": "84",
+        "test": "37",
+        "total": "682"
+      },
+      {
+        "class_id": "8",
+        "class_name": "Motorcycle",
+        "train": "888",
+        "valid": "82",
+        "test": "37",
+        "total": "1007"
+      },
+      {
+        "class_id": "9",
+        "class_name": "Dustbin",
+        "train": "1351",
+        "valid": "153",
+        "test": "45",
+        "total": "1549"
+      },
+      {
+        "class_id": "10",
+        "class_name": "Dog",
+        "train": "633",
+        "valid": "65",
+        "test": "30",
+        "total": "728"
+      },
+      {
+        "class_id": "11",
+        "class_name": "Manhole",
+        "train": "1779",
+        "valid": "480",
+        "test": "242",
+        "total": "2501"
+      },
+      {
+        "class_id": "12",
+        "class_name": "Tree",
+        "train": "1632",
+        "valid": "293",
+        "test": "150",
+        "total": "2075"
+      },
+      {
+        "class_id": "13",
+        "class_name": "Guard rail",
+        "train": "1385",
+        "valid": "131",
+        "test": "69",
+        "total": "1585"
+      },
+      {
+        "class_id": "14",
+        "class_name": "Pedestrian crosswalk",
+        "train": "1875",
+        "valid": "429",
+        "test": "189",
+        "total": "2493"
+      },
+      {
+        "class_id": "15",
+        "class_name": "Truck",
+        "train": "621",
+        "valid": "159",
+        "test": "43",
+        "total": "823"
+      },
+      {
+        "class_id": "16",
+        "class_name": "Bus",
+        "train": "1009",
+        "valid": "150",
+        "test": "55",
+        "total": "1214"
+      },
+      {
+        "class_id": "17",
+        "class_name": "Bench",
+        "train": "706",
+        "valid": "40",
+        "test": "28",
+        "total": "774"
+      },
+      {
+        "class_id": "18",
+        "class_name": "Traffic Cone",
+        "train": "678",
+        "valid": "171",
+        "test": "92",
+        "total": "941"
+      },
+      {
+        "class_id": "19",
+        "class_name": "Fire hydrant",
+        "train": "205",
+        "valid": "25",
+        "test": "25",
+        "total": "255"
+      },
+      {
+        "class_id": "20",
+        "class_name": "Teraffic Barrel",
+        "train": "540",
+        "valid": "17",
+        "test": "19",
+        "total": "576"
+      },
+      {
+        "class_id": "21",
+        "class_name": "Plant Pot",
+        "train": "560",
+        "valid": "37",
+        "test": "34",
+        "total": "631"
+      },
+      {
+        "class_id": "22",
+        "class_name": "Electrical Box",
+        "train": "450",
+        "valid": "29",
+        "test": "34",
+        "total": "513"
+      },
+      {
+        "class_id": "23",
+        "class_name": "Chair",
+        "train": "1757",
+        "valid": "419",
+        "test": "168",
+        "total": "2344"
+      },
+      {
+        "class_id": "24",
+        "class_name": "Bicycle Rack",
+        "train": "170",
+        "valid": "38",
+        "test": "36",
+        "total": "244"
+      },
+      {
+        "class_id": "",
+        "class_name": "TOTAL",
+        "train": "32251",
+        "valid": "5572",
+        "test": "2372",
+        "total": "40195"
+      }
+    ],
+    "integrity_audit": {
+      "scope": "READ_ONLY_EXACT_PIXEL_FILE_HASH_AND_FILENAME_FAMILY_AUDIT",
+      "train_images_hashed": 19186,
+      "train_content_fingerprint": "778346b99eb143bd30792d5c9ca2b962d06399d9ae6d53ab45822c888d94d393",
+      "exact_train_overlap_pairs": {
+        "valid": [
+          {
+            "evaluation_image_id": "valid:IMG_20829",
+            "train_image_id": "train:IMG_00039",
+            "sha256": "09dc1ffa9c4260a93798f9d9611636cb483a5d37aefd2e4b287c482a99038bf1"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20833",
+            "train_image_id": "train:IMG_00171",
+            "sha256": "7891dfd78541f336e178d48dcdf904920771da04e54826da63b21d7597dd624a"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20841",
+            "train_image_id": "train:IMG_00193",
+            "sha256": "73446af495fdc9239f5bad1e22aeabdade1db6abf9aff6629d5066efdcc60117"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20853",
+            "train_image_id": "train:IMG_00212",
+            "sha256": "7a1d552de3ab03901d58b62f8803414bc5549d80bc3e6d9629baf9f39528c8f0"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20856",
+            "train_image_id": "train:IMG_00231",
+            "sha256": "2e9cf7e64cda37ed8f30119d99aa5bdd38660556a019573d035da4b81e9bb3b2"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20861",
+            "train_image_id": "train:IMG_00273",
+            "sha256": "85059dd5b4c1cb5994677c4e07c523f22763185049e0c57382cc4ac7a27c103f"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20862",
+            "train_image_id": "train:IMG_00279",
+            "sha256": "1ed02c3655138252c63174896a0b7dc3ebcd06636ca4c1ceceb4d3695cee2f00"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20867",
+            "train_image_id": "train:IMG_00285",
+            "sha256": "a81872d3925081176a68e82306ce27bb3c33c2c067c9a1ec76fe143e8fe61262"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20870",
+            "train_image_id": "train:IMG_00293",
+            "sha256": "6124b46a1f1f641c1acd425a74258a9259b95a47af128d3535b1eb4082651ab7"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20872",
+            "train_image_id": "train:IMG_00297",
+            "sha256": "4810c232194bac918d86c2fdf304c3e6aae814032b0d5e68a2a7e1bb61cd2b62"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_20875",
+            "train_image_id": "train:IMG_00320",
+            "sha256": "138c42d9f2ce2a99f44b0f33929e74de673c623d55f0615ff73e6cdcb5be9821"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_21019",
+            "train_image_id": "train:IMG_01757",
+            "sha256": "2730724bc94f195c950a179c1d10851188d9f438c7a354806aff67c5d396bc07"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_21095",
+            "train_image_id": "train:IMG_02131",
+            "sha256": "1ef8a1add247bdeaf7c16b93f69afe0f3d6febb6ce1866ffb84bbffc0dd66c17"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_21154",
+            "train_image_id": "train:IMG_02419",
+            "sha256": "00d329f67d7c5afd4b627f4338f0e94d67755a3c9e7e540ef13bd0f0c407416d"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_21204",
+            "train_image_id": "train:IMG_02653",
+            "sha256": "73825e5f3d1219cd61e4c37923427c1f73b7b1d019e8b5942ac0ee4e09f8aea7"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22209",
+            "train_image_id": "train:IMG_06890",
+            "sha256": "c6010cd14978685fb971d7026e9e8c38955e09899e60348e688c712fe400085d"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22211",
+            "train_image_id": "train:IMG_06893",
+            "sha256": "e0dba3145c5e35469cd800fca4410af592aec7c464478e3e28a9b43da9803d47"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22212",
+            "train_image_id": "train:IMG_06894",
+            "sha256": "9826d92d182eb436fc4690e9329b94f210c2a76a0e4e143c2ef05fa554158a8b"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22215",
+            "train_image_id": "train:IMG_06904",
+            "sha256": "117a3762e9d3be1a4dda0dfd8343ec3985d34621323c8c1dc6b196c6bbdfd464"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22216",
+            "train_image_id": "train:IMG_06906",
+            "sha256": "19c7fff5a4ed5a9a478dec32aa55543bec2e577871b030f5360318e0ca45a604"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22219",
+            "train_image_id": "train:IMG_06910",
+            "sha256": "b2ef176158c98a0821a31629fc9393979b76195e3120691b4243d1b7d2b0fcb2"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22220",
+            "train_image_id": "train:IMG_06912",
+            "sha256": "62af09c2a831448d22cf11e76281fe748e4848de5430b09c13f32604721ae3eb"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22223",
+            "train_image_id": "train:IMG_06922",
+            "sha256": "0b7a0d96b806fd1f3b17c99650cd2b48ecc610e9dc31248e4095febc9cb58f50"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22226",
+            "train_image_id": "train:IMG_06923",
+            "sha256": "7b7da63c87135ac6a9cb6f1046f45520bae25d45198e2271ef93fd0c0540900f"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22233",
+            "train_image_id": "train:IMG_06927",
+            "sha256": "68252e4c455ccf44efbc3512619a9a04ec5d0cd5969ff78b009f48d9b50285e3"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22234",
+            "train_image_id": "train:IMG_06929",
+            "sha256": "5db81845cf77a83c06415c7c98d68a236a1f53ac58e727f8d11acfacb7a0ea5e"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22235",
+            "train_image_id": "train:IMG_06931",
+            "sha256": "bda31c3a5b313f8ef7fb1cad6e6e2765d9bfb81d6eb1f41086592e530f775ec9"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22248",
+            "train_image_id": "train:IMG_06946",
+            "sha256": "5598dd20ea18decc6ccdfc4bbf322b421f8b81aa3b1cf3b50acd22956a92448a"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22246",
+            "train_image_id": "train:IMG_06947",
+            "sha256": "440a50e9d5dd229e72ea48d2f6e308040ec41f42374c0c1ab1f3dac6dbdd5d1e"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22254",
+            "train_image_id": "train:IMG_06955",
+            "sha256": "e72382aa6c1f9ec7aa262de9ad07ee13dd8d77418d67df285e493223930f877d"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22257",
+            "train_image_id": "train:IMG_06957",
+            "sha256": "d711039ed4cc1c896dbb2d1a9fd2a94fa273bff7292f14a95f712f55fe0f3558"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22258",
+            "train_image_id": "train:IMG_06958",
+            "sha256": "6b5d85a3fb2725e043e29c98473219764a736d8e132408e4a9a71f1ff8004368"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22259",
+            "train_image_id": "train:IMG_06959",
+            "sha256": "dbf6d085c9ff98d7cf8c62d4f52e26c3aecfcd0e809276eb6f60da67777d2725"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22263",
+            "train_image_id": "train:IMG_06962",
+            "sha256": "c61aaae4b06bdfea2f5e5c1a3a848efd8c16f3f566ec8d4753f360b595176777"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22264",
+            "train_image_id": "train:IMG_06963",
+            "sha256": "229ac741ca4880088ff9106e92337cbcb1caf863ac36c14e44b36375bdcad659"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22272",
+            "train_image_id": "train:IMG_06966",
+            "sha256": "1c333f1821a8b66d1902483f15f1a991a75095ba5dc77cec42b41ffe7c4c4c0a"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22282",
+            "train_image_id": "train:IMG_06978",
+            "sha256": "fc505cb03901a4b9afe8e1abc2222a3d4aed6636a5dd08dc16f15a9c26990a40"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22286",
+            "train_image_id": "train:IMG_06981",
+            "sha256": "03413d0e719f208bd7de542592ffe14069155b4f70dac1c4c7276e0ac3e8b80b"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22288",
+            "train_image_id": "train:IMG_06983",
+            "sha256": "8ac6eaf143f5b0d8600e3da20b53bd52ddcf050d3621d38880680bf369739b9f"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22290",
+            "train_image_id": "train:IMG_06986",
+            "sha256": "5c9896506fe3b2ce2599354c3acaf11ef14de406967277537ea2c5715b0d25fa"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22292",
+            "train_image_id": "train:IMG_06991",
+            "sha256": "254a647a1dcfeb7d99b118d965eea3a750439828aeb2d5f6bf41756647fbb2b5"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22299",
+            "train_image_id": "train:IMG_06995",
+            "sha256": "646e55e70c4bef1f20185a280403b1f70b44374af5985b75ce79e865529cb536"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22301",
+            "train_image_id": "train:IMG_06998",
+            "sha256": "3d6d3011bb72c231617c2e886937110f5f7ea9a2354886d1aa07a1ee2a578430"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22305",
+            "train_image_id": "train:IMG_06999",
+            "sha256": "e9de6bb061dfe9344fa3d263aab4d3925f4424288d1b17abb950e99001265028"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22308",
+            "train_image_id": "train:IMG_07003",
+            "sha256": "c0ec7646641ead254d17f0a91d34582db0432caa734fd2ee143f857c9c2064c3"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22309",
+            "train_image_id": "train:IMG_07004",
+            "sha256": "4c604b7adcebbb97b1e6c591a371d7725a48bf6cf5304e091f34b94a18c41785"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22311",
+            "train_image_id": "train:IMG_07009",
+            "sha256": "38ab84c7df35d90667ea3b5bc1330b8adee16e60f500a55b750cb66f51031f48"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22312",
+            "train_image_id": "train:IMG_07010",
+            "sha256": "b81c503a55b04cbe408ebaa44fac0a977fadc46004945582d9a44909782678f1"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22313",
+            "train_image_id": "train:IMG_07015",
+            "sha256": "6b085a08534fd7aa440c0249adf96072cbafe53e76bdc36c5991022119cefba0"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22321",
+            "train_image_id": "train:IMG_07025",
+            "sha256": "9ac99337cd9b12cb45247352631118eaff138e701e9804d440b71140dbc55e04"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_22322",
+            "train_image_id": "train:IMG_07027",
+            "sha256": "15caa1b437a8c4851df16bbc281052306171dac1086a708afb7b450ea74ce837"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_23034",
+            "train_image_id": "train:IMG_12171",
+            "sha256": "9e91b5175f0edc45f5aec9f125d234e67c5f5d268b8f563c19bc276f63eb8a4b"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_23035",
+            "train_image_id": "train:IMG_12174",
+            "sha256": "ef40ffb687405847918191363dcffd3d7c213091c06e2a0bb34484cbf40fd596"
+          },
+          {
+            "evaluation_image_id": "valid:IMG_21228",
+            "train_image_id": "train:IMG_18614",
+            "sha256": "f17e563c8b25709ed83302d8fec030686c1aaf8ed8449d48ae31befb8093cd02"
+          }
+        ],
+        "test": [
+          {
+            "evaluation_image_id": "test:IMG_19189",
+            "train_image_id": "train:IMG_00021",
+            "sha256": "8051ff8741dd4aca7b2b69053a6d1140a65fa69fb546901c210da13798030d30"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19196",
+            "train_image_id": "train:IMG_00217",
+            "sha256": "67922e5996587ef81f470f76984a49579643f8203d342c3cc4677f5f11e34712"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19202",
+            "train_image_id": "train:IMG_00313",
+            "sha256": "6858fef615d43d2b1094363ea6dd4ed40a5ddd82d80203b106f0f6e0c585e4f6"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19217",
+            "train_image_id": "train:IMG_00452",
+            "sha256": "f17a5bfdbd0a7bf0034924cef996407da1b897dac6c4f6a52b16dcc17fb12ef8"
+          },
+          {
+            "evaluation_image_id": "test:IMG_20734",
+            "train_image_id": "train:IMG_02789",
+            "sha256": "3b8f05c797bd479c056572693366ab5993ee4dd575bcf3fa0a3922e9480091d6"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19778",
+            "train_image_id": "train:IMG_06898",
+            "sha256": "807883d5197d7a290db4f6534b19e3e0bea4931812c9a547305cc6816b348ae8"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19780",
+            "train_image_id": "train:IMG_06911",
+            "sha256": "e11dfc966c17b2d98b55b538357f05509399faae3bd4b969a34256d538fe3616"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19781",
+            "train_image_id": "train:IMG_06924",
+            "sha256": "1eec7006faa2c67ac4d29b5c5e0298b91e5afaeb26247019d9ea3b2a8af379da"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19782",
+            "train_image_id": "train:IMG_06925",
+            "sha256": "44fe054c87ee21c44fe3afbab7c61451dd0b6bd4b8050af283ff33c61408cafa"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19787",
+            "train_image_id": "train:IMG_06954",
+            "sha256": "744703da7bca7052336772d8c7ad509b90771c0fbdf5f5ff4d6735cdd177d2be"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19790",
+            "train_image_id": "train:IMG_06961",
+            "sha256": "23f5bfc920a855b82f3452607729217b51eaabad91bbe4c55624bdffa5732942"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19795",
+            "train_image_id": "train:IMG_06980",
+            "sha256": "eea0da31276e77e13cc5584a1bf0e5cde3b5982174a170d56e5ca30698b5eb98"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19798",
+            "train_image_id": "train:IMG_07000",
+            "sha256": "33eedd9af1801689f5e7384698d921acb222ea191215329543f5893218f9f4c3"
+          },
+          {
+            "evaluation_image_id": "test:IMG_19801",
+            "train_image_id": "train:IMG_07008",
+            "sha256": "47bcc0f54ebc4a7a83041e6c72cd7e27083b7c7663d2ee46ad74639235f9501b"
+          }
+        ]
+      },
+      "exact_train_overlap_evaluation_images": {
+        "valid": 54,
+        "test": 14
+      },
+      "original_filename_families_shared_train_test": 223,
+      "original_filename_families_shared_valid_test": 125,
+      "warning": "Filename families are a leakage indicator, not proof of pixel identity. Hashes do not detect near duplicates.",
+      "unchanged_test_primary": true,
+      "supplemental_test_without_exact_train_or_valid_duplicates": {
+        "images": 1606,
+        "excluded_image_ids": [
+          "test:IMG_19189",
+          "test:IMG_19190",
+          "test:IMG_19196",
+          "test:IMG_19202",
+          "test:IMG_19217",
+          "test:IMG_19774",
+          "test:IMG_19777",
+          "test:IMG_19778",
+          "test:IMG_19780",
+          "test:IMG_19781",
+          "test:IMG_19782",
+          "test:IMG_19787",
+          "test:IMG_19788",
+          "test:IMG_19789",
+          "test:IMG_19790",
+          "test:IMG_19791",
+          "test:IMG_19795",
+          "test:IMG_19797",
+          "test:IMG_19798",
+          "test:IMG_19799",
+          "test:IMG_19800",
+          "test:IMG_19801",
+          "test:IMG_20734"
+        ],
+        "person_objects": 320,
+        "threshold": 0.6,
+        "metrics": {
+          "threshold": 0.6,
+          "images": 1606,
+          "tp": 140,
+          "fp": 1,
+          "fn": 180,
+          "precision": 0.9929078014184397,
+          "recall": 0.4375,
+          "f1": 0.6073752711496746,
+          "missed_pedestrians": 180,
+          "fp_per_image": 0.0006226650062266501,
+          "central_fp_objects": 1,
+          "false_warning_count": null,
+          "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+        },
+        "used_for_threshold_selection": false
+      }
+    }
+  },
+  "protocol": {
+    "matching_iou": 0.5,
+    "matching": "score_ordered_one_to_one",
+    "ground_truth": "YOLO boxes; polygon labels evaluated as their unchanged axis-aligned envelopes",
+    "preprocessing": "real production Dart NV21 preprocessor, full-range BT.601 NV21 derived from real RGB photos",
+    "postprocessing": "real production Dart decoder; confidence > .25, NMS .45, max 40",
+    "threshold_selection": "validation only; lock written before any test inference",
+    "raw_images_persisted": false,
+    "production_threshold_changed": false,
+    "warning_precision_or_recall_measured": false
+  },
+  "threshold_metrics": {
+    "valid": [
+      {
+        "threshold": 0.25,
+        "images": 3511,
+        "tp": 748,
+        "fp": 167,
+        "fn": 285,
+        "precision": 0.8174863387978142,
+        "recall": 0.7241045498547919,
+        "f1": 0.7679671457905544,
+        "missed_pedestrians": 285,
+        "fp_per_image": 0.04756479635431501,
+        "central_fp_objects": 51,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.35,
+        "images": 3511,
+        "tp": 678,
+        "fp": 83,
+        "fn": 355,
+        "precision": 0.8909329829172142,
+        "recall": 0.6563407550822846,
+        "f1": 0.7558528428093646,
+        "missed_pedestrians": 355,
+        "fp_per_image": 0.023639988607234406,
+        "central_fp_objects": 27,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.45,
+        "images": 3511,
+        "tp": 591,
+        "fp": 47,
+        "fn": 442,
+        "precision": 0.9263322884012539,
+        "recall": 0.5721200387221684,
+        "f1": 0.7073608617594255,
+        "missed_pedestrians": 442,
+        "fp_per_image": 0.01338649957277129,
+        "central_fp_objects": 15,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.5,
+        "images": 3511,
+        "tp": 550,
+        "fp": 33,
+        "fn": 483,
+        "precision": 0.9433962264150944,
+        "recall": 0.5324298160696999,
+        "f1": 0.6806930693069307,
+        "missed_pedestrians": 483,
+        "fp_per_image": 0.009399031614924523,
+        "central_fp_objects": 9,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.6,
+        "images": 3511,
+        "tp": 462,
+        "fp": 16,
+        "fn": 571,
+        "precision": 0.9665271966527197,
+        "recall": 0.44724104549854793,
+        "f1": 0.6115155526141628,
+        "missed_pedestrians": 571,
+        "fp_per_image": 0.004557106237539163,
+        "central_fp_objects": 3,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      }
+    ],
+    "test": [
+      {
+        "threshold": 0.25,
+        "images": 1629,
+        "tp": 245,
+        "fp": 55,
+        "fn": 75,
+        "precision": 0.8166666666666667,
+        "recall": 0.765625,
+        "f1": 0.7903225806451613,
+        "missed_pedestrians": 75,
+        "fp_per_image": 0.03376304481276857,
+        "central_fp_objects": 17,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.35,
+        "images": 1629,
+        "tp": 205,
+        "fp": 25,
+        "fn": 115,
+        "precision": 0.8913043478260869,
+        "recall": 0.640625,
+        "f1": 0.7454545454545455,
+        "missed_pedestrians": 115,
+        "fp_per_image": 0.015346838551258441,
+        "central_fp_objects": 8,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.45,
+        "images": 1629,
+        "tp": 165,
+        "fp": 10,
+        "fn": 155,
+        "precision": 0.9428571428571428,
+        "recall": 0.515625,
+        "f1": 0.6666666666666666,
+        "missed_pedestrians": 155,
+        "fp_per_image": 0.006138735420503376,
+        "central_fp_objects": 5,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.5,
+        "images": 1629,
+        "tp": 156,
+        "fp": 4,
+        "fn": 164,
+        "precision": 0.975,
+        "recall": 0.4875,
+        "f1": 0.65,
+        "missed_pedestrians": 164,
+        "fp_per_image": 0.0024554941682013503,
+        "central_fp_objects": 2,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.6,
+        "images": 1629,
+        "tp": 140,
+        "fp": 1,
+        "fn": 180,
+        "precision": 0.9929078014184397,
+        "recall": 0.4375,
+        "f1": 0.6073752711496746,
+        "missed_pedestrians": 180,
+        "fp_per_image": 0.0006138735420503376,
+        "central_fp_objects": 1,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      }
+    ]
+  },
+  "validation_selection": {
+    "selected_threshold": 0.6,
+    "production_threshold": 0.6,
+    "rule": "maximize recall with precision loss <= .02 and additional FP/image <= .01 versus .60",
+    "validation_fingerprint": "26e7b07bb36190612216ed36b62a94a55d818af5ccea8c0d867ae55a75114ea8",
+    "validation_metrics": [
+      {
+        "threshold": 0.25,
+        "images": 3511,
+        "tp": 748,
+        "fp": 167,
+        "fn": 285,
+        "precision": 0.8174863387978142,
+        "recall": 0.7241045498547919,
+        "f1": 0.7679671457905544,
+        "missed_pedestrians": 285,
+        "fp_per_image": 0.04756479635431501,
+        "central_fp_objects": 51,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.35,
+        "images": 3511,
+        "tp": 678,
+        "fp": 83,
+        "fn": 355,
+        "precision": 0.8909329829172142,
+        "recall": 0.6563407550822846,
+        "f1": 0.7558528428093646,
+        "missed_pedestrians": 355,
+        "fp_per_image": 0.023639988607234406,
+        "central_fp_objects": 27,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.45,
+        "images": 3511,
+        "tp": 591,
+        "fp": 47,
+        "fn": 442,
+        "precision": 0.9263322884012539,
+        "recall": 0.5721200387221684,
+        "f1": 0.7073608617594255,
+        "missed_pedestrians": 442,
+        "fp_per_image": 0.01338649957277129,
+        "central_fp_objects": 15,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.5,
+        "images": 3511,
+        "tp": 550,
+        "fp": 33,
+        "fn": 483,
+        "precision": 0.9433962264150944,
+        "recall": 0.5324298160696999,
+        "f1": 0.6806930693069307,
+        "missed_pedestrians": 483,
+        "fp_per_image": 0.009399031614924523,
+        "central_fp_objects": 9,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      },
+      {
+        "threshold": 0.6,
+        "images": 3511,
+        "tp": 462,
+        "fp": 16,
+        "fn": 571,
+        "precision": 0.9665271966527197,
+        "recall": 0.44724104549854793,
+        "f1": 0.6115155526141628,
+        "missed_pedestrians": 571,
+        "fp_per_image": 0.004557106237539163,
+        "central_fp_objects": 3,
+        "false_warning_count": null,
+        "false_warning_count_status": "NOT_MEASURABLE_WITHOUT_ANNOTATED_SEQUENCES"
+      }
+    ],
+    "locked_before_test": true,
+    "test_used_for_selection": false,
+    "adoption": "EXPERIMENT_ONLY_PENDING_ANNOTATED_TEMPORAL_VALIDATION"
+  },
+  "slices": {
+    "valid": {
+      "0.25": {
+        "all": {
+          "persons": 1033,
+          "tp": 748,
+          "fn": 285,
+          "recall": 0.7241045498547919
+        },
+        "large_box": {
+          "persons": 246,
+          "tp": 231,
+          "fn": 15,
+          "recall": 0.9390243902439024
+        },
+        "image_edge": {
+          "persons": 105,
+          "tp": 92,
+          "fn": 13,
+          "recall": 0.8761904761904762
+        },
+        "three_or_more_people": {
+          "persons": 753,
+          "tp": 507,
+          "fn": 246,
+          "recall": 0.6733067729083665
+        },
+        "small_box": {
+          "persons": 211,
+          "tp": 46,
+          "fn": 165,
+          "recall": 0.21800947867298578
+        },
+        "medium_box": {
+          "persons": 576,
+          "tp": 471,
+          "fn": 105,
+          "recall": 0.8177083333333334
+        }
+      },
+      "0.35": {
+        "all": {
+          "persons": 1033,
+          "tp": 678,
+          "fn": 355,
+          "recall": 0.6563407550822846
+        },
+        "large_box": {
+          "persons": 246,
+          "tp": 229,
+          "fn": 17,
+          "recall": 0.9308943089430894
+        },
+        "image_edge": {
+          "persons": 105,
+          "tp": 88,
+          "fn": 17,
+          "recall": 0.8380952380952381
+        },
+        "three_or_more_people": {
+          "persons": 753,
+          "tp": 443,
+          "fn": 310,
+          "recall": 0.5883134130146083
+        },
+        "small_box": {
+          "persons": 211,
+          "tp": 19,
+          "fn": 192,
+          "recall": 0.09004739336492891
+        },
+        "medium_box": {
+          "persons": 576,
+          "tp": 430,
+          "fn": 146,
+          "recall": 0.7465277777777778
+        }
+      },
+      "0.45": {
+        "all": {
+          "persons": 1033,
+          "tp": 591,
+          "fn": 442,
+          "recall": 0.5721200387221684
+        },
+        "large_box": {
+          "persons": 246,
+          "tp": 222,
+          "fn": 24,
+          "recall": 0.9024390243902439
+        },
+        "image_edge": {
+          "persons": 105,
+          "tp": 80,
+          "fn": 25,
+          "recall": 0.7619047619047619
+        },
+        "three_or_more_people": {
+          "persons": 753,
+          "tp": 369,
+          "fn": 384,
+          "recall": 0.4900398406374502
+        },
+        "small_box": {
+          "persons": 211,
+          "tp": 9,
+          "fn": 202,
+          "recall": 0.04265402843601896
+        },
+        "medium_box": {
+          "persons": 576,
+          "tp": 360,
+          "fn": 216,
+          "recall": 0.625
+        }
+      },
+      "0.5": {
+        "all": {
+          "persons": 1033,
+          "tp": 550,
+          "fn": 483,
+          "recall": 0.5324298160696999
+        },
+        "large_box": {
+          "persons": 246,
+          "tp": 221,
+          "fn": 25,
+          "recall": 0.8983739837398373
+        },
+        "image_edge": {
+          "persons": 105,
+          "tp": 75,
+          "fn": 30,
+          "recall": 0.7142857142857143
+        },
+        "three_or_more_people": {
+          "persons": 753,
+          "tp": 329,
+          "fn": 424,
+          "recall": 0.43691899070385126
+        },
+        "small_box": {
+          "persons": 211,
+          "tp": 4,
+          "fn": 207,
+          "recall": 0.018957345971563982
+        },
+        "medium_box": {
+          "persons": 576,
+          "tp": 325,
+          "fn": 251,
+          "recall": 0.5642361111111112
+        }
+      },
+      "0.6": {
+        "all": {
+          "persons": 1033,
+          "tp": 462,
+          "fn": 571,
+          "recall": 0.44724104549854793
+        },
+        "large_box": {
+          "persons": 246,
+          "tp": 205,
+          "fn": 41,
+          "recall": 0.8333333333333334
+        },
+        "image_edge": {
+          "persons": 105,
+          "tp": 69,
+          "fn": 36,
+          "recall": 0.6571428571428571
+        },
+        "three_or_more_people": {
+          "persons": 753,
+          "tp": 263,
+          "fn": 490,
+          "recall": 0.34926958831341304
+        },
+        "small_box": {
+          "persons": 211,
+          "tp": 0,
+          "fn": 211,
+          "recall": 0.0
+        },
+        "medium_box": {
+          "persons": 576,
+          "tp": 257,
+          "fn": 319,
+          "recall": 0.4461805555555556
+        }
+      }
+    },
+    "test": {
+      "0.25": {
+        "all": {
+          "persons": 320,
+          "tp": 245,
+          "fn": 75,
+          "recall": 0.765625
+        },
+        "large_box": {
+          "persons": 81,
+          "tp": 80,
+          "fn": 1,
+          "recall": 0.9876543209876543
+        },
+        "three_or_more_people": {
+          "persons": 247,
+          "tp": 179,
+          "fn": 68,
+          "recall": 0.7246963562753036
+        },
+        "image_edge": {
+          "persons": 34,
+          "tp": 29,
+          "fn": 5,
+          "recall": 0.8529411764705882
+        },
+        "medium_box": {
+          "persons": 170,
+          "tp": 148,
+          "fn": 22,
+          "recall": 0.8705882352941177
+        },
+        "small_box": {
+          "persons": 69,
+          "tp": 17,
+          "fn": 52,
+          "recall": 0.2463768115942029
+        }
+      },
+      "0.35": {
+        "all": {
+          "persons": 320,
+          "tp": 205,
+          "fn": 115,
+          "recall": 0.640625
+        },
+        "large_box": {
+          "persons": 81,
+          "tp": 79,
+          "fn": 2,
+          "recall": 0.9753086419753086
+        },
+        "three_or_more_people": {
+          "persons": 247,
+          "tp": 140,
+          "fn": 107,
+          "recall": 0.5668016194331984
+        },
+        "image_edge": {
+          "persons": 34,
+          "tp": 27,
+          "fn": 7,
+          "recall": 0.7941176470588235
+        },
+        "medium_box": {
+          "persons": 170,
+          "tp": 119,
+          "fn": 51,
+          "recall": 0.7
+        },
+        "small_box": {
+          "persons": 69,
+          "tp": 7,
+          "fn": 62,
+          "recall": 0.10144927536231885
+        }
+      },
+      "0.45": {
+        "all": {
+          "persons": 320,
+          "tp": 165,
+          "fn": 155,
+          "recall": 0.515625
+        },
+        "large_box": {
+          "persons": 81,
+          "tp": 78,
+          "fn": 3,
+          "recall": 0.9629629629629629
+        },
+        "three_or_more_people": {
+          "persons": 247,
+          "tp": 102,
+          "fn": 145,
+          "recall": 0.41295546558704455
+        },
+        "image_edge": {
+          "persons": 34,
+          "tp": 24,
+          "fn": 10,
+          "recall": 0.7058823529411765
+        },
+        "medium_box": {
+          "persons": 170,
+          "tp": 86,
+          "fn": 84,
+          "recall": 0.5058823529411764
+        },
+        "small_box": {
+          "persons": 69,
+          "tp": 1,
+          "fn": 68,
+          "recall": 0.014492753623188406
+        }
+      },
+      "0.5": {
+        "all": {
+          "persons": 320,
+          "tp": 156,
+          "fn": 164,
+          "recall": 0.4875
+        },
+        "large_box": {
+          "persons": 81,
+          "tp": 78,
+          "fn": 3,
+          "recall": 0.9629629629629629
+        },
+        "three_or_more_people": {
+          "persons": 247,
+          "tp": 93,
+          "fn": 154,
+          "recall": 0.3765182186234818
+        },
+        "image_edge": {
+          "persons": 34,
+          "tp": 23,
+          "fn": 11,
+          "recall": 0.6764705882352942
+        },
+        "medium_box": {
+          "persons": 170,
+          "tp": 78,
+          "fn": 92,
+          "recall": 0.4588235294117647
+        },
+        "small_box": {
+          "persons": 69,
+          "tp": 0,
+          "fn": 69,
+          "recall": 0.0
+        }
+      },
+      "0.6": {
+        "all": {
+          "persons": 320,
+          "tp": 140,
+          "fn": 180,
+          "recall": 0.4375
+        },
+        "large_box": {
+          "persons": 81,
+          "tp": 78,
+          "fn": 3,
+          "recall": 0.9629629629629629
+        },
+        "three_or_more_people": {
+          "persons": 247,
+          "tp": 77,
+          "fn": 170,
+          "recall": 0.3117408906882591
+        },
+        "image_edge": {
+          "persons": 34,
+          "tp": 22,
+          "fn": 12,
+          "recall": 0.6470588235294118
+        },
+        "medium_box": {
+          "persons": 170,
+          "tp": 62,
+          "fn": 108,
+          "recall": 0.36470588235294116
+        },
+        "small_box": {
+          "persons": 69,
+          "tp": 0,
+          "fn": 69,
+          "recall": 0.0
+        }
+      }
+    }
+  },
+  "host_timings": {
+    "valid": {
+      "transport_ms": {
+        "count": 3511,
+        "median": 18.983,
+        "p95": 28.6913,
+        "mean": 18.369985274850468
+      },
+      "preprocess_ms": {
+        "count": 3511,
+        "median": 7.517,
+        "p95": 12.3735,
+        "mean": 8.27709285103959
+      },
+      "inference_ms": {
+        "count": 3511,
+        "median": 12.9784,
+        "p95": 17.7361,
+        "mean": 13.497346938194248
+      },
+      "postprocess_ms": {
+        "count": 3511,
+        "median": 0.139,
+        "p95": 0.229,
+        "mean": 0.15634007405297634
+      }
+    },
+    "test": {
+      "transport_ms": {
+        "count": 1629,
+        "median": 17.6321,
+        "p95": 26.3355,
+        "mean": 17.0355737262124
+      },
+      "preprocess_ms": {
+        "count": 1629,
+        "median": 7.8,
+        "p95": 18.889399999999945,
+        "mean": 9.800990178023326
+      },
+      "inference_ms": {
+        "count": 1629,
+        "median": 13.5056,
+        "p95": 20.470139999999997,
+        "mean": 14.352330079803561
+      },
+      "postprocess_ms": {
+        "count": 1629,
+        "median": 0.134,
+        "p95": 0.2145999999999999,
+        "mean": 0.14698833640270106
+      }
+    }
+  },
+  "reasons_by_split_threshold": {
+    "valid": {
+      "0.25": {
+        "MODEL_MISS_OR_LOCALIZATION": 143,
+        "MODEL_LOW_CONFIDENCE": 127,
+        "POSTPROCESS_NMS": 12,
+        "ONE_TO_ONE_MATCH_CONFLICT": 3
+      },
+      "0.35": {
+        "SAFETY_CONFIDENCE_GATE": 69,
+        "MODEL_MISS_OR_LOCALIZATION": 143,
+        "MODEL_LOW_CONFIDENCE": 127,
+        "ONE_TO_ONE_MATCH_CONFLICT": 4,
+        "POSTPROCESS_NMS": 12
+      },
+      "0.45": {
+        "SAFETY_CONFIDENCE_GATE": 156,
+        "MODEL_MISS_OR_LOCALIZATION": 143,
+        "MODEL_LOW_CONFIDENCE": 127,
+        "ONE_TO_ONE_MATCH_CONFLICT": 4,
+        "POSTPROCESS_NMS": 12
+      },
+      "0.5": {
+        "SAFETY_CONFIDENCE_GATE": 197,
+        "MODEL_MISS_OR_LOCALIZATION": 143,
+        "MODEL_LOW_CONFIDENCE": 127,
+        "ONE_TO_ONE_MATCH_CONFLICT": 4,
+        "POSTPROCESS_NMS": 12
+      },
+      "0.6": {
+        "SAFETY_CONFIDENCE_GATE": 287,
+        "MODEL_MISS_OR_LOCALIZATION": 143,
+        "MODEL_LOW_CONFIDENCE": 127,
+        "POSTPROCESS_NMS": 12,
+        "ONE_TO_ONE_MATCH_CONFLICT": 2
+      }
+    },
+    "test": {
+      "0.25": {
+        "MODEL_MISS_OR_LOCALIZATION": 30,
+        "MODEL_LOW_CONFIDENCE": 39,
+        "POSTPROCESS_NMS": 5,
+        "ONE_TO_ONE_MATCH_CONFLICT": 1
+      },
+      "0.35": {
+        "MODEL_MISS_OR_LOCALIZATION": 30,
+        "MODEL_LOW_CONFIDENCE": 39,
+        "SAFETY_CONFIDENCE_GATE": 40,
+        "POSTPROCESS_NMS": 5,
+        "ONE_TO_ONE_MATCH_CONFLICT": 1
+      },
+      "0.45": {
+        "MODEL_MISS_OR_LOCALIZATION": 30,
+        "MODEL_LOW_CONFIDENCE": 39,
+        "SAFETY_CONFIDENCE_GATE": 80,
+        "POSTPROCESS_NMS": 5,
+        "ONE_TO_ONE_MATCH_CONFLICT": 1
+      },
+      "0.5": {
+        "SAFETY_CONFIDENCE_GATE": 89,
+        "MODEL_MISS_OR_LOCALIZATION": 30,
+        "MODEL_LOW_CONFIDENCE": 39,
+        "POSTPROCESS_NMS": 5,
+        "ONE_TO_ONE_MATCH_CONFLICT": 1
+      },
+      "0.6": {
+        "SAFETY_CONFIDENCE_GATE": 105,
+        "MODEL_MISS_OR_LOCALIZATION": 30,
+        "MODEL_LOW_CONFIDENCE": 39,
+        "POSTPROCESS_NMS": 5,
+        "ONE_TO_ONE_MATCH_CONFLICT": 1
+      }
+    }
+  },
+  "limitations": [
+    "Independent photos do not measure temporal confirmation, cooldown, queue expiry, actual spoken warnings or motion.",
+    "No age, occlusion, physical distance or difficult-background annotations; box-size slices are proxies only.",
+    "False positives are relative to provided annotations, which can be incomplete.",
+    "PC LiteRT and reconstructed NV21 do not establish Android camera/runtime equivalence."
+  ],
+  "audit": {
+    "input": [
+      1,
+      3,
+      320,
+      320
+    ],
+    "output": [
+      1,
+      29,
+      2100
+    ],
+    "confidence_threshold": 0.25,
+    "nms_iou": 0.45,
+    "max_detections": 40,
+    "person_class_id": 3,
+    "person_safety_threshold": 0.6,
+    "confirmation_frames": 2,
+    "minimum_confirmation_ms": 120,
+    "offline_frame_interval_floor_ms": 60,
+    "connected_frame_interval_floor_ms": 100,
+    "classes": [
+      "Bike",
+      "Building",
+      "Car",
+      "Person",
+      "Stairs",
+      "Traffic sign",
+      "Electrical Pole",
+      "Road",
+      "Motorcycle",
+      "Dustbin",
+      "Dog",
+      "Manhole",
+      "Tree",
+      "Guard rail",
+      "Pedestrian crosswalk",
+      "Truck",
+      "Bus",
+      "Bench",
+      "Traffic Cone",
+      "Fire hydrant",
+      "Teraffic Barrel",
+      "Plant Pot",
+      "Electrical Box",
+      "Chair",
+      "Bicycle Rack"
+    ]
+  },
+  "automated_validation": {
+    "flutter_analyze": {
+      "status": "passed",
+      "result": "No issues found",
+      "command": "flutter analyze",
+      "log": ".codex-tmp/tz13_analyze_final.log"
+    },
+    "flutter_test": {
+      "status": "passed",
+      "passed": 190,
+      "new_tests": 13,
+      "command": "flutter test --reporter expanded --dart-define=TZ13_WRITE_SIMULATION=true",
+      "log": ".codex-tmp/tz13_all_tests.log"
+    },
+    "kotlin_junit": {
+      "status": "passed",
+      "passed": 15,
+      "command": "android/gradlew.bat :app:testDebugUnitTest --console=plain",
+      "log": ".codex-tmp/tz13_junit.log"
+    },
+    "backend_pytest": {
+      "status": "passed",
+      "passed": 29,
+      "command": ".venv/Scripts/python.exe -m pytest backend -q --ignore=backend/test_depth.py --ignore=backend/test_yolo_depth.py",
+      "log": ".codex-tmp/tz13_backend.log"
+    },
+    "evaluation_unit_tests": {
+      "status": "passed",
+      "passed": 8,
+      "command": ".venv/Scripts/python.exe -m pytest tool/test_person_evaluation.py -q",
+      "log": ".codex-tmp/tz13_evaluator_tests.log"
+    },
+    "native_nv21_packing": {
+      "status": "passed",
+      "passed": 600,
+      "command": ".venv/Scripts/python.exe tool/check_nv21_packing.py --java-home \"C:/Program Files/Android/Android Studio/jbr\"",
+      "log": ".codex-tmp/tz13_nv21_packing.log"
+    }
+  },
+  "temporal_simulation": {
+    "scope": "SYNTHETIC_LOGIC_ONLY",
+    "cadence_ms": 100,
+    "high_confidence_baseline_confirmation_ms": 200,
+    "high_confidence_proposal_confirmation_ms": 100,
+    "low_confidence_three_observations_ms": 240,
+    "persistent_false_box_baseline_confirmed": false,
+    "persistent_false_box_proposal_confirmed": true,
+    "production_changed": false,
+    "real_model_precision_or_recall_measured": false
+  },
+  "acceptance": {
+    "real_labeled_still_image_threshold_comparison": true,
+    "unchanged_production_threshold_and_model": true,
+    "real_annotated_video_motion_or_warning_accuracy": false,
+    "child_or_short_stature_reliability": false,
+    "android_acoustic_or_camera_validation": false
+  }
+}

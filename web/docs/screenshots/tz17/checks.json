@@ -1,0 +1,19 @@
+{
+  "initial_charts": 2,
+  "chart_destroy_and_reinitialize": true,
+  "reaction_csrf_and_focus": true,
+  "comment_htmx": true,
+  "vote_htmx": true,
+  "multipart_duplicate_validation": true,
+  "keyboard_focus": true,
+  "mobile_390_no_horizontal_page_overflow": true,
+  "missing_labels": 0,
+  "contrast_ratios": {
+    "body": 13.85,
+    "muted": 5.77,
+    "primary": 5.39,
+    "focus": 5.79,
+    "input_boundary": 3.87
+  },
+  "source": "Isolated PostgreSQL test database; real schema 1 report fixture; social records are test-only."
+}

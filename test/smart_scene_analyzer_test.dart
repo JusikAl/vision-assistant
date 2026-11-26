@@ -78,31 +78,37 @@ void main() {
     service.reset();
     expect(frame(people(5)), isEmpty);
   });
-  test('cars rank above people and critical tracks bypass grouping', () {
-    final objects = <dynamic>[
-      ...people(5),
-      {
-        'class_name': 'car',
-        'confidence': .9,
-        'bbox': [40, 10, 60, 80],
-      },
-      {
-        'class_name': 'stairs',
-        'confidence': .9,
-        'bbox': [40, 10, 60, 80],
-      },
-      {
-        'class_name': 'stairs',
-        'confidence': .9,
-        'bbox': [75, 10, 95, 80],
-      },
-    ];
-    final alerts = confirm(objects);
-    expect(alerts.map((a) => a.priority), [3, 3, 2, 1]);
-    expect(alerts[0].key, isNot(alerts[1].key));
-    final key = alerts[0].key;
-    expect(frame(objects).first.key, key);
-  });
+  test(
+    'central obstacles rank above side obstacles and stairs retain identity',
+    () {
+      final objects = <dynamic>[
+        ...people(5),
+        {
+          'class_name': 'car',
+          'confidence': .9,
+          'bbox': [40, 10, 60, 80],
+        },
+        {
+          'class_name': 'stairs',
+          'confidence': .9,
+          'bbox': [40, 10, 60, 80],
+        },
+        {
+          'class_name': 'stairs',
+          'confidence': .9,
+          'bbox': [75, 10, 95, 80],
+        },
+      ];
+      final alerts = confirm(objects);
+      expect(alerts.map((a) => a.priority), [3, 3, 3, 2]);
+      final stairs = alerts.where((a) => a.key.startsWith('stairs')).toList();
+      expect(stairs[0].key, isNot(stairs[1].key));
+      expect(
+        frame(objects).map((a) => a.key),
+        containsAll(stairs.map((a) => a.key)),
+      );
+    },
+  );
   test('boundaries are configurable and retain a stable side', () {
     final analyzer = SmartSceneAnalyzer();
     expect(analyzer.side(.34), 'left');

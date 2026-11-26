@@ -58,8 +58,11 @@ void main() {
       object('Building'),
       object('Pedestrian crosswalk'),
     ]);
-    expect(alerts.map((a) => a.priority), [3, 2, 1]);
-    expect(alerts.first.text, 'Впереди лестница');
+    expect(alerts.map((a) => a.priority), [3, 3, 3]);
+    expect(
+      alerts.firstWhere((a) => a.key.startsWith('stairs')).text,
+      'Впереди лестница',
+    );
   });
   test(
     'low confidence, non-finite, malformed and unknown objects are rejected',
@@ -205,7 +208,7 @@ void main() {
     expect(frame([object('Chair', x: 30)]).single.key, 'chair:center');
     expect(frame([]), isEmpty);
     now = now.add(const Duration(milliseconds: 300));
-    expect(frame([object('Chair', x: 30)]), isEmpty);
+    expect(frame([object('Chair', x: 30)]), hasLength(1));
   });
   test(
     'latency anchors include first camera observation and confirmation wait',

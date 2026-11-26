@@ -1,0 +1,22 @@
+<section class="panel table-responsive mb-4">
+  <h2>Сравнение моделей Android-устройств</h2>
+  <p>Отдельная строка для каждой комбинации устройства, Android, приложения, модели, схемы и режима. Максимум 200 групп; сузьте фильтры при большом объёме.</p>
+  <p>Средние RAM, Safety и TTS доступны только при наличии суммы и числа измерений. Процентили каждой сессии доступны в истории отчётов.</p>
+  <table class="table">
+    <caption>Сравнение в выбранном периоде</caption>
+    <thead><tr>
+      <th scope="col">Модель / SDK</th><th scope="col">Приложение / AI</th><th scope="col">Схема / режим</th>
+      <th scope="col">n сессий</th><th scope="col">FPS</th><th scope="col">Inference, мс</th><th scope="col">RAM, МБ</th>
+      <th scope="col">Safety, мс</th><th scope="col">TTS, мс</th><th scope="col">Длительность, мс</th><th scope="col">Ошибки</th>
+    </tr></thead>
+    <tbody>{% for row in device_rows %}<tr>
+      <th scope="row"><a href="{% url 'test_sessions' %}?device={{ row.device_model|urlencode }}">{{ row.device_model }}</a> / {{ row.android_version|default:'Нет данных' }}</th>
+      <td>{{ row.app_version|default:'Нет данных' }} / {{ row.model_version|default:'Нет данных' }}</td>
+      <td>{{ row.schema_version }} / {{ row.mode|default:'Нет данных' }}</td><td>{{ row.sessions }}</td>
+      <td>{{ row.fps|floatformat:2|default:'Нет данных' }}</td><td>{{ row.inference_ms|floatformat:2|default:'Нет данных' }}</td>
+      <td>{{ row.ram_mb|floatformat:2|default:'Нет данных' }}</td><td>{{ row.yolo_to_confirmation_ms|floatformat:2|default:'Нет данных' }}</td>
+      <td>{{ row.confirmation_to_tts_ms|floatformat:2|default:'Нет данных' }}</td><td>{{ row.duration_ms|default_if_none:'Нет данных' }}</td>
+      <td>{{ row.errors|default_if_none:'Нет данных' }}</td>
+    </tr>{% empty %}<tr><td colspan="11">Нет данных о моделях устройств в выбранных отчётах.</td></tr>{% endfor %}</tbody>
+  </table>
+</section>

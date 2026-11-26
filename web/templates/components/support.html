@@ -1,0 +1,13 @@
+<section id="project-support" class="panel section-block support-section" aria-labelledby="support-title" tabindex="-1">
+  <div class="eyebrow">ДОБРОВОЛЬНАЯ ПОДДЕРЖКА</div><h2 id="support-title">Поддержать AI Navigation Assistant</h2>
+  <p>Наш проект разрабатывается для помощи людям с нарушением зрения. Мы стремимся сделать навигационные технологии доступными каждому.</p>
+  <p><strong>Все функции AI Navigation Assistant остаются бесплатными.</strong></p>
+  <p>Если вы хотите поддержать разработку и развитие проекта, можете сделать добровольное пожертвование через DonationAlerts.</p>
+  {% if donationalerts_url %}
+    <a class="btn btn-primary" href="{{ donationalerts_url }}" target="_blank" rel="noopener noreferrer" aria-label="Поддержать проект через DonationAlerts" aria-describedby="donation-details">Поддержать проект</a>
+    <p id="donation-details" class="text-secondary mt-3 mb-0">Страница DonationAlerts откроется в новой вкладке.</p>
+  {% else %}
+    <button class="btn btn-primary" type="button" disabled aria-describedby="donation-details">Поддержать проект</button>
+    <p id="donation-details" class="text-secondary mt-3 mb-0">Ссылка для поддержки через DonationAlerts скоро появится.</p>
+  {% endif %}
+</section>

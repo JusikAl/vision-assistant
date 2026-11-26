@@ -59,79 +59,111 @@ abstract interface class VlmBackend {
 class HttpVlmBackend implements VlmBackend {
   HttpVlmBackend(Uri baseUrl, {http.Client? client})
     : this.configured(() => baseUrl, client: client);
-  HttpVlmBackend.configured(this._resolveBaseUrl, {http.Client? client})
-    : _client = client ?? http.Client();
+  HttpVlmBackend.configured(
+    this._resolveBaseUrl, {
+    http.Client? client,
+    this.canRequest,
+    this.onFailure,
+  }) : _client = client ?? http.Client();
   final Uri Function() _resolveBaseUrl;
   Uri get baseUrl => _resolveBaseUrl();
   final http.Client _client;
+  final bool Function()? canRequest;
+  final void Function()? onFailure;
+  final _requestUrls = <String, Uri>{};
   @override
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
     Future<void> abort,
   ) async {
-    final preparation = Stopwatch()..start();
-    final request =
-        _MeasuredMultipartRequest(
-            'POST',
-            baseUrl.resolve('/vlm/describe'),
-            abortTrigger: abort,
-          )
-          ..fields.addAll({
-            'request_id': requestId,
-            'question':
-                'Опиши видимое окружение на русском языке в 2–4 предложениях.',
-            'captured_at': frame.capturedAt.toUtc().toIso8601String(),
-          })
-          ..files.add(
-            http.MultipartFile.fromBytes(
-              'image',
-              frame.jpeg,
-              filename: 'frame.jpg',
-              contentType: MediaType('image', 'jpeg'),
-            ),
-          );
-    final prepareMs = preparation.elapsedMicroseconds / 1000;
-    final network = Stopwatch()..start();
-    request.sending.start();
-    final response = await _client.send(request);
-    final headersMs = network.elapsedMicroseconds / 1000;
-    final receive = Stopwatch()..start();
-    final bytes = <int>[];
-    await for (final chunk in response.stream) {
-      bytes.addAll(chunk);
-      if (bytes.length > 16384) {
-        throw const FormatException('Oversized VLM response');
+    if (canRequest?.call() == false) {
+      throw StateError('LAN disabled or unavailable');
+    }
+    final requestBaseUrl = baseUrl;
+    _requestUrls[requestId] = requestBaseUrl;
+    try {
+      final preparation = Stopwatch()..start();
+      final request =
+          _MeasuredMultipartRequest(
+              'POST',
+              requestBaseUrl.resolve('/vlm/describe'),
+              abortTrigger: abort,
+            )
+            ..followRedirects = false
+            ..fields.addAll({
+              'request_id': requestId,
+              'question': 'Опиши видимое окружение на русском языке в 2–4 предложениях.',
+              'captured_at': frame.capturedAt.toUtc().toIso8601String(),
+            })
+            ..files.add(
+              http.MultipartFile.fromBytes(
+                'image',
+                frame.jpeg,
+                filename: 'frame.jpg',
+                contentType: MediaType('image', 'jpeg'),
+              ),
+            );
+      final prepareMs = preparation.elapsedMicroseconds / 1000;
+      final network = Stopwatch()..start();
+      request.sending.start();
+      final response = await _client.send(request);
+      final headersMs = network.elapsedMicroseconds / 1000;
+      final receive = Stopwatch()..start();
+      final bytes = <int>[];
+      await for (final chunk in response.stream) {
+        bytes.addAll(chunk);
+        if (bytes.length > 16384) {
+          throw const FormatException('Oversized VLM response');
+        }
       }
+      if (response.statusCode != 200) {
+        throw StateError('VLM HTTP ${response.statusCode}');
+      }
+      return {
+        ...Map<String, dynamic>.from(jsonDecode(utf8.decode(bytes)) as Map),
+        'client_transport': {
+          'multipart_prepare_ms': prepareMs,
+          // send() includes upload, network and backend wait; not upload-only.
+          'request_to_headers_ms': headersMs,
+          'request_body_stream_ms': ?request.bodyStreamMs,
+          if (request.bodyCompletedMs != null)
+            'body_to_headers_ms': (headersMs - request.bodyCompletedMs!).clamp(
+              0.0,
+              headersMs,
+            ),
+          'response_body_ms': receive.elapsedMicroseconds / 1000,
+        },
+      };
+    } on http.RequestAbortedException {
+      rethrow; // User/lifecycle cancellation is not a failed LAN connection.
+    } catch (_) {
+      onFailure?.call();
+      rethrow;
+    } finally {
+      _requestUrls.remove(requestId);
     }
-    if (response.statusCode != 200) {
-      throw StateError('VLM HTTP ${response.statusCode}');
-    }
-    return {
-      ...Map<String, dynamic>.from(jsonDecode(utf8.decode(bytes)) as Map),
-      'client_transport': {
-        'multipart_prepare_ms': prepareMs,
-        // send() includes upload, network and backend wait; not upload-only.
-        'request_to_headers_ms': headersMs,
-        'request_body_stream_ms': ?request.bodyStreamMs,
-        if (request.bodyCompletedMs != null)
-          'body_to_headers_ms': (headersMs - request.bodyCompletedMs!).clamp(
-            0.0,
-            headersMs,
-          ),
-        'response_body_ms': receive.elapsedMicroseconds / 1000,
-      },
-    };
   }
 
   @override
   Future<void> cancel(String requestId) async {
+    final requestBaseUrl = _requestUrls.remove(requestId);
+    if (canRequest?.call() == false || requestBaseUrl == null) return;
+    final abort = Completer<void>();
     try {
-      await _client
-          .delete(baseUrl.resolve('/vlm/requests/$requestId'))
-          .timeout(const Duration(seconds: 2));
+      await (() async {
+        final request = http.AbortableRequest(
+          'DELETE',
+          requestBaseUrl.resolve('/vlm/requests/$requestId'),
+          abortTrigger: abort.future,
+        )..followRedirects = false;
+        final response = await _client.send(request);
+        await response.stream.drain<void>();
+      })().timeout(const Duration(seconds: 2));
     } catch (_) {
       /* Cancellation remains local even when the LAN is lost. */
+    } finally {
+      if (!abort.isCompleted) abort.complete();
     }
   }
 
@@ -147,6 +179,8 @@ class VlmService {
     required this.cancelSpeech,
     DateTime Function()? clock,
     this.timeout = const Duration(seconds: 50),
+    this.canRequest,
+    this.maxSnapshotAge = const Duration(seconds: 60),
   }) : _clock = clock ?? DateTime.now;
   final VlmBackend backend;
   final Future<VlmFrame> Function() capture;
@@ -159,6 +193,8 @@ class VlmService {
   final void Function(Object owner) cancelSpeech;
   final DateTime Function() _clock;
   final Duration timeout;
+  final bool Function()? canRequest;
+  final Duration maxSnapshotAge;
   VlmState state = VlmState.idle;
   String statusText = '', description = '';
   Map<String, dynamic>? lastMeasurement;
@@ -188,7 +224,7 @@ class VlmService {
   }
 
   Future<String?> describe() async {
-    if (_disposed || isBusy) return null;
+    if (_disposed || isBusy || canRequest?.call() == false) return null;
     final epoch = ++_epoch;
     bool current() => !_disposed && epoch == _epoch;
     final abort = Completer<void>();
@@ -221,6 +257,9 @@ class VlmService {
         abort.future.then((_) => null),
       ]).timeout(timeout);
       if (!current() || result == null) return null;
+      if (_clock().difference(frame.capturedAt) > maxSnapshotAge) {
+        throw const FormatException('Expired VLM snapshot');
+      }
       final text = (result['description'] as String?)?.trim() ?? '';
       if (result['request_id'] != id ||
           result['status'] != 'success' ||
@@ -249,7 +288,13 @@ class VlmService {
       _state(VlmState.speaking, description);
       final queuedAt = _clock();
       lastMeasurement!['tts_queued_at'] = queuedAt.toUtc().toIso8601String();
-      await speak(description, owner, current);
+      await speak(
+        description,
+        owner,
+        () =>
+            current() &&
+            _clock().difference(frame.capturedAt) <= maxSnapshotAge,
+      );
       if (!current()) return null;
       lastMeasurement!['tts_queue_and_speech_ms'] =
           _clock().difference(queuedAt).inMicroseconds / 1000;
@@ -261,7 +306,11 @@ class VlmService {
       unawaited(backend.cancel(id));
       const message = 'Подробное описание сейчас недоступно';
       _state(VlmState.error, message);
-      await speak(message, owner, current);
+      try {
+        await speak(message, owner, current);
+      } catch (_) {
+        // TTS owns its recovery; a failed fallback must not escape a UI callback.
+      }
       return null;
     } finally {
       if (current()) {
@@ -287,6 +336,7 @@ class VlmService {
   }
 
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     cancel();
     backend.dispose();

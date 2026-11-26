@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yolo_live_detection/safety_tts_service.dart';
+import 'package:yolo_live_detection/services/safety_diagnostics.dart';
 
 class FakeTts extends FlutterTts {
   final spoken = <String>[];
@@ -13,6 +14,7 @@ class FakeTts extends FlutterTts {
   bool resolveSpeakOnStop = true;
   bool hasOfflineVoice = true;
   int stopResult = 1;
+  Object? stopError;
   @override
   Future<dynamic> setLanguage(String language) async {
     setups++;
@@ -67,6 +69,7 @@ class FakeTts extends FlutterTts {
     stops++;
     events.add('stop:begin');
     await stopGate?.future;
+    if (stopError != null) throw stopError!;
     active = 0;
     if (resolveSpeakOnStop &&
         requests.isNotEmpty &&
@@ -85,7 +88,14 @@ void main() {
   setUp(() {
     native = FakeTts();
     now = DateTime(2026);
-    service = SafetyTtsService(tts: native, clock: () => now);
+    service = SafetyTtsService(
+      tts: native,
+      clock: () => now,
+      diagnostics: SafetyDiagnostics(
+        monotonicUs: () => now.difference(DateTime(2026)).inMicroseconds,
+        sink: (_) {},
+      ),
+    );
   });
   SafetyAlert alert(String key, int priority) =>
       SafetyAlert(key: key, text: key, priority: priority, observedAt: now);
@@ -104,7 +114,7 @@ void main() {
     });
   }
 
-  speechTest('group count and side changes share the class cooldown', (
+  speechTest('distinct person positions do not share a class cooldown', (
     tester,
   ) async {
     service.onFrame([alert('person:left', 1)]);
@@ -115,7 +125,10 @@ void main() {
     await tester.pump();
     service.onFrame([alert('person:right', 1)]);
     await tester.pump();
-    expect(native.spoken, ['person:left']);
+    expect(native.spoken, ['person:left', 'person:group']);
+    native.complete();
+    await tester.pump();
+    expect(native.spoken.last, 'person:right');
   });
 
   speechTest('new critical track bypasses another track cooldown', (
@@ -239,7 +252,7 @@ void main() {
       await tester.pump();
       await description;
       expect(native.spoken.last, 'person');
-      service.onFrame([alert('person', 1), alert('car', 2)]);
+      service.onFrame([alert('person', 1), alert('car', 3)]);
       await tester.pump();
       expect(native.spoken.last, 'car');
       expect(native.maxActive, 1);
@@ -340,20 +353,22 @@ void main() {
     expect(native.setups, 1); // no retry per frame
   });
 
-  speechTest(
-    'one missing frame does not chop speech; loss of evidence expires it',
-    (tester) async {
-      service.onFrame([alert('car', 2)]);
-      await tester.pump();
-      service.onFrame([]);
-      await tester.pump();
-      expect(native.stops, 0);
-      now = now.add(const Duration(seconds: 2));
-      await tester.pump(const Duration(seconds: 2));
-      expect(native.stops, 1);
-      expect(service.isSpeaking, isFalse);
-    },
-  );
+  speechTest('started warning finishes even when its evidence expires', (
+    tester,
+  ) async {
+    service.onFrame([alert('car', 2)]);
+    await tester.pump();
+    service.onFrame([]);
+    await tester.pump();
+    expect(native.stops, 0);
+    now = now.add(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    expect(native.stops, 0);
+    expect(service.isSpeaking, isTrue);
+    native.complete();
+    await tester.pump();
+    expect(service.isSpeaking, isFalse);
+  });
 
   speechTest('old manual reply expires behind a sustained warning', (
     tester,

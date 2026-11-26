@@ -1,0 +1,11 @@
+{
+  "scope": "SYNTHETIC_LOGIC_ONLY",
+  "cadence_ms": 100,
+  "high_confidence_baseline_confirmation_ms": 200,
+  "high_confidence_proposal_confirmation_ms": 100,
+  "low_confidence_three_observations_ms": 240,
+  "persistent_false_box_baseline_confirmed": false,
+  "persistent_false_box_proposal_confirmed": true,
+  "production_changed": false,
+  "real_model_precision_or_recall_measured": false
+}

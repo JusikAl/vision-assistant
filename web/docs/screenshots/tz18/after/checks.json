@@ -1,0 +1,224 @@
+{
+  "phase": "after",
+  "dataset": "Isolated QA database: 24 posts with 3 comments each, 24 synthetic schema 2 reports + 1 real schema 1 fixture. No working database seeding.",
+  "measurements": {
+    "home": {
+      "median_ms": 8.62,
+      "queries": 5,
+      "sql_ms": 1.0,
+      "html_bytes": 22203
+    },
+    "community": {
+      "median_ms": 19.12,
+      "queries": 4,
+      "sql_ms": 3.0,
+      "html_bytes": 26713
+    },
+    "overview": {
+      "median_ms": 34.08,
+      "queries": 15,
+      "sql_ms": 8.0,
+      "html_bytes": 37682
+    },
+    "devices": {
+      "median_ms": 29.37,
+      "queries": 14,
+      "sql_ms": 7.0,
+      "html_bytes": 39673
+    },
+    "sessions": {
+      "median_ms": 20.59,
+      "queries": 4,
+      "sql_ms": 2.0,
+      "html_bytes": 23303
+    },
+    "profile": {
+      "median_ms": 9.94,
+      "queries": 7,
+      "sql_ms": 0.0,
+      "html_bytes": 16552
+    }
+  },
+  "assets": {
+    "css/app.css": {
+      "bytes": 28964,
+      "gzip_bytes": 6747,
+      "sha256": "1f1100a0c58f72afb15d8397f730fc0c498a012c304ae1a43a42e96d715c2964"
+    },
+    "js/app.js": {
+      "bytes": 10687,
+      "gzip_bytes": 3475,
+      "sha256": "f81b53fc0059fbc3775f86e40fb315cb611a1a008d2075a1cc7f06ce71291fe9"
+    },
+    "js/analytics.js": {
+      "bytes": 4556,
+      "gzip_bytes": 1883,
+      "sha256": "6cc586ea0fee1bb23311beb125cb1a9ed5365c9b94ea46e6a3f979045fa09aa1"
+    },
+    "js/preferences.js": {
+      "bytes": 1570,
+      "gzip_bytes": 718,
+      "sha256": "97ecbb65b494ada8afa0ac9309c605035963bf46caad816324eec8942a001fbd"
+    },
+    "vendor/chart.umd.min.js": {
+      "bytes": 208522,
+      "gzip_bytes": 70506,
+      "sha256": "48444a82d4edcb5bec0f1965faacdde18d9c17db3063d042abada2f705c9f54a"
+    }
+  },
+  "filter_url_back_forward_and_chart_lifecycle": true,
+  "preferences_persist_and_dialog_focus_returns": true,
+  "contrast": {
+    "light": {
+      "body": 13.85,
+      "muted": 5.77,
+      "primary": 5.39,
+      "input_boundary": 3.87
+    },
+    "dark": {
+      "body": 15.92,
+      "muted": 9.23,
+      "primary": 8.93,
+      "input_boundary": 5.33
+    }
+  },
+  "responsive": {
+    "320": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "360": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "390": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "430": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "768": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "1024": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "1280": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "1440": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    },
+    "1920": {
+      "home": "passed",
+      "community": "passed",
+      "overview": "passed",
+      "yolo": "passed",
+      "devices": "passed",
+      "sessions": "passed",
+      "import": "passed",
+      "bug-form": "passed",
+      "features": "passed",
+      "profile": "passed",
+      "beta": "passed",
+      "download": "passed"
+    }
+  },
+  "text_200_high_contrast_reduced_motion": true,
+  "system_color_motion_forced_colors": true,
+  "mobile_developer_menu_keyboard": true,
+  "reply_button_focus_and_parent": true,
+  "registration_login_logout_html_fallback": true,
+  "role_menus": {
+    "User": "passed",
+    "Tester": "passed",
+    "Developer": "passed",
+    "Admin": "passed"
+  }
+}
