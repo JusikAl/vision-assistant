@@ -1,0 +1,58 @@
+name: Model quality
+
+# Re-evaluates the on-device detector whenever the model or its
+# pre/post-processing changes; fails if recall regresses vs tool/quality/baseline.json.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - assets/models/**
+      - lib/services/yolo_*.dart
+      - tool/model_quality_gate.py
+      - tool/quality/**
+  push:
+    branches: [main]
+    paths:
+      - assets/models/**
+      - lib/services/yolo_*.dart
+      - tool/model_quality_gate.py
+      - tool/quality/**
+
+jobs:
+  recall-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check dataset credentials
+        id: creds
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "::warning::KAGGLE_USERNAME/KAGGLE_KEY secrets are not set; model quality gate skipped."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.creds.outputs.ok == 'true'
+        run: pip install numpy pillow ai-edge-litert kagglehub
+      - if: steps.creds.outputs.ok == 'true'
+        name: Download ROD dataset
+        run: |
+          python - <<'PY' >> "$GITHUB_ENV"
+          import kagglehub
+          path = kagglehub.dataset_download("abtinzandi/obstacle-detection-dataset")
+          print(f"ROD_DATASET={path}/ROD-Dataset/dataset")
+          PY
+      - if: steps.creds.outputs.ok == 'true'
+        run: python tool/model_quality_gate.py --dataset "$ROD_DATASET" --report quality-report.json
+      - if: always() && steps.creds.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-quality-report
+          path: quality-report.json

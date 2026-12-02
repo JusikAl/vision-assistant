@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% block title %}Статус пожертвования{% endblock %}{% block content %}
+<section class="panel donation-status" aria-labelledby="donation-status-title" data-status="{{ donation.status }}">
+  <div class="eyebrow">ПОДДЕРЖКА ПРОЕКТА · FREEDOMPAY</div>
+  {% if donation.status == 'succeeded' %}
+    <h1 id="donation-status-title">Спасибо за поддержку!</h1>
+    <p role="status">Платёж на сумму <strong>{{ donation.amount|floatformat:"0" }} ₸</strong> подтверждён FreedomPay.</p>
+  {% elif donation.status == 'failed' %}
+    <h1 id="donation-status-title">Платёж не прошёл</h1>
+    <p role="status">FreedomPay не подтвердил оплату {{ donation.amount|floatformat:"0" }} ₸. Если деньги были заблокированы, банк вернёт их по правилам FreedomPay.</p>
+  {% elif donation.status == 'canceled' %}
+    <h1 id="donation-status-title">Платёж отменён</h1>
+    <p role="status">Оплата {{ donation.amount|floatformat:"0" }} ₸ не завершена. Если вы всё же оплатили, статус обновится после подтверждения FreedomPay.</p>
+  {% else %}
+    <h1 id="donation-status-title">Ожидаем подтверждение</h1>
+    <p role="status">Платёж {{ donation.amount|floatformat:"0" }} ₸ ещё не подтверждён FreedomPay. Обычно это занимает до минуты.</p>
+    <a class="btn btn-outline-secondary" href="{% url 'donations:status' donation.pk %}">Проверить статус</a>
+  {% endif %}
+  {% if donation.is_test %}<p class="donation-test-note">Тестовый платёж: реальные деньги не списывались.</p>{% endif %}
+  <p class="mt-3 mb-0"><a href="{% url 'support' %}#project-support">Вернуться к разделу поддержки</a></p>
+</section>
+{% endblock %}

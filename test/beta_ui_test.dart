@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/beta_welcome.dart';
-import 'package:yolo_live_detection/beta_diagnostics_page.dart';
+import 'package:yolo_live_detection/pages/beta_welcome.dart';
+import 'package:yolo_live_detection/pages/beta_diagnostics_page.dart';
 import 'package:yolo_live_detection/services/beta_diagnostics.dart';
 
 class FakeBetaPlatform extends BetaPlatform {

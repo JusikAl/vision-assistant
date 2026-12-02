@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/safety_tts_service.dart';
+import 'package:yolo_live_detection/services/safety_tts_service.dart';
 import 'package:yolo_live_detection/services/safety_diagnostics.dart';
 
 import '../tool/person_confirmation_experiment.dart';
@@ -134,8 +134,14 @@ void main() {
     await tester.pump();
     confirm([person()]);
     await tester.pump();
-    await description;
     expect(engine.spoken, ['На снимке видна улица', 'Впереди человек']);
+    // The interrupted description resumes after the warning, not lost.
+    engine.complete();
+    await tester.pump();
+    expect(engine.spoken.last, 'На снимке видна улица');
+    engine.complete();
+    await tester.pump();
+    await description;
     expect(engine.maxActive, 1);
   });
   scenario('TZ13 G6 a moving person retains its ID through one missing frame', (

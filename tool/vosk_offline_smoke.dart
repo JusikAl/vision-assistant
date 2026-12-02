@@ -8,8 +8,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/app_config.dart';
-import 'package:yolo_live_detection/live_camera_page.dart';
+import 'package:yolo_live_detection/pages/live_camera_page.dart';
 import 'package:yolo_live_detection/services/vosk_service.dart';
 import 'package:yolo_live_detection/services/voice_command_router.dart';
 import 'package:yolo_live_detection/services/voice_command_parser.dart';
@@ -31,7 +30,6 @@ Future<void> main() async {
   if (!const bool.fromEnvironment('OFFLINE_ONLY')) {
     throw StateError('Offline acceptance only');
   }
-  await AppConfig.load();
   runApp(const MaterialApp(home: AcceptanceRunner()));
 }
 

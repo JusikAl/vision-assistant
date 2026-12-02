@@ -1,0 +1,100 @@
+{
+  "interval_ms": 0.0,
+  "device": "0",
+  "depth_model": "depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf",
+  "max_age_ms": 400.0,
+  "sequence/sync": {
+    "frames": 150,
+    "fps": 13.66,
+    "reply_latency_ms": {
+      "p50": 73.7,
+      "p95": 79.8,
+      "max": 85.3
+    },
+    "yolo_ms_p50": 19.9,
+    "detections": 300,
+    "with_distance_pct": 100.0,
+    "distance_age_ms": {
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "worker": null
+  },
+  "sequence/async": {
+    "frames": 150,
+    "fps": 16.73,
+    "reply_latency_ms": {
+      "p50": 59.7,
+      "p95": 65.4,
+      "max": 73.2
+    },
+    "yolo_ms_p50": 53.3,
+    "detections": 300,
+    "with_distance_pct": 99.3,
+    "distance_age_ms": {
+      "p50": 119.6,
+      "p95": 174.7,
+      "max": 238.9
+    },
+    "worker": {
+      "offered": 150,
+      "computed": 149,
+      "dropped": 1,
+      "failed": 0,
+      "attached": 298,
+      "stale": 0,
+      "scene_changed": 0,
+      "unmatched": 0,
+      "max_pending": 1,
+      "depth_ms_median": 49.98
+    }
+  },
+  "shuffled/sync": {
+    "frames": 150,
+    "fps": 15.11,
+    "reply_latency_ms": {
+      "p50": 64.4,
+      "p95": 87.5,
+      "max": 100.6
+    },
+    "yolo_ms_p50": 26.0,
+    "detections": 303,
+    "with_distance_pct": 100.0,
+    "distance_age_ms": {
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "worker": null
+  },
+  "shuffled/async": {
+    "frames": 150,
+    "fps": 19.79,
+    "reply_latency_ms": {
+      "p50": 50.0,
+      "p95": 67.0,
+      "max": 72.3
+    },
+    "yolo_ms_p50": 44.5,
+    "detections": 303,
+    "with_distance_pct": 0.0,
+    "distance_age_ms": {
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "worker": {
+      "offered": 150,
+      "computed": 123,
+      "dropped": 26,
+      "failed": 0,
+      "attached": 0,
+      "stale": 0,
+      "scene_changed": 301,
+      "unmatched": 0,
+      "max_pending": 1,
+      "depth_ms_median": 53.74
+    }
+  }
+}

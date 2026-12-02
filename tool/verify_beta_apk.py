@@ -24,7 +24,7 @@ assert 'CN=Android Debug' not in certificate, 'Distribution must not use Android
 fingerprint = re.search(r'Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})', certificate).group(1)
 badging = read_text(args.badging)
 package = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
-assert package and package[1] == 'com.example.camera'
+assert package and package[1] == 'kz.navisense.app'
 assert int(package[2]) > 1 and package[3].startswith('0.1.0-beta.')
 assert "sdkVersion:'26'" in badging and "targetSdkVersion:'36'" in badging
 assets_root = 'assets/flutter_assets/assets/models/'

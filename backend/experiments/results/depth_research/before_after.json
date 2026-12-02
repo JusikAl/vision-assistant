@@ -1,0 +1,132 @@
+{
+  "NYU validation (Kinect, 57 scene groups)": {
+    "before (outdoor-small + p25/0.25 + occluders + linear calib)": {
+      "n": 1728,
+      "valid_pct": 100.0,
+      "mae": 1.053,
+      "rmse": 1.257,
+      "medae": 0.985,
+      "bias": -0.922
+    },
+    "after (indoor-small + p25/0.10, no calib)": {
+      "n": 1728,
+      "valid_pct": 100.0,
+      "mae": 0.467,
+      "rmse": 0.696,
+      "medae": 0.321,
+      "bias": 0.086
+    },
+    "indoor-base + p25/0.10": {
+      "n": 1728,
+      "valid_pct": 100.0,
+      "mae": 0.466,
+      "rmse": 0.689,
+      "medae": 0.331,
+      "bias": 0.13
+    }
+  },
+  "NYU all (Kinect)": {
+    "before (outdoor-small + p25/0.25 + occluders + linear calib)": {
+      "n": 3507,
+      "valid_pct": 100.0,
+      "mae": 1.046,
+      "rmse": 1.261,
+      "medae": 0.96,
+      "bias": -0.905
+    },
+    "after (indoor-small + p25/0.10, no calib)": {
+      "n": 3507,
+      "valid_pct": 100.0,
+      "mae": 0.496,
+      "rmse": 0.75,
+      "medae": 0.326,
+      "bias": 0.097
+    },
+    "indoor-base + p25/0.10": {
+      "n": 3507,
+      "valid_pct": 100.0,
+      "mae": 0.497,
+      "rmse": 0.737,
+      "medae": 0.344,
+      "bias": 0.15
+    }
+  },
+  "DIODE indoor (laser, same-box)": {
+    "before (outdoor-small + p25/0.25 + occluders + linear calib)": {
+      "n": 35,
+      "valid_pct": 100.0,
+      "mae": 1.227,
+      "rmse": 1.8,
+      "medae": 0.838,
+      "bias": -1.085
+    },
+    "after (indoor-small + p25/0.10, no calib)": {
+      "n": 35,
+      "valid_pct": 100.0,
+      "mae": 0.56,
+      "rmse": 0.688,
+      "medae": 0.424,
+      "bias": -0.511
+    },
+    "indoor-base + p25/0.10": {
+      "n": 35,
+      "valid_pct": 100.0,
+      "mae": 0.62,
+      "rmse": 1.04,
+      "medae": 0.44,
+      "bias": -0.62
+    }
+  },
+  "DIODE outdoor (laser, same-box)": {
+    "before (outdoor-small + p25/0.25 + occluders + linear calib)": {
+      "n": 30,
+      "valid_pct": 100.0,
+      "mae": 3.627,
+      "rmse": 3.819,
+      "medae": 3.417,
+      "bias": -3.627
+    },
+    "after (indoor-small + p25/0.10, no calib)": {
+      "n": 30,
+      "valid_pct": 100.0,
+      "mae": 2.301,
+      "rmse": 2.488,
+      "medae": 2.036,
+      "bias": -2.301
+    },
+    "indoor-base + p25/0.10": {
+      "n": 30,
+      "valid_pct": 100.0,
+      "mae": 2.204,
+      "rmse": 2.367,
+      "medae": 1.991,
+      "bias": -2.204
+    }
+  },
+  "Phone tape (own camera)": {
+    "before (outdoor-small + p25/0.25 + occluders + linear calib)": {
+      "n": 150,
+      "valid_pct": 100.0,
+      "mae": 0.684,
+      "rmse": 0.769,
+      "medae": 0.625,
+      "bias": 0.684
+    },
+    "after (indoor-small + p25/0.10, no calib)": {
+      "n": 150,
+      "valid_pct": 100.0,
+      "mae": 0.477,
+      "rmse": 0.529,
+      "medae": 0.515,
+      "bias": 0.477
+    },
+    "indoor-base + p25/0.10": {
+      "n": 150,
+      "valid_pct": 100.0,
+      "mae": 0.532,
+      "rmse": 0.535,
+      "medae": 0.543,
+      "bias": 0.532
+    }
+  }
+}

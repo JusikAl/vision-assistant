@@ -1,0 +1,45 @@
+{
+  "mode": "benchmark",
+  "images": 100,
+  "device": "cuda",
+  "dtype": "torch.float16",
+  "model_load_ms": 863.7,
+  "latency_ms": {
+    "preprocess_ms": {
+      "mean": 4.99,
+      "median": 5.22,
+      "p95": 7.24
+    },
+    "inference_ms": {
+      "mean": 18.59,
+      "median": 18.21,
+      "p95": 20.49
+    },
+    "postprocess_ms": {
+      "mean": 0.9,
+      "median": 1.06,
+      "p95": 1.24
+    },
+    "depth_total_ms": {
+      "mean": 24.48,
+      "median": 24.49,
+      "p95": 27.89
+    },
+    "roi_ms": {
+      "mean": 1.22,
+      "median": 1.03,
+      "p95": 2.63
+    }
+  },
+  "slowdown_last_vs_first_quarter": 0.965,
+  "memory": {
+    "rss_start_mb": 1768.0,
+    "rss_end_mb": 1785.1,
+    "gpu_peak_allocated_mb": 177.3,
+    "gpu_peak_reserved_mb": 220.0
+  },
+  "sanity_failures": [],
+  "qualitative_lower_box_is_nearer_pct": 63.8,
+  "qualitative_pairs": 47,
+  "qualitative_dark_frame_rel_change_median_pct": 4.2
+}

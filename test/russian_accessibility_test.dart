@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/camera_page.dart';
 import 'package:yolo_live_detection/main.dart';
-import 'package:yolo_live_detection/object_labels.dart';
+import 'package:yolo_live_detection/core/object_labels.dart';
 
 void main() {
   testWidgets(
@@ -23,29 +22,6 @@ void main() {
       expect(app.localizationsDelegates, GlobalMaterialLocalizations.delegates);
     },
   );
-
-  testWidgets('photo controls have one Russian button label per action', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(
-      const MaterialApp(
-        locale: Locale('ru'),
-        supportedLocales: [Locale('ru')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: CameraPage(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    for (final label in ['Камера', 'Галерея', 'Найти объекты']) {
-      final node = tester.getSemantics(find.text(label));
-      expect(node.label, label);
-      expect(find.bySemanticsLabel(label), findsOneWidget);
-    }
-    expect(find.text('Camera'), findsNothing);
-    expect(find.text('No image selected'), findsNothing);
-    semantics.dispose();
-  });
 
   test('model identifiers get Russian display labels without API changes', () {
     expect(russianObjectLabel('Stairs'), 'Лестница');

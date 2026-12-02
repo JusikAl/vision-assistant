@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'tls_pinning.dart';
+
 enum VlmState { idle, capturing, processing, speaking, cancelled, error }
 
 /// Measures the outgoing body stream and the subsequent wait for headers.
@@ -64,7 +66,7 @@ class HttpVlmBackend implements VlmBackend {
     http.Client? client,
     this.canRequest,
     this.onFailure,
-  }) : _client = client ?? http.Client();
+  }) : _client = client ?? TlsPins.instance.client();
   final Uri Function() _resolveBaseUrl;
   Uri get baseUrl => _resolveBaseUrl();
   final http.Client _client;
