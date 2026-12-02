@@ -7,15 +7,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/app_config.dart';
-import 'package:yolo_live_detection/live_camera_page.dart';
+import 'package:yolo_live_detection/pages/live_camera_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!const bool.fromEnvironment('OFFLINE_ONLY')) {
     throw StateError('Camera smoke test requires OFFLINE_ONLY=true');
   }
-  await AppConfig.load();
   final key = GlobalKey();
   runApp(MaterialApp(home: LiveCameraPage(key: key)));
   unawaited(_exerciseCamera(key));

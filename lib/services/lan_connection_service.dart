@@ -7,9 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'tls_pinning.dart';
+
 enum LanState { offline, connecting, connected, vlmUnavailable, error }
 
-/// Accept literal private IPv4 only: cleartext never leaves the selected LAN.
+/// Accept literal private IPv4 only. `http` (legacy) or `https` (pinned TLS,
+/// see [TlsPins]); without a scheme the address is plain http.
 Uri parseLanAddress(String input) {
   final uri = Uri.parse(
     input.contains('://') ? input.trim() : 'http://${input.trim()}',
@@ -24,7 +27,7 @@ Uri parseLanAddress(String input) {
           (bytes[0] == 192 && bytes[1] == 168));
   if (!private ||
       uri.host == '10.0.2.2' ||
-      uri.scheme != 'http' ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
       uri.userInfo.isNotEmpty ||
       uri.hasQuery ||
       uri.hasFragment ||
@@ -32,14 +35,50 @@ Uri parseLanAddress(String input) {
       uri.port < 1 ||
       uri.port > 65535) {
     throw const FormatException(
-      'Введите LAN IPv4:port, например 192.168.1.5:8000',
+      'Введите адрес LAN-сервера, например https://192.168.1.5:8000',
     );
   }
   return Uri(
-    scheme: 'http',
+    scheme: uri.scheme,
     host: uri.host,
     port: uri.hasPort ? uri.port : 8000,
   );
+}
+
+/// Saved form: `https://192.168.1.5:8000|<sha256>` (pin only for https).
+String encodeLanAddress(Uri address, String? pin) =>
+    pin == null ? address.toString() : '$address|$pin';
+
+(Uri, String?) decodeLanAddress(String saved) {
+  final parts = saved.split('|');
+  final address = parseLanAddress(parts.first);
+  final pin = parts.length == 2 && TlsPins.isFingerprint(parts[1])
+      ? parts[1]
+      : null;
+  return (address, address.scheme == 'https' ? pin : null);
+}
+
+/// Validates a discovery reply. A `tls_sha256` fingerprint switches the
+/// address to https and pins it immediately, so even the first https request
+/// is verified (no trust-on-first-use). Throws on malformed addresses.
+Uri? parseDiscoveryReply(
+  Map<dynamic, dynamic> data, {
+  required String nonce,
+  required String host,
+  required TlsPins pins,
+}) {
+  if (data['service'] != 'navi-vlm-v1' ||
+      data['nonce'] != nonce ||
+      data['port'] is! int) {
+    return null;
+  }
+  final pin = data['tls_sha256'];
+  final tls = pin is String && TlsPins.isFingerprint(pin);
+  final found = parseLanAddress(
+    '${tls ? 'https' : 'http'}://$host:${data['port']}',
+  );
+  if (tls) pins.pin(found.host, found.port, pin);
+  return found;
 }
 
 abstract interface class LanAddressStore {
@@ -59,9 +98,12 @@ class PlatformLanAddressStore implements LanAddressStore {
 class LanDiscovery {
   LanDiscovery({
     @visibleForTesting Future<RawDatagramSocket> Function()? socketFactory,
-  }) : _socketFactory =
+    TlsPins? pins,
+  }) : _pins = pins ?? TlsPins.instance,
+       _socketFactory =
            socketFactory ??
            (() => RawDatagramSocket.bind(InternetAddress.anyIPv4, 0));
+  final TlsPins _pins;
   final Future<RawDatagramSocket> Function() _socketFactory;
   Future<Uri?>? _finding;
   RawDatagramSocket? _socket;
@@ -92,14 +134,13 @@ class LanDiscovery {
             return;
           }
           try {
-            final data = jsonDecode(utf8.decode(packet.data)) as Map;
-            if (data['service'] == 'navi-vlm-v1' &&
-                data['nonce'] == nonce &&
-                data['port'] is int) {
-              done.complete(
-                parseLanAddress('${packet.address.address}:${data['port']}'),
-              );
-            }
+            final found = parseDiscoveryReply(
+              jsonDecode(utf8.decode(packet.data)) as Map,
+              nonce: nonce,
+              host: packet.address.address,
+              pins: _pins,
+            );
+            if (found != null) done.complete(found);
           } catch (_) {
             /* Ignore unrelated/malformed datagrams. */
           }
@@ -143,9 +184,12 @@ class LanConnectionService extends ChangeNotifier {
     required this.discover,
     this.cancelDiscovery,
     http.Client? client,
+    TlsPins? pins,
     this.enabled = true,
     this.healthTimeout = const Duration(seconds: 3),
-  }) : _client = client ?? http.Client();
+  }) : _pins = pins ?? TlsPins.instance,
+       _client = client ?? (pins ?? TlsPins.instance).client();
+  final TlsPins _pins;
   final LanAddressStore store;
   final Future<Uri?> Function() discover;
   final void Function()? cancelDiscovery;
@@ -187,8 +231,10 @@ class LanConnectionService extends ChangeNotifier {
       final saved = await store.read();
       if (_disposed || epoch != _epoch) return;
       if (saved != null) {
-        address = parseLanAddress(saved);
-        _savedAddress = address.toString();
+        final (savedAddress, pin) = decodeLanAddress(saved);
+        address = savedAddress;
+        if (pin != null) _pins.pin(savedAddress.host, savedAddress.port, pin);
+        _savedAddress = saved;
       }
     } catch (_) {
       /* Missing/invalid saved address: discover or enter manually. */
@@ -210,6 +256,12 @@ class LanConnectionService extends ChangeNotifier {
   Future<void> connect(String value) async {
     if (_disposed) return;
     final parsed = parseLanAddress(value);
+    if (parsed.scheme == 'https') {
+      // Explicit user action: (re)pin whatever this server presents on the
+      // first successful health check.
+      _pins.forget(parsed.host, parsed.port);
+      _pins.allowTrustOnFirstUse(parsed.host, parsed.port);
+    }
     ++_epoch;
     _abortCheck();
     cancelDiscovery?.call();
@@ -269,8 +321,17 @@ class LanConnectionService extends ChangeNotifier {
       }
       _failures = 0;
       error = null;
+      final verified = address!;
+      String? pin;
+      if (verified.scheme == 'https') {
+        pin =
+            _pins.pinFor(verified.host, verified.port) ??
+            _pins.seenFor(verified.host, verified.port);
+        if (pin == null) throw const HandshakeException('No certificate pin');
+        _pins.pin(verified.host, verified.port, pin);
+      }
       try {
-        final verifiedAddress = address.toString();
+        final verifiedAddress = encodeLanAddress(verified, pin);
         if (_savedAddress != verifiedAddress) {
           await store.write(verifiedAddress);
           _savedAddress = verifiedAddress;
@@ -289,11 +350,14 @@ class LanConnectionService extends ChangeNotifier {
       if (current()) {
         _failures++;
         final offline =
-            e is SocketException ||
+            (e is SocketException && e is! TlsException) ||
             e is TimeoutException ||
             e is http.ClientException;
         error = offline
             ? null
+            : e is HandshakeException || e is TlsException
+            ? 'Сертификат сервера не совпадает. Если сервер переустановлен, '
+                  'введите адрес заново'
             : e is FormatException
             ? e.message.toString()
             : 'Проверьте адрес и доступ к серверу';

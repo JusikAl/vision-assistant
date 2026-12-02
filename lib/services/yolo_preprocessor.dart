@@ -76,6 +76,19 @@ PreparedYoloInput prepareYoloInput(Uint8List jpegBytes) {
   );
 }
 
+// Integer RGB before clamping lies in [-227, 481] (BT.601 with |u|,|v| <=
+// 128); the table covers [-256, 511] and stores clamp(c, 0, 255) / 255.
+const int _lutOffset = 256;
+final Float32List _unitLut = () {
+  const inv255 = 1.0 / 255.0;
+  final table = Float32List(768);
+  for (var i = 0; i < table.length; i++) {
+    final c = i - _lutOffset;
+    table[i] = c <= 0 ? 0.0 : (c >= 255 ? 1.0 : c * inv255);
+  }
+  return table;
+}();
+
 /// Fast NV21 -> float32. Integer YUV->RGB, integer sampling.
 ///
 /// [nhwc] = false -> planar NCHW  [1, 3, 320, 320]
@@ -153,55 +166,67 @@ PreparedYoloInput prepareYoloInputFromNv21({
     }
   }
 
-  final xMap = Int32List(scaledWidth);
+  // The rotation makes the source coordinate depend on the output column
+  // through one axis and on the output row through the other. Both parts of
+  // the luma and chroma offsets are precomputed once per column / per row,
+  // so the per-pixel loop has no rotation branch and no multiplications.
+  final colLuma = Int32List(scaledWidth), colChroma = Int32List(scaledWidth);
   for (var x = 0; x < scaledWidth; x++) {
     final mapped = ((2 * x + 1) * orientedWidth) ~/ (2 * scaledWidth);
-    xMap[x] = mapped < orientedWidth ? mapped : orientedWidth - 1;
+    final orientedX = mapped < orientedWidth ? mapped : orientedWidth - 1;
+    switch (rotation) {
+      case 90: // sy = height - 1 - orientedX
+        final sy = height - 1 - orientedX;
+        colLuma[x] = sy * rowStride;
+        colChroma[x] = (sy >> 1) * rowStride;
+      case 180: // sx = width - 1 - orientedX
+        final sx = width - 1 - orientedX;
+        colLuma[x] = sx;
+        colChroma[x] = sx & ~1;
+      case 270: // sy = orientedX
+        colLuma[x] = orientedX * rowStride;
+        colChroma[x] = (orientedX >> 1) * rowStride;
+      default: // sx = orientedX
+        colLuma[x] = orientedX;
+        colChroma[x] = orientedX & ~1;
+    }
   }
+  final unit = _unitLut;
 
   for (var y = 0; y < scaledHeight; y++) {
     final mappedY = ((2 * y + 1) * orientedHeight) ~/ (2 * scaledHeight);
     final orientedY = mappedY < orientedHeight ? mappedY : orientedHeight - 1;
+    final int rowLuma, rowChroma;
+    switch (rotation) {
+      case 90: // sx = orientedY
+        rowLuma = orientedY;
+        rowChroma = uvStart + (orientedY & ~1);
+      case 180: // sy = height - 1 - orientedY
+        final sy = height - 1 - orientedY;
+        rowLuma = sy * rowStride;
+        rowChroma = uvStart + (sy >> 1) * rowStride;
+      case 270: // sx = width - 1 - orientedY
+        final sx = width - 1 - orientedY;
+        rowLuma = sx;
+        rowChroma = uvStart + (sx & ~1);
+      default: // sy = orientedY
+        rowLuma = orientedY * rowStride;
+        rowChroma = uvStart + (orientedY >> 1) * rowStride;
+    }
 
     final destRow = (y + padTop) * side + padLeft;
 
     for (var x = 0; x < scaledWidth; x++) {
-      final orientedX = xMap[x];
-
-      final int sx;
-      final int sy;
-      switch (rotation) {
-        case 90:
-          sx = orientedY;
-          sy = height - 1 - orientedX;
-          break;
-        case 180:
-          sx = width - 1 - orientedX;
-          sy = height - 1 - orientedY;
-          break;
-        case 270:
-          sx = width - 1 - orientedY;
-          sy = orientedX;
-          break;
-        default:
-          sx = orientedX;
-          sy = orientedY;
-          break;
-      }
-
-      final luma = nv21[sy * rowStride + sx];
-      final uvIndex = uvStart + (sy >> 1) * rowStride + (sx & ~1);
+      final luma = nv21[rowLuma + colLuma[x]];
+      final uvIndex = rowChroma + colChroma[x];
       final v = nv21[uvIndex] - 128;
       final u = nv21[uvIndex + 1] - 128;
 
-      // Integer YUV->RGB (BT.601), scaled by 256.
-      final r = luma + ((359 * v) >> 8);
-      final g = luma - ((88 * u) >> 8) - ((183 * v) >> 8);
-      final b = luma + ((454 * u) >> 8);
-
-      final rf = r <= 0 ? 0.0 : (r >= 255 ? 1.0 : r * inv255);
-      final gf = g <= 0 ? 0.0 : (g >= 255 ? 1.0 : g * inv255);
-      final bf = b <= 0 ? 0.0 : (b >= 255 ? 1.0 : b * inv255);
+      // Integer YUV->RGB (BT.601), scaled by 256. The table maps the clamped
+      // value to value / 255 exactly as the previous per-pixel arithmetic.
+      final rf = unit[luma + ((359 * v) >> 8) + _lutOffset];
+      final gf = unit[luma - ((88 * u) >> 8) - ((183 * v) >> 8) + _lutOffset];
+      final bf = unit[luma + ((454 * u) >> 8) + _lutOffset];
 
       final pixelIndex = destRow + x;
 

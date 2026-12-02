@@ -22,16 +22,17 @@ def navigation(request):
     match = request.resolver_match
     name = match.url_name if match else ""
     namespace = match.namespace if match else ""
-    section = {"community": "Сообщество", "feedback": "Обратная связь", "reports": "Технические отчёты", "releases": "Версии приложения"}.get(namespace, "")
+    section = {"community": "Сообщество", "feedback": "Обратная связь", "reports": "Технические отчёты", "releases": "Версии приложения", "donations": "Помощь и поддержка"}.get(namespace, "")
     label = LABELS.get(name, section or "NaviSense")
     if namespace:
         label = {"community": {"index": "Сообщество", "detail": "Публикация", "create": "Новая публикация", "edit": "Редактирование публикации", "member": "Профиль участника"},
                  "feedback": {"bugs": "Сообщения об ошибках", "features": "Предложения", "bug_create": "Новое обращение", "feature_create": "Новое предложение", "bug_detail": "Обращение", "feature_detail": "Предложение"},
                  "reports": {"index": "Технические отчёты", "import": "Импорт отчёта", "detail": "Технический отчёт"},
-                 "releases": {"index": "Версии приложения", "detail": "Описание выпуска"}}.get(namespace, {}).get(name, label)
+                 "releases": {"index": "Версии приложения", "detail": "Описание выпуска"},
+                 "donations": {"status": "Статус пожертвования"}}.get(namespace, {}).get(name, label)
     crumbs = [{"label": "Главная", "url": reverse("landing")}]
     if section and label != section:
-        destination = {"community": "community:index", "feedback": "feedback:bugs", "reports": "reports:index", "releases": "releases:index"}[namespace]
+        destination = {"community": "community:index", "feedback": "feedback:bugs", "reports": "reports:index", "releases": "releases:index", "donations": "support"}[namespace]
         crumbs.append({"label": section, "url": reverse(destination)})
     context = {"workspace_page": name in WORKSPACE or namespace == "reports", "page_label": label,
                "breadcrumbs": crumbs, "is_home": name == "landing", "current_url_name": name}

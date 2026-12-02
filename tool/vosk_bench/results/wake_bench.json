@@ -1,0 +1,30 @@
+{
+ "threshold": 0.88,
+ "voice": "Microsoft Irina Desktop (synthetic)",
+ "wake_lost_0ms": {
+  "clips": 12,
+  "detected": 6,
+  "peak_score_median": 0.891
+ },
+ "wake_lost_200ms": {
+  "clips": 12,
+  "detected": 3,
+  "peak_score_median": 0.858
+ },
+ "wake_lost_600ms": {
+  "clips": 12,
+  "detected": 0,
+  "peak_score_median": 0.258
+ },
+ "non_wake_speech": {
+  "clips": 72,
+  "false_activations": 3,
+  "peak_score_max": 0.899
+ },
+ "hop_ms_pc": {
+  "median": 1.295,
+  "p95": 1.625,
+  "hops": 4483
+ },
+ "cpu_share_of_one_core_pc_pct": 1.62
+}

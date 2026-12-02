@@ -7,6 +7,8 @@ import os
 import re
 import time
 
+TLS_FINGERPRINT = re.compile(r"[a-f0-9]{64}")
+
 
 class DiscoveryProtocol(asyncio.DatagramProtocol):
     def __init__(self, settings, port):
@@ -29,8 +31,12 @@ class DiscoveryProtocol(asyncio.DatagramProtocol):
         if len(self.last_reply) >= 256:
             self.last_reply.clear()
         self.last_reply[address[0]] = now
-        self.transport.sendto(json.dumps({"service": "navi-vlm-v1", "port": self.port,
-                                          "nonce": data.decode().split()[1]}).encode(), address)
+        reply = {"service": "navi-vlm-v1", "port": self.port, "nonce": data.decode().split()[1]}
+        # Pin for the phone: it then accepts only this certificate (see tls_cert.py).
+        tls = os.getenv("VLM_TLS_SHA256", "").strip().lower()
+        if TLS_FINGERPRINT.fullmatch(tls):
+            reply["tls_sha256"] = tls
+        self.transport.sendto(json.dumps(reply).encode(), address)
 
 
 async def start_discovery(settings):

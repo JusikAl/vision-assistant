@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Only real unit tests live here; manual probes are in scripts/.
+testpaths = ["tests"]
+addopts = "-q"

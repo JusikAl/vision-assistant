@@ -57,3 +57,30 @@ __pycache__/
 /android/key.properties
 /android/signing.properties
 /release/**/*.apk
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# ML weights, datasets and experiment outputs (keep them out of git history;
+# publish the few release models via Git LFS or GitHub Releases instead)
+*.pt
+*.pth
+*.npy
+/export/
+/backend/models/
+/backend/experiments/runs/
+/backend/experiments/datasets/
+/backend/experiments/weights/
+/backend/experiments/depth_benchmark/
+# Depth evaluation images and sensor maps (manifest.csv stays tracked)
+/backend/depth_dataset/data/
+/backend/*.jpg
+/backend/*.png
+
+
+# Generated TLS key pair for the LAN server (never commit private keys)
+/backend/certs/

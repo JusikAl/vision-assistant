@@ -7,14 +7,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:yolo_live_detection/app_config.dart';
-import 'package:yolo_live_detection/live_camera_page.dart';
-import 'package:yolo_live_detection/safety_tts_service.dart';
+import 'package:yolo_live_detection/pages/live_camera_page.dart';
+import 'package:yolo_live_detection/services/safety_tts_service.dart';
 import 'package:yolo_live_detection/services/vlm_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppConfig.load();
   final key = GlobalKey();
   runApp(
     MaterialApp(
@@ -54,7 +52,7 @@ Future<void> run(GlobalKey key) async {
         'real NV21 camera -> local YOLO result, Dart callback anchors',
     'tts_onset': 'native start callback; not acoustic ground truth',
   };
-  const root = '/storage/emulated/0/Android/data/com.example.camera/files/tz10';
+  const root = '/storage/emulated/0/Android/data/kz.navisense.app/files/tz10';
   try {
     await until(() => key.currentState != null);
     final dynamic page = key.currentState;

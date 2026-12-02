@@ -125,18 +125,45 @@ class YoloPostprocessor {
     }
     final multiplier = largestCoordinate <= 2.0 ? inputSize.toDouble() : 1.0;
 
-    final candidates = <_Candidate>[];
-    for (var i = 0; i < candidatesCount; i++) {
-      var bestClass = -1;
-      var bestScore = confidenceThreshold;
+    // Best class per candidate. Classes are visited in ascending order for
+    // every candidate (strict '>'), so ties resolve exactly as before; the
+    // channels-first layout is scanned row by row over contiguous memory
+    // instead of 52 500 strided reads through a closure.
+    final bestScores = _bestScores..fillRange(0, candidatesCount, confidenceThreshold);
+    final bestClasses = _bestClasses..fillRange(0, candidatesCount, -1);
+    if (channelsFirst) {
       for (var c = 0; c < classCount; c++) {
-        final score = value(c + 4, i);
-        if (score.isFinite && score > bestScore) {
-          bestScore = score;
-          bestClass = c;
+        final row = (c + 4) * candidatesCount;
+        for (var i = 0; i < candidatesCount; i++) {
+          final score = tensor[row + i];
+          if (score > bestScores[i] && score.isFinite) {
+            bestScores[i] = score;
+            bestClasses[i] = c;
+          }
         }
       }
+    } else {
+      for (var i = 0; i < candidatesCount; i++) {
+        final base = i * channels + 4;
+        var best = confidenceThreshold;
+        var bestClass = -1;
+        for (var c = 0; c < classCount; c++) {
+          final score = tensor[base + c];
+          if (score > best && score.isFinite) {
+            best = score;
+            bestClass = c;
+          }
+        }
+        bestScores[i] = best;
+        bestClasses[i] = bestClass;
+      }
+    }
+
+    final candidates = <_Candidate>[];
+    for (var i = 0; i < candidatesCount; i++) {
+      final bestClass = bestClasses[i];
       if (bestClass < 0) continue;
+      final bestScore = bestScores[i];
 
       final cx = value(0, i) * multiplier;
       final cy = value(1, i) * multiplier;
@@ -224,6 +251,11 @@ class YoloPostprocessor {
         )
         .toList(growable: false);
   }
+
+  // Reused scratch (one decode at a time per isolate). Float64 keeps the
+  // comparison in double precision, as the previous local variables did.
+  static final Float64List _bestScores = Float64List(candidatesCount);
+  static final Int32List _bestClasses = Int32List(candidatesCount);
 
   static double _iou(_Candidate a, _Candidate b) {
     final width = math.max(0.0, math.min(a.x2, b.x2) - math.max(a.x1, b.x1));
