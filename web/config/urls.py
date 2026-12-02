@@ -16,6 +16,7 @@ from core import views as core
 urlpatterns = [
     path("", core.landing, name="landing"),
     path("support/", core.support, name="support"),
+    path("support/donate/", include("donations.urls")),
     path("public/<uuid:pk>/", core.public_result, name="public_result"),
     path("accounts/register/", accounts.register, name="register"),
     path("accounts/login/", accounts.EmailLoginView.as_view(), name="login"),

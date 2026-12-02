@@ -2,12 +2,38 @@
   <div class="eyebrow">ДОБРОВОЛЬНАЯ ПОДДЕРЖКА</div><h2 id="support-title">Поддержать AI Navigation Assistant</h2>
   <p>Наш проект разрабатывается для помощи людям с нарушением зрения. Мы стремимся сделать навигационные технологии доступными каждому.</p>
   <p><strong>Все функции AI Navigation Assistant остаются бесплатными.</strong></p>
-  <p>Если вы хотите поддержать разработку и развитие проекта, можете сделать добровольное пожертвование через DonationAlerts.</p>
-  {% if donationalerts_url %}
-    <a class="btn btn-primary" href="{{ donationalerts_url }}" target="_blank" rel="noopener noreferrer" aria-label="Поддержать проект через DonationAlerts" aria-describedby="donation-details">Поддержать проект</a>
-    <p id="donation-details" class="text-secondary mt-3 mb-0">Страница DonationAlerts откроется в новой вкладке.</p>
-  {% else %}
-    <button class="btn btn-primary" type="button" disabled aria-describedby="donation-details">Поддержать проект</button>
-    <p id="donation-details" class="text-secondary mt-3 mb-0">Ссылка для поддержки через DonationAlerts скоро появится.</p>
-  {% endif %}
+  <p>Если вы хотите поддержать разработку и развитие проекта, можете сделать добровольное пожертвование через DonationAlerts или банковской картой через FreedomPay. Сумму вы выбираете сами.</p>
+  <div class="donation-options">
+    <article class="donation-option" aria-labelledby="donation-da-title">
+      <h3 id="donation-da-title">DonationAlerts</h3>
+      <p>Сумма и способ оплаты выбираются на странице DonationAlerts.</p>
+      {% if donationalerts_url %}
+        <a class="btn btn-primary" href="{{ donationalerts_url }}" target="_blank" rel="noopener noreferrer" aria-label="Поддержать проект через DonationAlerts" aria-describedby="donation-details">Поддержать проект</a>
+        <p id="donation-details" class="text-secondary mt-3 mb-0">Страница DonationAlerts откроется в новой вкладке.</p>
+      {% else %}
+        <button class="btn btn-primary" type="button" disabled aria-describedby="donation-details">Поддержать проект</button>
+        <p id="donation-details" class="text-secondary mt-3 mb-0">Ссылка для поддержки через DonationAlerts скоро появится.</p>
+      {% endif %}
+    </article>
+    <article class="donation-option" aria-labelledby="donation-fp-title">
+      <h3 id="donation-fp-title">Банковская карта · FreedomPay</h3>
+      <p>Оплата в тенге на защищённой странице FreedomPay. Данные карты не передаются сайту NaviSense.</p>
+      {% if freedompay_enabled %}
+        <form class="donation-form" method="post" action="{% url 'donations:freedompay_start' %}">
+          {% csrf_token %}
+          <label class="form-label" for="donation-amount">Сумма пожертвования, ₸</label>
+          <div class="input-group">
+            <input class="form-control" id="donation-amount" name="amount" type="number" inputmode="numeric" min="{{ donation_min }}" max="{{ donation_max }}" step="1" value="1000" required aria-describedby="donation-amount-help">
+            <span class="input-group-text">KZT</span>
+          </div>
+          <p id="donation-amount-help" class="form-text">Добровольная сумма от {{ donation_min }} до {{ donation_max }} ₸. Подписок и повторных списаний нет.</p>
+          {% if freedompay_testing %}<p class="donation-test-note">Тестовый режим: реальные деньги не списываются.</p>{% endif %}
+          <button class="btn btn-primary" type="submit">Пожертвовать через FreedomPay</button>
+        </form>
+      {% else %}
+        <button class="btn btn-outline-secondary" type="button" disabled aria-describedby="freedompay-details">Пожертвовать картой</button>
+        <p id="freedompay-details" class="text-secondary mt-3 mb-0">Оплата картой через FreedomPay скоро появится.</p>
+      {% endif %}
+    </article>
+  </div>
 </section>

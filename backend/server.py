@@ -9,6 +9,7 @@ import os
 import threading
 import time
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from PIL import Image, UnidentifiedImageError
 from ultralytics import YOLO
 
 from depth_calibration import calibrate_distance
+from depth_pipeline import AsyncDepthWorker, frame_signature
 from depth_stabilizer import DepthStabilizer
 from safety_service import SafetyService
 from vlm_router import create_vlm_router
@@ -38,24 +40,27 @@ from lan_discovery import start_discovery
 # APPLICATION
 # =====================================
 
+vlm_service = VlmService()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    discovery = await start_discovery(vlm_service.settings)
+    app.state.lan_discovery = discovery
+    try:
+        yield
+    finally:
+        if discovery is not None:
+            discovery.close()
+
+
 app = FastAPI(
     title="AI Navigation Assistant",
     version="1.4.0",
+    lifespan=lifespan,
 )
-vlm_service = VlmService()
 app.add_middleware(VlmNetworkAndBodyLimit, settings=vlm_service.settings)
 app.include_router(create_vlm_router(vlm_service))
-
-
-@app.on_event("startup")
-async def open_lan_discovery():
-    app.state.lan_discovery = await start_discovery(vlm_service.settings)
-
-
-@app.on_event("shutdown")
-async def close_lan_discovery():
-    if app.state.lan_discovery is not None:
-        app.state.lan_discovery.close()
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -66,14 +71,8 @@ BASE_DIR = Path(__file__).resolve().parent
 # CONFIGURATION
 # =====================================
 
-DEFAULT_MODEL_PATH = (
-    BASE_DIR
-    / "experiments"
-    / "runs"
-    / "yolo26n_full"
-    / "weights"
-    / "best.pt"
-)
+# YOLO11n ROD, 150 epochs, trained at 640 (see export/metadata.json).
+DEFAULT_MODEL_PATH = BASE_DIR / "models" / "yolo11n_rod.pt"
 
 MODEL_PATH = Path(
     os.getenv(
@@ -92,18 +91,36 @@ CONFIDENCE = float(
 )
 
 IMAGE_SIZE = int(
-    os.getenv("YOLO_IMGSZ", "512")
+    os.getenv("YOLO_IMGSZ", "640")
 )
 
+# "auto" (default): only with CUDA. On CPU Depth Anything takes ~510 ms
+# per frame (scripts/depth_offline_eval.py benchmark) and every YOLO reply
+# would wait for it, while the app does not speak these distances anyway.
+# DEPTH_ENABLED=true forces it on CPU too, false turns it off.
+_depth_setting = os.getenv("DEPTH_ENABLED", "auto").lower()
 DEPTH_ENABLED = (
-    os.getenv("DEPTH_ENABLED", "true").lower()
-    in ("true", "1", "yes")
+    torch.cuda.is_available()
+    if _depth_setting == "auto"
+    else _depth_setting in ("true", "1", "yes")
 )
 
 DEPTH_SMOOTHING = (
     os.getenv("DEPTH_SMOOTHING", "true").lower()
     in ("true", "1", "yes")
 )
+
+# Depth off the YOLO path for WebSocket clients (see depth_pipeline.py).
+# Measured with scripts/depth_async_benchmark.py at the app's 100 ms frame
+# interval: reply p50 66 -> 20 ms, distances on 99 % of detections of a
+# moving sequence, 0 % attached across unrelated scenes, queue <= 1.
+# DEPTH_ASYNC=false restores YOLO + depth in every reply.
+DEPTH_ASYNC = (
+    os.getenv("DEPTH_ASYNC", "true").lower()
+    in ("true", "1", "yes")
+)
+# A depth result older than this is not attached to newer frames.
+DEPTH_MAX_AGE_MS = float(os.getenv("DEPTH_MAX_AGE_MS", "400"))
 
 SAFETY_ENABLED = (
     os.getenv("SAFETY_ENABLED", "true").lower()
@@ -112,6 +129,11 @@ SAFETY_ENABLED = (
 
 SAFETY_MIN_CONF = float(
     os.getenv("SAFETY_MIN_CONF", "0.50")
+)
+
+# Phone JPEG frames are ~50-300 KB; anything far larger is a bug or abuse.
+MAX_FRAME_BYTES = int(
+    os.getenv("DETECT_MAX_IMAGE_BYTES", str(4 * 1024 * 1024))
 )
 
 DEVICE = (
@@ -279,6 +301,7 @@ logger.info(
 )
 
 depth_service = None
+DEPTH_MODEL_ID = None
 
 if DEPTH_ENABLED:
     # Keep the optional Depth mode independent of the on-demand VLM route.
@@ -287,7 +310,7 @@ if DEPTH_ENABLED:
 
 
 safety_service = SafetyService(
-    min_confidence=0.50,
+    min_confidence=SAFETY_MIN_CONF,
     center_left=0.35,
     center_right=0.65,
     include_low_priority=True,
@@ -295,6 +318,8 @@ safety_service = SafetyService(
 
 
 inference_lock = asyncio.Lock()
+# Serialises async depth jobs of all connections (one model, one GPU).
+depth_lock = threading.Lock()
 
 
 # =====================================
@@ -323,11 +348,12 @@ def valid_distance(value):
 # YOLO + DEPTH INFERENCE
 # =====================================
 
-def predict_image(image_bytes: bytes) -> dict:
+def decode_image(image_bytes: bytes):
     with Image.open(io.BytesIO(image_bytes)) as opened:
-        image = opened.convert("RGB")
+        return opened.convert("RGB")
 
-    # ---------- YOLO ----------
+
+def run_yolo(image):
 
     started = time.perf_counter()
 
@@ -366,22 +392,38 @@ def predict_image(image_bytes: bytes) -> dict:
                 ],
             })
 
+    return detections, yolo_ms
+
+
+def add_depth(image, detections):
+    """Fill raw/calibrated/distance fields; returns depth_ms or None."""
     # ---------- DEPTH ----------
-    # Existing depth logic is unchanged.
-    # Safety does not use these distances.
+    # Distances are experimental: they are not marked distance_reliable,
+    # so the app never speaks them or raises priority from them.
 
     depth_ms = None
+    depth_map = None
 
     if depth_service is not None:
-        depth_map, depth_ms = (
-            depth_service.predict(image)
-        )
+        try:
+            depth_map, depth_ms = (
+                depth_service.predict(image)
+            )
+        except Exception:
+            # Depth is optional: a failure (e.g. CUDA out of memory) must
+            # not cost the user the YOLO result of this frame.
+            logger.exception("Depth estimation failed")
+            depth_map = None
 
-        for detection in detections:
+    if depth_map is not None:
+        boxes = [d["bbox"] for d in detections]
+
+        for index, detection in enumerate(detections):
             raw_distance = valid_distance(
                 depth_service.object_distance(
                     depth_map,
                     detection["bbox"],
+                    boxes[:index] + boxes[index + 1:],
                 )
             )
 
@@ -389,7 +431,9 @@ def predict_image(image_bytes: bytes) -> dict:
 
             if raw_distance is not None:
                 calibrated = valid_distance(
-                    calibrate_distance(raw_distance)
+                    calibrate_distance(
+                        raw_distance, DEPTH_MODEL_ID
+                    )
                 )
 
             detection["raw_distance_m"] = (
@@ -416,6 +460,23 @@ def predict_image(image_bytes: bytes) -> dict:
             detection["calibrated_distance_m"] = None
             detection["distance_m"] = None
 
+    return depth_ms
+
+
+def predict_image(image_bytes: bytes, with_depth: bool = True) -> dict:
+    image = decode_image(image_bytes)
+    detections, yolo_ms = run_yolo(image)
+    signature = None
+    if with_depth:
+        depth_ms = add_depth(image, detections)
+    else:
+        depth_ms = None
+        signature = frame_signature(image)
+        for detection in detections:
+            detection["raw_distance_m"] = None
+            detection["calibrated_distance_m"] = None
+            detection["distance_m"] = None
+
     return {
         "detections": detections,
         "image_width": image.width,
@@ -428,6 +489,7 @@ def predict_image(image_bytes: bytes) -> dict:
         ),
         "depth_smoothing": False,
         "processing_device": str(DEVICE),
+        "_signature": signature,
     }
 
 
@@ -438,18 +500,42 @@ def predict_image(image_bytes: bytes) -> dict:
 async def analyze(
     image_bytes: bytes,
     stabilizer=None,
+    depth_worker=None,
+    frame_id=0,
 ) -> dict:
     started = time.perf_counter()
+    received_at = time.monotonic()
 
     async with inference_lock:
         result = await asyncio.to_thread(
             predict_image,
             image_bytes,
+            depth_worker is None,
         )
+    signature = result.pop("_signature", None)
+
+    if depth_worker is not None:
+        # ---------- ASYNC DEPTH ----------
+        # Distances come from an earlier frame only when it is fresh and
+        # the boxes match; this frame goes to the depth worker afterwards.
+        depth_worker.attach(
+            result["detections"], time.monotonic(), signature
+        )
+        depth_worker.offer(
+            frame_id,
+            received_at,
+            image_bytes,
+            result["detections"],
+            signature,
+        )
+        latest = depth_worker.latest
+        result["depth_ms"] = latest.depth_ms if latest else None
+        result["depth_async"] = True
+        result["depth_smoothing"] = stabilizer is not None
 
     # ---------- DEPTH STABILIZATION ----------
 
-    if (
+    elif (
         stabilizer is not None
         and depth_service is not None
     ):
@@ -484,6 +570,21 @@ async def analyze(
     return result
 
 
+def make_depth_worker(stabilizer=None):
+    """Worker for one connection; its compute runs in a worker thread."""
+
+    def compute(image_bytes, detections):
+        with depth_lock:
+            depth_ms = add_depth(decode_image(image_bytes), detections)
+        if depth_ms is not None and stabilizer is not None:
+            detections = stabilizer.update(detections)
+        return detections, depth_ms
+
+    return AsyncDepthWorker(
+        compute, max_age_ms=DEPTH_MAX_AGE_MS
+    ).start()
+
+
 # =====================================
 # HEALTH CHECK
 # =====================================
@@ -500,7 +601,6 @@ async def health():
             else None
         ),
         "detection_model": MODEL_PATH.name,
-        "model_path": str(MODEL_PATH),
         "classes_count": len(model.names),
         "classes": model.names,
         "confidence": CONFIDENCE,
@@ -514,12 +614,17 @@ async def health():
             else None
         ),
         "depth_smoothing": DEPTH_SMOOTHING,
+        "depth_async": DEPTH_ASYNC,
         "safety_enabled": SAFETY_ENABLED,
         "safety_min_confidence": SAFETY_MIN_CONF,
+        "max_frame_bytes": MAX_FRAME_BYTES,
+        "tls": bool(os.getenv("VLM_TLS_SHA256")),
         "experiment": {
             "enabled": EXPERIMENT_PATH is not None,
+            # File name only: /health is reachable from the LAN and must
+            # not reveal the server's directory layout.
             "csv": (
-                str(EXPERIMENT_PATH)
+                EXPERIMENT_PATH.name
                 if EXPERIMENT_PATH
                 else None
             ),
@@ -535,7 +640,19 @@ async def health():
 async def detect(
     file: UploadFile = File(...)
 ):
-    image_bytes = await file.read()
+    if file.size is not None and file.size > MAX_FRAME_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Image too large",
+        )
+
+    image_bytes = await file.read(MAX_FRAME_BYTES + 1)
+
+    if len(image_bytes) > MAX_FRAME_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Image too large",
+        )
 
     if not image_bytes:
         raise HTTPException(
@@ -580,15 +697,37 @@ async def live_detect(
         else None
     )
 
+    depth_worker = (
+        make_depth_worker(stabilizer)
+        if DEPTH_ASYNC and depth_service is not None
+        else None
+    )
+    frame_id = 0
+
     try:
         while True:
             image_bytes = (
                 await websocket.receive_bytes()
             )
+            frame_id += 1
+
+            if len(image_bytes) > MAX_FRAME_BYTES:
+                # The client waits for one reply per frame, so close
+                # explicitly (1009 = message too big) instead of dropping
+                # it silently; the app then falls back to offline mode.
+                logger.warning(
+                    "Rejected %d-byte frame (limit %d)",
+                    len(image_bytes),
+                    MAX_FRAME_BYTES,
+                )
+                await websocket.close(code=1009)
+                return
 
             result = await analyze(
                 image_bytes,
                 stabilizer=stabilizer,
+                depth_worker=depth_worker,
+                frame_id=frame_id,
             )
 
             await websocket.send_text(
@@ -612,3 +751,11 @@ async def live_detect(
             await websocket.close(code=1011)
         except RuntimeError:
             pass
+
+    finally:
+        if depth_worker is not None:
+            await depth_worker.close()
+            logger.info(
+                "Async depth stats: %s",
+                depth_worker.stats.snapshot(),
+            )

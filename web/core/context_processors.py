@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from core.permissions import is_admin
+from donations.freedompay import is_configured as freedompay_configured
 
 
 def donationalerts_url():
@@ -29,4 +30,7 @@ def project(request):
     return {**navigation(request), "platform_admin": is_admin(request.user),
             "repository_url": settings.PROJECT_REPOSITORY_URL,
             "contact_email": settings.PROJECT_CONTACT_EMAIL,
-            "donationalerts_url": donationalerts_url()}
+            "donationalerts_url": donationalerts_url(),
+            "freedompay_enabled": freedompay_configured(),
+            "freedompay_testing": settings.FREEDOMPAY_TESTING_MODE,
+            "donation_min": settings.DONATION_MIN_KZT, "donation_max": settings.DONATION_MAX_KZT}

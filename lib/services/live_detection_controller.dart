@@ -1,0 +1,1756 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:camera/camera.dart';
+import 'package:camera_android_camerax/camera_android_camerax.dart';
+import 'package:flutter/foundation.dart'
+    show
+        ChangeNotifier,
+        VoidCallback,
+        debugPrint,
+        defaultTargetPlatform,
+        kReleaseMode,
+        TargetPlatform;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../core/app_config.dart';
+import 'beta_diagnostics.dart';
+import 'detection_mode_manager.dart';
+import 'detection_watchdog.dart';
+import 'device_health_monitor.dart';
+import 'field_event_log.dart';
+import 'diagnostic_log.dart';
+import 'frame_encoder.dart';
+import 'frame_quality_monitor.dart';
+import 'haptic_alert_service.dart';
+import 'lan_connection_service.dart';
+import 'local_yolo_service.dart';
+import 'performance_report.dart';
+import 'safety_tts_service.dart';
+import 'vlm_service.dart';
+import 'voice_command_handler.dart';
+import 'voice_command_parser.dart';
+import 'voice_command_router.dart';
+import 'vosk_service.dart';
+import 'wake_word_service.dart';
+
+/// All live-detection logic behind [LiveCameraPage]: camera stream, offline
+/// YOLO / server WebSocket switching, safety speech, wake word + Vosk voice
+/// commands and on-demand VLM descriptions. Has no BuildContext, so it can be
+/// driven and tested without widgets; the page only renders its state.
+class LiveDetectionController extends ChangeNotifier {
+  LiveDetectionController();
+
+  bool _disposed = false;
+  bool get _alive => !_disposed;
+
+  /// Applies [fn] and notifies the page. Safe after dispose (no-op notify).
+  void _update([VoidCallback? fn]) {
+    fn?.call();
+    if (!_disposed) notifyListeners();
+  }
+
+  CameraController? cameraController;
+  Future<void>? _cameraInitialization;
+
+  WebSocketChannel? socket;
+  StreamSubscription<dynamic>? subscription;
+
+  Timer? responseTimeout;
+
+  final _encoder = FrameEncoder();
+  final DetectionModeManager _modeManager = DetectionModeManager();
+  final LocalYoloService _localYolo = LocalYoloService();
+  Timer? _reconnectTimer;
+  bool _reconnecting = false;
+  static const _forcedOffline = bool.fromEnvironment(
+    'OFFLINE_ONLY',
+    defaultValue: false,
+  );
+  bool _offlineOnly = _forcedOffline;
+  static const _serverDetection = bool.fromEnvironment('SERVER_DETECTION');
+  final _lanDiscovery = LanDiscovery();
+  late final _lan = LanConnectionService(
+    store: PlatformLanAddressStore(),
+    discover: _lanDiscovery.find,
+    cancelDiscovery: _lanDiscovery.cancel,
+    enabled: !_offlineOnly,
+  );
+
+  void _lanChanged() {
+    AppConfig.lanServer = _lan.address;
+    if (!_lan.available && _vlm.isBusy) cancelEnvironmentDescription();
+    if (_alive) _update(() {});
+  }
+
+  void setOfflineOnly(bool value) {
+    if (_forcedOffline && !value) return;
+    _update(() => _offlineOnly = value);
+    if (value) {
+      cancelEnvironmentDescription();
+      _lanDiscovery.cancel();
+      _reconnectTimer?.cancel();
+    }
+    _lan.setEnabled(!value);
+  }
+
+  String _offlineModelStatus = 'загрузка';
+  int _session = 0;
+  Stopwatch? _detectStartup;
+  bool _awaitingFirstResult = false;
+  // One in-flight inference provides backpressure; avoid additional delay.
+  static const int _offlineFrameIntervalMs = 60;
+  double offlinePreprocessMs = 0;
+  double offlinePostprocessMs = 0;
+
+  final _performance = PerformanceReport();
+  final BetaDiagnostics _beta = BetaDiagnostics();
+  Timer? _wakeRetry;
+  int _wakeRetries = 0;
+  bool _speechOwnsAudio = false;
+  static const _wakeEnabled = bool.fromEnvironment(
+    'OWW_ENABLED',
+    defaultValue: true,
+  );
+  final WakeWordService _wake = WakeWordService();
+  bool _foreground = true;
+  bool _wakeDiagnosticsSuspended = false;
+  Timer? _wakeResume;
+
+  void _resumeWake() {
+    _wakeResume?.cancel();
+    if (!_wakeEnabled ||
+        _wakeDiagnosticsSuspended ||
+        !_foreground ||
+        !_alive ||
+        _speechOwnsAudio ||
+        processingVoiceCommand) {
+      return;
+    }
+    // Acoustic tail guard after TTS. The native frontend resets and warms up.
+    _wakeResume = Timer(const Duration(milliseconds: 350), () {
+      if (!_alive ||
+          _wakeDiagnosticsSuspended ||
+          !_foreground ||
+          _speechOwnsAudio ||
+          processingVoiceCommand) {
+        return;
+      }
+      unawaited(
+        _wake.start(
+          onDetected: () => activateVoiceCommand(fromWake: true),
+          onError: (error) {
+            debugPrint('OWW ERROR code=activation_unavailable');
+            _beta.count('wake_errors');
+            _beta.error(
+              'oww',
+              _wake.retryableError ? 'audio_failed' : 'init_failed',
+            );
+            if (_wake.retryableError &&
+                _wakeRetries < 3 &&
+                _foreground &&
+                _alive) {
+              final delay = [1, 2, 5][_wakeRetries++];
+              _wakeRetry?.cancel();
+              _wakeRetry = Timer(Duration(seconds: delay), _resumeWake);
+            }
+          },
+        ),
+      );
+    });
+  }
+
+  final SafetyTtsService _safetyTts = SafetyTtsService();
+
+  // ======================================
+  // SAFETY NET: blind camera, stalled detection, haptics
+  // ======================================
+
+  final FrameQualityMonitor _frameQuality = FrameQualityMonitor();
+  final HapticAlertService _haptics = HapticAlertService();
+  late final DetectionWatchdog _watchdog = DetectionWatchdog(
+    onEvent: _onWatchdogEvent,
+  );
+
+  late final DeviceHealthMonitor _deviceHealth = DeviceHealthMonitor(
+    onEvent: _onDeviceHealthEvent,
+  )..onReading = _recordDeviceHealth;
+
+  FieldEventLog get _field => _beta.field;
+  String get _modeName => _modeManager.mode.name;
+
+  /// Shown on screen while the camera is blind or detection stalls.
+  String systemWarning = '';
+
+  /// Heat/battery state for the UI ("" when normal).
+  String deviceHealthText = '';
+
+  void _recordDeviceHealth(DeviceHealth health) {
+    _beta.metric('battery_percent', health.batteryPercent?.toDouble());
+    _beta.metric('thermal_status', health.thermalStatus.toDouble());
+    _beta.metric(
+      'battery_drain_pct_per_hour',
+      _deviceHealth.drainPercentPerHour,
+    );
+    _beta.metric(
+      'frame_interval_ms',
+      _deviceHealth.minFrameIntervalMs.toDouble(),
+    );
+    final hoursLeft = _deviceHealth.estimatedHoursLeft;
+    final text = [
+      if (_deviceHealth.heat != HeatLevel.normal)
+        'Нагрев: ${switch (_deviceHealth.heat) {
+          HeatLevel.warm => 'повышенный',
+          HeatLevel.hot => 'высокий, частота снижена',
+          _ => 'критический, частота снижена',
+        }}',
+      if (health.batteryPercent != null) 'Батарея ${health.batteryPercent}%',
+      if (hoursLeft != null) '≈${hoursLeft.toStringAsFixed(1)} ч работы',
+    ].join(' · ');
+    if (text != deviceHealthText) _update(() => deviceHealthText = text);
+  }
+
+  void _onDeviceHealthEvent(DeviceHealthEvent event) {
+    switch (event) {
+      case DeviceHealthEvent.overheating:
+      case DeviceHealthEvent.criticalHeat:
+        _beta.count('overheating');
+        _field.add(FieldEventType.overheating, mode: _modeName);
+      case DeviceHealthEvent.lowBattery:
+        _beta.count('low_battery');
+        _field.add(FieldEventType.lowBattery, mode: _modeName);
+      case DeviceHealthEvent.cooledDown:
+        break;
+    }
+    final message = DeviceHealthMonitor.messageFor(event, _deviceHealth.health);
+    if (message != null && running && voiceEnabled && _alive) {
+      unawaited(_safetyTts.speakMessage(message));
+    }
+  }
+
+  /// Field-test marks (buttons on the main screen).
+  Future<void> markMissedObstacle() async {
+    _field.markMissedObstacle(mode: _modeName);
+    _haptics.signal(HapticPattern.recovered);
+    await _safetyTts.speakMessage('Отмечен пропуск препятствия.');
+  }
+
+  Future<void> markFalseAlarm() async {
+    final attached = _field.markFalseAlarm(mode: _modeName);
+    _haptics.signal(HapticPattern.recovered);
+    await _safetyTts.speakMessage(
+      attached
+          ? 'Отмечена ложная тревога.'
+          : 'Отмечено. Недавних предупреждений не было.',
+    );
+  }
+
+  bool get hapticsEnabled => _haptics.enabled;
+  void setHapticsEnabled(bool enabled) =>
+      _update(() => _haptics.enabled = enabled);
+
+  void _checkFrameQuality(CameraImage frame) {
+    if (!_frameQuality.wantsFrame || frame.planes.isEmpty) return;
+    final plane = frame.planes.first;
+    final event = _frameQuality.update(
+      FrameQualityMonitor.measure(
+        plane.bytes,
+        width: frame.width,
+        height: frame.height,
+        rowStride: plane.bytesPerRow,
+      ),
+    );
+    if (event == null) return;
+    final recovered = event == FrameQualityEvent.recovered;
+    _beta.count(recovered ? 'camera_blind_recovered' : 'camera_blind');
+    if (event != FrameQualityEvent.stillBlinded) {
+      _field.add(
+        recovered ? FieldEventType.cameraRecovered : FieldEventType.cameraBlind,
+        mode: _modeName,
+      );
+    }
+    _announceSystem(
+      FrameQualityMonitor.messageFor(event, _frameQuality.quality),
+      recovered ? HapticPattern.recovered : HapticPattern.systemWarning,
+      clear: recovered,
+    );
+  }
+
+  void _onWatchdogEvent(WatchdogEvent event) {
+    if (!running || stopping) return;
+    final recovered = event == WatchdogEvent.recovered;
+    _beta.count(recovered ? 'detection_recovered' : 'detection_stalled');
+    if (event != WatchdogEvent.stillStalled) {
+      _field.add(
+        recovered
+            ? FieldEventType.detectionRecovered
+            : FieldEventType.detectionStalled,
+        mode: _modeName,
+      );
+    }
+    _announceSystem(
+      DetectionWatchdog.messageFor(event),
+      recovered ? HapticPattern.recovered : HapticPattern.systemWarning,
+      clear: recovered,
+    );
+  }
+
+  void _announceSystem(
+    String message,
+    HapticPattern pattern, {
+    bool clear = false,
+  }) {
+    _haptics.signal(pattern);
+    _update(() => systemWarning = clear ? '' : message);
+    if (voiceEnabled && _alive) unawaited(_safetyTts.speakMessage(message));
+  }
+
+  void _onDetectionResult(List<SafetyAlert> alerts) {
+    _watchdog.resultReceived();
+    _haptics.onAlerts(alerts);
+    for (final alert in alerts) {
+      if (alert.priority >= 2) {
+        _field.warning(alert.key, alert.priority, mode: _modeName);
+      }
+    }
+  }
+
+  late final VlmService _vlm = VlmService(
+    backend: HttpVlmBackend.configured(
+      () => _lan.address!,
+      canRequest: () => !_offlineOnly && _lan.available,
+      onFailure: _lan.reportFailure,
+    ),
+    canRequest: () => !_offlineOnly && _lan.available,
+    capture: _captureVlmFrame,
+    speak: (text, owner, isCurrent) =>
+        _safetyTts.speakMessage(text, owner: owner, isCurrent: isCurrent),
+    cancelSpeech: _safetyTts.cancelMessage,
+  );
+  Completer<VlmFrame>? _vlmFrameRequest;
+  CameraImage? _latestVlmFrame;
+  DateTime? _latestVlmFrameAt, _vlmRequestedAt;
+  int _vlmCaptureEpoch = 0;
+  String _vlmCameraMessage = '';
+
+  // Legacy manual Vosk actions remain opt-in after earlier live false positives.
+  // Wake-gated sessions use their own feature flag and the same strict router.
+  static const _voiceActionsAccepted = bool.fromEnvironment(
+    'VOSK_ACTIONS_ENABLED',
+    defaultValue: false,
+  );
+  final VoskService _vosk = VoskService();
+  final VoiceCommandRouter _voiceRouter = VoiceCommandRouter();
+  late final VoiceCommandHandler _commandHandler = VoiceCommandHandler(
+    start: () async {
+      if (!running) await startDetection();
+      return running;
+    },
+    stop: () async {
+      if (running) await stopDetection();
+    },
+    scene: LocalSceneDescription(_describeDetectedObjects),
+    previousMessage: () => _safetyTts.lastSpokenText,
+    setWarnings: (enabled) {
+      _safetyTts.setEnabled(enabled);
+      if (_alive) _update(() => voiceEnabled = enabled);
+    },
+  );
+
+  bool voiceListening = false;
+  bool processingVoiceCommand = false;
+
+  String recognizedVoiceText = 'Нажмите микрофон и скажите команду';
+
+  String lastVoiceReply = '';
+  Map<String, dynamic>? lastVoiceAction;
+
+  // ======================================
+  // DETECTION STATE
+  // ======================================
+
+  bool running = false;
+  bool waitingForResponse = false;
+  bool stopping = false;
+  bool starting = false;
+
+  bool voiceEnabled = true;
+  double cameraToResultMs = 0;
+  bool depthEnabled = false;
+
+  String status = 'Подготовка камеры';
+  String lastSafetyWarning = '';
+
+  List<dynamic> detections = [];
+
+  int imageWidth = 0;
+  int imageHeight = 0;
+
+  double processingMs = 0;
+  double yoloMs = 0;
+  double depthMs = 0;
+  double fps = 0;
+
+  final Stopwatch _frameRoundTrip = Stopwatch();
+  DateTime lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+
+  DateTime? lastResult;
+
+  static const int frameIntervalMs = 100;
+
+  String get serverUrl => AppConfig.wsDetectUrl;
+
+  String get serverDebugAddress {
+    try {
+      return serverUrl;
+    } catch (error) {
+      return 'AppConfig не загружен: $error';
+    }
+  }
+
+  // ======================================
+  // INITIALIZATION
+  // ======================================
+
+  bool _started = false;
+
+  /// Wires services and starts camera/model/TTS initialization. Call once.
+  void start() {
+    if (_started || _disposed) return;
+    _started = true;
+    _lan.addListener(_lanChanged);
+    unawaited(_lan.start());
+    _performance.start();
+    unawaited(
+      BetaPlatform()
+          .metadata()
+          .then((data) {
+            if (_alive) _beta.configure(data);
+          })
+          .catchError((Object _) {}),
+    );
+    _beta.status('mode', 'stopped');
+    _wake.onActivation = _beta.wakeDetected;
+    _wake.onSignalMeasured = (peak, rms) {
+      _beta.metric('oww_score_peak', peak);
+      _beta.metric('microphone_rms', rms);
+    };
+    _wake.onChanged = () {
+      if (!_alive) return;
+      _beta.status(
+        'oww',
+        _wake.lastError != null
+            ? 'error'
+            : _wake.isListening
+            ? 'listening'
+            : !_foreground || _speechOwnsAudio
+            ? 'idle'
+            : processingVoiceCommand
+            ? 'handoff'
+            : 'loading',
+      );
+      _update(() {});
+    };
+    _wake.onInferenceMeasured = (ms) {
+      _performance.record('oww_inference_ms', ms);
+      _beta.metric('oww_inference_ms', ms);
+    };
+    if (_wakeEnabled) {
+      unawaited(
+        _vosk.initialize().then((_) => _resumeWake()).catchError((
+          Object error,
+        ) {
+          debugPrint('OWW VOSK INIT: $error');
+        }),
+      );
+    }
+    _vlm.onChanged = () {
+      if (_alive) _update(() {});
+    };
+    _vosk.onStateChanged = (state) {
+      if (!_alive) return;
+      _beta.status('vosk', state.name);
+      if (state == VoskState.error) _beta.error('vosk', 'recognition_failed');
+      _update(() => voiceListening = state == VoskState.listening);
+    };
+    _vosk.onPartial = (text) {
+      if (_alive) _update(() => recognizedVoiceText = 'Слышу речь…');
+    };
+    _vosk.onMeasured = (metrics) {
+      _beta.metric('vosk_load_ms', _vosk.loadMs);
+      _beta.metric('vosk_audio_ms', (metrics['audio_ms'] as num?)?.toDouble());
+      _beta.metric(
+        'vosk_after_speech_ms',
+        (metrics['after_speech_ms'] as num?)?.toDouble(),
+      );
+      _beta.metric(
+        'vosk_compute_ms',
+        (metrics['native_compute_ms'] as num?)?.toDouble(),
+      );
+      _performance.record(
+        'vosk_recording_ms',
+        (metrics['audio_ms'] as num?)?.toDouble(),
+      );
+      _performance.record(
+        'vosk_after_speech_ms',
+        (metrics['after_speech_ms'] as num?)?.toDouble(),
+      );
+      _performance.record(
+        'vosk_compute_ms',
+        (metrics['native_compute_ms'] as num?)?.toDouble(),
+      );
+    };
+    if (_voiceActionsAccepted) {
+      unawaited(
+        _vosk.initialize().catchError((Object error) {
+          if (_alive) _update(() => recognizedVoiceText = 'Vosk: $error');
+        }),
+      );
+    }
+    AndroidCameraCameraX.analysisWidth = const int.fromEnvironment(
+      'YOLO_ANALYSIS_WIDTH',
+    );
+    AndroidCameraCameraX.analysisHeight = const int.fromEnvironment(
+      'YOLO_ANALYSIS_HEIGHT',
+    );
+    AndroidCameraCameraX.frameAdmission = _admitCameraFrame;
+    AndroidCameraCameraX.frameProfile = kReleaseMode
+        ? null
+        : (metrics) {
+            for (final metric in metrics.entries) {
+              _performance.record(metric.key, metric.value.toDouble());
+            }
+          };
+    _safetyTts.onSpeechStarted = (response, obstacle) {
+      _beta.metric('tts_native_start_ms', response);
+      _performance.record('tts_response_ms', response);
+      _performance.record('confirmed_to_speech_ms', obstacle);
+    };
+    _safetyTts.onSpeakingChanged = (speaking) async {
+      if (speaking && _safetyTts.isWarning) {
+        _beta.interruptTrial('safety_warning');
+      }
+      _beta.status(
+        'tts',
+        speaking
+            ? 'speaking'
+            : _safetyTts.offlineVoiceReady
+            ? 'ready'
+            : 'unavailable',
+      );
+      _speechOwnsAudio = speaking;
+      if (speaking) _voiceRouter.cancel();
+      final release = Stopwatch()..start();
+      if (speaking && _wakeEnabled) await _wake.stop();
+      await _vosk.setSpeaking(speaking);
+      if (speaking) {
+        _performance.record(
+          'microphone_release_ms',
+          release.elapsedMicroseconds / 1000,
+        );
+      }
+      if (_alive) _update(() => voiceListening = false);
+      if (!speaking) _resumeWake();
+    };
+    _safetyTts.onLatencyMeasured = (metrics) {
+      for (final entry in metrics.entries) {
+        _performance.record(entry.key, entry.value);
+        _beta.metric(entry.key, entry.value);
+      }
+    };
+    _safetyTts.onMessageStarted = (owner, metrics) {
+      _vlm.recordSpeechStart(owner, metrics);
+      if (processingVoiceCommand) _beta.speechStarted();
+    };
+    // Informational narration can wait for a short voice operation. Warnings
+    // and critical alerts always remain eligible and cancel microphone work.
+    _safetyTts.deferAlert = (priority) =>
+        priority == 1 &&
+        (_vosk.isListening ||
+            _vosk.isProcessing ||
+            _vosk.state == VoskState.processing);
+
+    initializeCamera();
+    // Paint the first UI before asset loading; all native initialization and
+    // warm-up run in the persistent YOLO worker, alongside camera setup.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_alive) unawaited(_preloadLocalYolo());
+    });
+
+    unawaited(
+      _safetyTts.initialize().then<void>(
+        (_) {
+          if (_alive) {
+            _beta.status('tts', 'ready');
+            _update(() {});
+          }
+        },
+        onError: (Object error) {
+          if (_alive) {
+            _beta.status('tts', 'unavailable');
+            _beta.error('tts', 'init_failed');
+          }
+          debugPrint('TTS initialization error: $error');
+          if (_alive) _update(() {});
+        },
+      ),
+    );
+  }
+
+  Future<void> _preloadLocalYolo() async {
+    _beta.status('yolo', 'loading');
+    try {
+      await _localYolo.initialize();
+      if (_alive) {
+        _beta.status('yolo', 'ready');
+        _update(() => _offlineModelStatus = 'готова');
+      }
+    } catch (error) {
+      debugPrint('OFFLINE PRELOAD ERROR: $error');
+      if (_alive) {
+        _beta.status('yolo', 'unavailable');
+        _beta.error('yolo', 'init_failed');
+        _update(() => _offlineModelStatus = 'недоступна');
+      }
+    }
+  }
+
+  void _logFirstDetectionResult(String mode) {
+    if (!_awaitingFirstResult) return;
+    _awaitingFirstResult = false;
+    _performance.record(
+      'detect_startup_ms',
+      _detectStartup!.elapsedMicroseconds / 1000,
+    );
+    diagnosticLog(
+      'DETECT PERF mode=$mode detect_startup_ms='
+      '${(_detectStartup!.elapsedMicroseconds / 1000).toStringAsFixed(2)}',
+    );
+  }
+
+  void handleLifecycle(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _lan.setForeground(_foreground);
+    if (!_foreground) {
+      _beta.interruptTrial('background');
+      _voiceRouter.cancel();
+      unawaited(_vosk.cancel());
+      voiceListening = false;
+      _wakeResume?.cancel();
+      _wakeRetry?.cancel();
+      if (_wakeEnabled) unawaited(_wake.stop());
+    }
+    if (state != AppLifecycleState.resumed) cancelEnvironmentDescription();
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_lan.check());
+      _wakeRetries = 0;
+      _safetyTts.setEnabled(voiceEnabled);
+      _resumeWake();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _safetyTts.setEnabled(false);
+
+      unawaited(_safetyTts.stop());
+    }
+  }
+
+  // ======================================
+  // CAMERA INITIALIZATION
+  // ======================================
+
+  Future<void> initializeCamera() => _cameraInitialization ??=
+      _initializeCamera().whenComplete(() => _cameraInitialization = null);
+
+  Future<void> _initializeCamera() async {
+    try {
+      final cameras = await availableCameras();
+
+      if (cameras.isEmpty) {
+        throw StateError('Камеры не найдены');
+      }
+
+      final selected = cameras.firstWhere(
+        (camera) => camera.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+
+      final camera = CameraController(
+        selected,
+        ResolutionPreset.high,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.nv21,
+      );
+
+      await camera.initialize();
+
+      await camera.lockCaptureOrientation(DeviceOrientation.portraitUp);
+
+      if (!_alive) {
+        await camera.dispose();
+        return;
+      }
+
+      _update(() {
+        cameraController = camera;
+        status = 'Камера готова';
+      });
+    } catch (error) {
+      if (_alive) {
+        _update(() {
+          status = 'Ошибка камеры. Проверьте разрешение и повторите запуск.';
+        });
+      }
+    }
+  }
+
+  // ======================================
+  // START DETECTION
+  // ======================================
+
+  Future<void> startDetection() async {
+    if (running || stopping || starting || !_alive) return;
+    if (cameraController?.value.isInitialized != true) await initializeCamera();
+    if (!_alive) return;
+    final camera = cameraController;
+    if (running ||
+        stopping ||
+        starting ||
+        camera == null ||
+        !camera.value.isInitialized) {
+      return;
+    }
+
+    starting = true;
+    _vlmCameraMessage = '';
+    _safetyTts.resetScene();
+    final session = ++_session;
+    _detectStartup = Stopwatch()..start();
+    _awaitingFirstResult = true;
+    final wasPreloaded = _localYolo.isReady;
+    _update(
+      () => status = wasPreloaded
+          ? 'Запускаю обнаружение…'
+          : 'Подготовка автономного обнаружения…',
+    );
+    try {
+      try {
+        await _localYolo.initialize();
+      } catch (error) {
+        // Online remains available if the local asset/native runtime fails.
+        debugPrint('Local YOLO unavailable at Start: $error');
+        if (_offlineOnly || !_serverDetection || _lan.address == null) rethrow;
+        final channel = await _modeManager.tryConnect(serverUrl);
+        if (!_alive || session != _session) {
+          unawaited(channel?.sink.close());
+          return;
+        }
+        if (channel == null) rethrow;
+        try {
+          await _encoder.start();
+        } catch (_) {
+          unawaited(channel.sink.close());
+          rethrow;
+        }
+        if (!_alive || session != _session) {
+          unawaited(channel.sink.close());
+          return;
+        }
+        _attachConnectedSocket(channel);
+      }
+      if (!_alive || (!_modeManager.isConnected && session != _session)) {
+        return;
+      }
+      if (!_modeManager.isConnected) _modeManager.setOffline();
+      _offlineModelStatus = _localYolo.isReady ? 'готова' : 'недоступна';
+      running = true;
+      waitingForResponse = false;
+      _localYolo.beginSession();
+      lastResult = null;
+      lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+
+      await camera.startImageStream(processFrame);
+      if (!_alive || !running) return;
+      _frameQuality.reset();
+      _haptics.reset();
+      _watchdog.start();
+      _deviceHealth.start();
+      _field.add(FieldEventType.sessionStart, mode: _modeName);
+      diagnosticLog(
+        'DETECT PERF detect_stream_start_ms='
+        '${(_detectStartup!.elapsedMicroseconds / 1000).toStringAsFixed(2)} '
+        'preloaded=$wasPreloaded mode=${_modeManager.mode.name}',
+      );
+      if (_modeManager.isOffline) {
+        _startReconnectTimer();
+        // Server negotiation runs in parallel with working local detection.
+        if (!_offlineOnly) unawaited(_reconnectIfPossible());
+      }
+      _update(() {
+        status = _modeManager.isConnected
+            ? 'Подключено: обнаружение и глубина'
+            : 'Автономный режим: обнаружение и голос, расстояние недоступно';
+      });
+    } catch (error) {
+      await stopDetection(
+        errorMessage: 'Обнаружение недоступно. Повторите запуск.',
+      );
+      if (voiceEnabled && _alive) {
+        await _safetyTts.speakMessage('Внимание. Обнаружение недоступно.');
+      }
+    } finally {
+      starting = false;
+      if (_alive) _update(() {});
+    }
+  }
+
+  void _attachConnectedSocket(WebSocketChannel channel) {
+    _reconnectTimer?.cancel();
+    ++_session;
+    _safetyTts.resetScene();
+    _localYolo.cancelPending();
+    waitingForResponse = false;
+    lastResult = null;
+    _modeManager.setConnected();
+    socket = channel;
+    subscription = channel.stream.listen(
+      (message) {
+        if (identical(socket, channel)) onResult(message);
+      },
+      onError: (Object error) {
+        if (identical(socket, channel)) {
+          unawaited(_switchToOffline('Ошибка соединения'));
+        }
+      },
+      onDone: () {
+        if (identical(socket, channel)) {
+          unawaited(_switchToOffline('Сервер отключён'));
+        }
+      },
+    );
+  }
+
+  void _startReconnectTimer() {
+    _reconnectTimer?.cancel();
+    if (_offlineOnly || !_serverDetection) return;
+    _reconnectTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => unawaited(_reconnectIfPossible()),
+    );
+  }
+
+  Future<void> _reconnectIfPossible() async {
+    if (_reconnecting ||
+        !running ||
+        stopping ||
+        !_modeManager.isOffline ||
+        _offlineOnly ||
+        !_serverDetection ||
+        _lan.address == null) {
+      return;
+    }
+    _reconnecting = true;
+    final session = _session;
+    try {
+      final channel = await _modeManager.tryConnect(serverUrl);
+      if (channel == null) return;
+      try {
+        await _encoder.start();
+      } catch (_) {
+        unawaited(channel.sink.close());
+        rethrow;
+      }
+      if (!_alive ||
+          !running ||
+          session != _session ||
+          !_modeManager.isOffline ||
+          stopping) {
+        unawaited(channel.sink.close());
+        return;
+      }
+      _attachConnectedSocket(channel);
+      responseTimeout?.cancel();
+      waitingForResponse = false;
+      lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+      _update(() {
+        detections = [];
+        imageWidth = 0;
+        imageHeight = 0;
+        depthEnabled = false;
+        status = 'Подключение к серверу восстановлено';
+        lastSafetyWarning = '';
+      });
+    } catch (error) {
+      debugPrint('Server reconnect error: $error');
+    } finally {
+      _reconnecting = false;
+    }
+  }
+
+  Future<void> _switchToOffline(String reason) async {
+    if (!running || stopping || !_modeManager.isConnected) return;
+    _modeManager.setUnavailable();
+    final session = ++_session;
+    _safetyTts.resetScene();
+    _localYolo.cancelPending();
+    responseTimeout?.cancel();
+    responseTimeout = null;
+    waitingForResponse = false;
+
+    final previousSubscription = subscription;
+    final previousSocket = socket;
+    subscription = null;
+    socket = null;
+    await previousSubscription?.cancel();
+    try {
+      await previousSocket?.sink.close().timeout(
+        const Duration(milliseconds: 600),
+      );
+    } catch (_) {}
+
+    if (!_alive || !running || stopping || session != _session) return;
+    _update(() => status = 'Переключение в автономный режим: $reason');
+    try {
+      await _localYolo.initialize();
+      if (!_alive || !running || stopping || session != _session) return;
+      _modeManager.setOffline();
+      _localYolo.beginSession();
+      _startReconnectTimer();
+      _update(() {
+        detections = [];
+        imageWidth = 0;
+        imageHeight = 0;
+        depthEnabled = false;
+        depthMs = 0;
+        processingMs = 0;
+        yoloMs = 0;
+        offlinePreprocessMs = 0;
+        offlinePostprocessMs = 0;
+        lastSafetyWarning = '';
+        status = 'Автономный режим: обнаружение и голос, расстояние недоступно';
+      });
+      if (voiceEnabled && _alive) {
+        unawaited(
+          _safetyTts.speakMessage(
+            'Сервер недоступен. Включено локальное обнаружение без измерения расстояния.',
+          ),
+        );
+      }
+    } catch (error) {
+      await stopDetection(
+        errorMessage: 'Обнаружение недоступно. Повторите запуск.',
+      );
+      if (voiceEnabled && _alive) {
+        await _safetyTts.speakMessage('Внимание. Обнаружение недоступно.');
+      }
+    }
+  }
+
+  // ======================================
+  // FRAME PROCESSING
+  // ======================================
+
+  bool _admitCameraFrame() {
+    // Count all analyzer callbacks, including those dropped before plane transfer.
+    _performance.cameraFrame();
+    if (!const bool.fromEnvironment('CAMERA_EARLY_DROP', defaultValue: true)) {
+      return true;
+    }
+    return running &&
+        !stopping &&
+        (!_modeManager.isOffline ||
+            (!waitingForResponse && !_localYolo.isBusy));
+  }
+
+  void processFrame(CameraImage frame) {
+    _latestVlmFrame = frame;
+    _latestVlmFrameAt = DateTime.now().toUtc();
+    _offerVlmFrame(
+      frame,
+    ); // One requested frame; never await VLM from the detection pipeline.
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      _performance.cameraFrame();
+    }
+    if (running && !stopping) _checkFrameQuality(frame);
+    if (!running || waitingForResponse || stopping) {
+      return;
+    }
+
+    // Drop frames before copying NV21/JPEG. Cancellation never opens the
+    // native slot until the actual old reply has drained.
+    if (_modeManager.isOffline && _localYolo.isBusy) return;
+    if (_modeManager.isConnected && _encoder.isBusy) return;
+    final now = DateTime.now();
+
+    // Heat/battery policy may slow analysis; it never stops warnings.
+    final interval = math.max(
+      _modeManager.isOffline ? _offlineFrameIntervalMs : frameIntervalMs,
+      _deviceHealth.minFrameIntervalMs,
+    );
+    if (now.difference(lastSent).inMilliseconds < interval) return;
+
+    waitingForResponse = true;
+    lastSent = now;
+    _frameRoundTrip
+      ..reset()
+      ..start();
+
+    final sensorOrientation =
+        cameraController?.description.sensorOrientation ?? 90;
+
+    final rotation = frame.width > frame.height
+        ? ((sensorOrientation % 360) + 360) % 360
+        : 0;
+
+    if (_modeManager.isOffline) {
+      unawaited(_processOfflineFrame(frame, rotation));
+    } else if (_modeManager.isConnected) {
+      unawaited(_sendFrame(frame, rotation));
+    } else {
+      waitingForResponse = false;
+    }
+  }
+
+  Future<void> _processOfflineFrame(CameraImage frame, int rotation) async {
+    final session = _session;
+    final frameWatch = Stopwatch()..start();
+    try {
+      // Connected Mode continues using the original JPEG/WebSocket encoder.
+      // Offline Mode reads NV21 directly and avoids the JPEG round-trip.
+      final result = await _localYolo.detectNv21(frame, rotation);
+      if (!_alive ||
+          !running ||
+          session != _session ||
+          !_modeManager.isOffline ||
+          stopping) {
+        return;
+      }
+      cameraToResultMs = frameWatch.elapsedMicroseconds / 1000;
+      _beta.status('mode', 'offline');
+      _beta.status('yolo', 'ready');
+      _beta.metric('camera_to_yolo_ms', cameraToResultMs);
+      _beta.metric('yolo_inference_ms', result.yoloMs);
+      _logFirstDetectionResult('offline');
+      final alerts = _safetyTts.onDetections(
+        detections: result.detections,
+        imageWidth: result.imageWidth,
+        imageHeight: result.imageHeight,
+        frameAgeMs: frameWatch.elapsedMicroseconds / 1000,
+      );
+      _performance.record('camera_to_result_ms', cameraToResultMs);
+      _performance.record('inference_ms', result.yoloMs);
+      _performance.record('preprocess_ms', result.preprocessMs);
+      _performance.record('transfer_copy_ms', result.transferMs);
+      _performance.record('materialize_ms', result.materializeMs);
+      _performance.record('input_tensor_copy_ms', result.inputCopyMs);
+      _performance.record('output_view_ms', result.outputReadMs);
+      _performance.record('postprocess_ms', result.postprocessMs);
+      _performance.record(
+        'isolate_roundtrip_overhead_ms',
+        result.processingMs - result.workerMs - result.transferMs,
+      );
+      _performance.record('safety_ms', _safetyTts.lastSafetyMs);
+      _performance.yoloResult();
+      _onDetectionResult(alerts);
+      final now = DateTime.now();
+      final elapsed = lastResult == null
+          ? _detectStartup?.elapsedMicroseconds ?? 0
+          : now.difference(lastResult!).inMicroseconds;
+      lastResult = now;
+      _update(() {
+        detections = result.detections;
+        imageWidth = result.imageWidth;
+        imageHeight = result.imageHeight;
+        processingMs = result.processingMs;
+        yoloMs = result.yoloMs;
+        offlinePreprocessMs = result.preprocessMs;
+        offlinePostprocessMs = result.postprocessMs;
+        depthMs = 0;
+        depthEnabled = false;
+        fps = elapsed > 0 ? 1000000 / elapsed : 0;
+        lastSafetyWarning = alerts.isEmpty ? '' : alerts.first.text;
+      });
+    } catch (error) {
+      if (error is YoloRequestCancelled || session != _session) return;
+      debugPrint('OFFLINE YOLO ERROR: $error');
+      if (running && _modeManager.isOffline && !stopping) {
+        await stopDetection(
+          errorMessage: 'Обнаружение недоступно: ошибка локальной модели',
+        );
+        if (voiceEnabled && _alive) {
+          await _safetyTts.speakMessage('Ошибка локального обнаружения.');
+        }
+      }
+    } finally {
+      if (session == _session && _modeManager.isOffline) {
+        waitingForResponse = false;
+      }
+    }
+  }
+
+  Future<void> _sendFrame(CameraImage frame, int rotation) async {
+    final session = _session;
+    try {
+      final jpeg = await _encoder.encode(frame, rotation);
+
+      if (session != _session) return;
+      if (!running || !_modeManager.isConnected || socket == null) {
+        waitingForResponse = false;
+        return;
+      }
+
+      socket!.sink.add(jpeg);
+
+      responseTimeout?.cancel();
+
+      responseTimeout = Timer(const Duration(seconds: 10), () {
+        if (running) {
+          unawaited(_switchToOffline('Сервер не ответил вовремя'));
+        }
+      });
+    } catch (error) {
+      if (session != _session) return;
+      debugPrint('Frame processing error: $error');
+      waitingForResponse = false;
+      if (running && _modeManager.isConnected && !stopping) {
+        unawaited(_switchToOffline('Ошибка обработки кадра'));
+      }
+    }
+  }
+
+  // ======================================
+  // SERVER RESPONSE
+  // ======================================
+
+  void onResult(dynamic message) {
+    if (!_alive || !running || !_modeManager.isConnected) return;
+
+    try {
+      final data = jsonDecode(message as String) as Map<String, dynamic>;
+
+      if (!data.containsKey('detections')) return;
+      _logFirstDetectionResult('connected');
+
+      responseTimeout?.cancel();
+      responseTimeout = null;
+
+      final frameDetections = data['detections'] as List<dynamic>? ?? [];
+      final frameWidth = (data['image_width'] as num?)?.toInt() ?? 0;
+      final frameHeight = (data['image_height'] as num?)?.toInt() ?? 0;
+      // Same visual policy and same speaker in both modes. Do not forward
+      // arbitrary server prose or experimental distance_m values to speech.
+      final alerts = _safetyTts.onDetections(
+        detections: frameDetections,
+        imageWidth: frameWidth,
+        imageHeight: frameHeight,
+        allowReliableDepth: data['depth_enabled'] == true,
+        frameAgeMs: _frameRoundTrip.elapsedMicroseconds / 1000,
+      );
+      _performance.yoloResult();
+      _onDetectionResult(alerts);
+      final roundTrip = _frameRoundTrip.elapsedMicroseconds / 1000;
+      _beta.status('mode', 'connected');
+      _beta.metric('camera_to_yolo_ms', roundTrip);
+      _performance.record('camera_to_result_ms', roundTrip);
+      _performance.record(
+        'server_yolo_ms',
+        (data['yolo_ms'] as num?)?.toDouble(),
+      );
+      _performance.record(
+        'server_depth_ms',
+        (data['depth_ms'] as num?)?.toDouble(),
+      );
+      final backendMs = (data['processing_ms'] as num?)?.toDouble();
+      _performance.record('server_processing_ms', backendMs);
+      if (backendMs != null) {
+        _performance.record('network_and_encoding_ms', roundTrip - backendMs);
+      }
+      _performance.record('safety_ms', _safetyTts.lastSafetyMs);
+      final currentWarning = alerts.isEmpty ? '' : alerts.first.text;
+
+      final now = DateTime.now();
+      var currentFps = 0.0;
+
+      if (lastResult != null) {
+        final elapsed = now.difference(lastResult!).inMicroseconds;
+
+        if (elapsed > 0) {
+          currentFps = 1000000 / elapsed;
+        }
+      }
+
+      lastResult = now;
+
+      _update(() {
+        detections = frameDetections;
+
+        lastSafetyWarning = currentWarning;
+
+        imageWidth = frameWidth;
+
+        imageHeight = frameHeight;
+
+        processingMs = (data['processing_ms'] as num?)?.toDouble() ?? 0;
+
+        yoloMs = (data['yolo_ms'] as num?)?.toDouble() ?? 0;
+
+        depthMs = (data['depth_ms'] as num?)?.toDouble() ?? 0;
+
+        depthEnabled = data['depth_enabled'] == true;
+
+        fps = currentFps;
+      });
+    } catch (error) {
+      debugPrint('Response error: $error');
+    } finally {
+      waitingForResponse = false;
+    }
+  }
+
+  // ======================================
+  // VOICE COMMAND PROCESSING
+  // ======================================
+
+  Future<void> _executeVoiceCommand(VoiceCommand command) async {
+    try {
+      final reply = await _commandHandler.handleCommand(command);
+      if (!_alive) return;
+      if (command != VoiceCommand.repeat) {
+        lastVoiceReply = reply;
+      }
+      await _safetyTts.speakMessage(
+        reply,
+        remember: command != VoiceCommand.repeat,
+      );
+    } catch (error) {
+      debugPrint('Voice command failed: $error');
+
+      if (_alive) {
+        await _safetyTts.speakMessage('Ошибка выполнения команды');
+      }
+    }
+  }
+
+  // ======================================
+  // OBJECT DESCRIPTION
+  // ======================================
+
+  String _describeDetectedObjects() {
+    if (!running) {
+      return 'Нет свежих данных с камеры';
+    }
+
+    final resultAt = lastResult;
+    final age = resultAt == null ? null : DateTime.now().difference(resultAt);
+    if (age == null || age.isNegative || age > SafetyService.maxFrameGap) {
+      return 'Нет свежих данных с камеры';
+    }
+
+    return _safetyTts.describeScene();
+  }
+
+  // ======================================
+  // STOP DETECTION
+  // ======================================
+
+  Future<void> stopDetection({String? errorMessage}) async {
+    if (running) _field.add(FieldEventType.sessionStop, mode: _modeName);
+    _watchdog.stop();
+    _deviceHealth.stop();
+    _frameQuality.reset();
+    _beta.status('mode', 'stopped');
+    cancelEnvironmentDescription();
+    if (stopping) return;
+
+    stopping = true;
+    ++_session;
+    _awaitingFirstResult = false;
+    _localYolo.cancelPending();
+    _reconnectTimer?.cancel();
+    _modeManager.setUnavailable();
+    running = false;
+    waitingForResponse = false;
+
+    responseTimeout?.cancel();
+    responseTimeout = null;
+
+    await _safetyTts.stop();
+
+    try {
+      await subscription?.cancel();
+      subscription = null;
+
+      final camera = cameraController;
+
+      if (camera != null && camera.value.isStreamingImages) {
+        await camera.stopImageStream();
+      }
+
+      await socket?.sink.close().timeout(const Duration(milliseconds: 600));
+      socket = null;
+    } catch (error) {
+      debugPrint('Stop error: $error');
+    } finally {
+      stopping = false;
+
+      if (_alive) {
+        _update(() {
+          detections = [];
+          lastSafetyWarning = '';
+
+          imageWidth = 0;
+          imageHeight = 0;
+
+          processingMs = 0;
+          yoloMs = 0;
+          offlinePreprocessMs = 0;
+          offlinePostprocessMs = 0;
+          depthMs = 0;
+          fps = 0;
+
+          depthEnabled = false;
+          status = errorMessage ?? 'Обнаружение остановлено';
+          systemWarning = '';
+        });
+      }
+    }
+  }
+
+  // ======================================
+  // PUSH-TO-TALK VOICE INPUT
+  // ======================================
+
+  Future<VlmFrame> _captureVlmFrame() async {
+    _vlmRequestedAt = DateTime.now().toUtc();
+    final token = ++_vlmCaptureEpoch;
+    await _encoder.start();
+    if (!_alive ||
+        !running ||
+        token != _vlmCaptureEpoch ||
+        cameraController?.value.isStreamingImages != true) {
+      throw StateError('Camera is not streaming');
+    }
+    final request = Completer<VlmFrame>();
+    _vlmFrameRequest = request;
+    final latest = _latestVlmFrame;
+    final captured = _latestVlmFrameAt;
+    if (latest != null &&
+        captured != null &&
+        DateTime.now().toUtc().difference(captured) <
+            const Duration(milliseconds: 250)) {
+      _offerVlmFrame(latest, capturedAt: captured);
+    }
+    try {
+      return await request.future.timeout(const Duration(seconds: 2));
+    } finally {
+      if (identical(_vlmFrameRequest, request)) _vlmFrameRequest = null;
+    }
+  }
+
+  void _offerVlmFrame(CameraImage frame, {DateTime? capturedAt}) {
+    final request = _vlmFrameRequest;
+    if (request == null || request.isCompleted || !running || _encoder.isBusy) {
+      return;
+    }
+    _vlmFrameRequest = null;
+    capturedAt ??= DateTime.now().toUtc();
+    final acquisitionMs = _vlmRequestedAt == null
+        ? 0.0
+        : DateTime.now().toUtc().difference(_vlmRequestedAt!).inMicroseconds /
+              1000;
+    final sensor = cameraController?.description.sensorOrientation ?? 90;
+    final rotation = frame.width > frame.height
+        ? (sensor % 360 + 360) % 360
+        : 0;
+    final watch = Stopwatch()..start();
+    unawaited(
+      _encoder
+          .encode(frame, rotation, maxDimension: 640)
+          .then(
+            (jpeg) {
+              if (!request.isCompleted) {
+                request.complete(
+                  VlmFrame(
+                    jpeg,
+                    capturedAt!,
+                    acquisitionMs: acquisitionMs,
+                    preprocessingMs: watch.elapsedMicroseconds / 1000,
+                  ),
+                );
+              }
+            },
+            onError: (Object error, StackTrace stack) {
+              if (!request.isCompleted) request.completeError(error, stack);
+            },
+          ),
+    );
+  }
+
+  Future<String?> describeEnvironment() async {
+    if (!_alive) return null;
+    if (_offlineOnly || !_lan.available) {
+      final message = _offlineOnly
+          ? 'Сеть отключена в автономном режиме'
+          : 'Подробное описание недоступно. Проверьте подключение к серверу';
+      _update(() => _vlmCameraMessage = message);
+      await _safetyTts.speakMessage(message);
+      return null;
+    }
+    if (!running || cameraController?.value.isStreamingImages != true) {
+      const message = 'Сначала нажмите «Начать обнаружение»';
+      _update(() => _vlmCameraMessage = message);
+      await _safetyTts.speakMessage(message);
+      return null;
+    }
+    if (_vlm.isBusy) return null;
+    _update(() => _vlmCameraMessage = '');
+    await _safetyTts.speakMessage('Запрашиваю подробное описание на сервере');
+    if (!_alive || !_foreground || !running) return null;
+    return _vlm.describe();
+  }
+
+  void cancelEnvironmentDescription() {
+    _latestVlmFrame = null;
+    _latestVlmFrameAt = null;
+    ++_vlmCaptureEpoch;
+    _vlm.cancel();
+    final pending = _vlmFrameRequest;
+    _vlmFrameRequest = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(StateError('VLM cancelled'));
+    }
+  }
+
+  VlmService get diagnosticVlm {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('VLM_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit VLM diagnostics build required');
+    }
+    return _vlm;
+  }
+
+  WakeWordService get diagnosticWake {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('OWW_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit OWW diagnostics build required');
+    }
+    return _wake;
+  }
+
+  Future<void> setWakeListeningForDiagnostics(bool enabled) async {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('OWW_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit OWW diagnostics build required');
+    }
+    _wakeDiagnosticsSuspended = !enabled;
+    _wakeResume?.cancel();
+    if (enabled) {
+      _resumeWake();
+    } else {
+      await _wake.stop();
+    }
+  }
+
+  SafetyTtsService get diagnosticSpeech {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('VLM_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit VLM diagnostics build required');
+    }
+    return _safetyTts;
+  }
+
+  Future<void> suspendCameraForDiagnostic() async {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('VOSK_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit diagnostics build required');
+    }
+    await stopDetection();
+    await _cameraInitialization;
+    final camera = cameraController;
+    cameraController = null;
+    await camera?.dispose();
+    if (_alive) _update(() {});
+  }
+
+  VoskService get diagnosticVosk {
+    if (kReleaseMode &&
+        !const bool.fromEnvironment('VOSK_DIAGNOSTICS_ENABLED')) {
+      throw StateError('Explicit diagnostics build required');
+    }
+    return _vosk;
+  }
+
+  Future<void> activateVoiceCommand({bool fromWake = false}) async {
+    if (!_alive || _speechOwnsAudio) return;
+    if (_vosk.isListening) {
+      await _vosk.stopListening();
+      return;
+    }
+    if (processingVoiceCommand) {
+      _voiceRouter.cancel();
+      await _vosk.cancel();
+      return;
+    }
+    _update(() => processingVoiceCommand = true);
+    int? id;
+    try {
+      final pending = _vosk.startListening();
+      id = _vosk.session;
+      _voiceRouter.begin(id);
+      final text = await pending;
+      if (_alive && !_speechOwnsAudio && text == null && _vosk.isCurrent(id)) {
+        _beta.count('no_command');
+        _beta.error('vosk', 'no_command');
+        if (fromWake) {
+          await _safetyTts.speakMessage(
+            'Команда не распознана. Повторите после «Эй, Нави».',
+          );
+        }
+        return;
+      }
+      if (_alive && _speechOwnsAudio && text == null && _safetyTts.isWarning) {
+        // A safety warning took the microphone mid-command. The warning wins,
+        // but the command is no longer dropped silently.
+        _beta.count('vosk_interrupted_by_warning');
+        diagnosticLog('VOSK INTERRUPTED session=$id reason=safety_warning');
+        unawaited(
+          _safetyTts.speakMessage(
+            'Команда прервана предупреждением. Повторите после «Эй, Нави».',
+          ),
+        );
+        return;
+      }
+      if (!_alive || _speechOwnsAudio || text == null || !_vosk.isCurrent(id)) {
+        return;
+      }
+      final command = _voiceRouter.route(
+        text,
+        session: id,
+        isFinal: true,
+        alternatives: _vosk.alternatives,
+      );
+      diagnosticLog(
+        'VOSK ROUTE session=$id command=${command.name} camera_active=$running',
+      );
+      _beta.recognized(command);
+      if (command == VoiceCommand.unknown) {
+        if (_voiceRouter.lastRejection == 'primary_unknown') {
+          _beta.count('vosk_primary_unknown');
+        } else if (_voiceRouter.lastRejection == 'alternatives_conflict') {
+          _beta.count('vosk_alternatives_conflict');
+          if (_voiceRouter.primaryCandidate == VoiceCommand.describe) {
+            _beta.count('vosk_rejected_describe');
+          } else if (_voiceRouter.primaryCandidate ==
+              VoiceCommand.describeEnvironment) {
+            _beta.count('vosk_rejected_describe_environment');
+          }
+        }
+        diagnosticLog(
+          'VOSK REJECT reason=${_voiceRouter.lastRejection} candidate=${_voiceRouter.primaryCandidate.name}',
+        );
+      }
+      _update(() => recognizedVoiceText = betaCommandLabels[command]!);
+      final actionsEnabled =
+          (_voiceActionsAccepted ||
+          (fromWake &&
+              _wakeEnabled &&
+              const bool.fromEnvironment(
+                'OWW_ACTIONS_ENABLED',
+                defaultValue: true,
+              )));
+      final execute = actionsEnabled && command != VoiceCommand.unknown;
+      if (fromWake && command == VoiceCommand.unknown) {
+        await _safetyTts.speakMessage(
+          'Команда не распознана. Повторите попытку.',
+        );
+      }
+      if (execute) {
+        if (!_vosk.beginExecution(id)) return;
+        if (command == VoiceCommand.describeEnvironment) {
+          await describeEnvironment();
+        } else {
+          await _executeVoiceCommand(command);
+        }
+      }
+      lastVoiceAction = {
+        'session': id,
+        'command': command.name,
+        'raw_text': text,
+        'running_after': running,
+        'reply': lastVoiceReply,
+        'actions_enabled': actionsEnabled,
+        'wake_gated': fromWake,
+        'executed': execute,
+        'intent_only': !execute && command == VoiceCommand.describeEnvironment,
+      };
+      if (const bool.fromEnvironment('VOSK_DIAGNOSTICS_ENABLED')) {
+        unawaited(
+          NativeVoskBackend.channel
+              .invokeMethod<void>('logAction', {
+                'diagnostic_capture': true,
+                'type': 'action',
+                'session': id,
+                'command': command.name,
+                'raw_text': text,
+                'running_after': running,
+                'reply': lastVoiceReply,
+                'actions_enabled': actionsEnabled,
+                'wake_gated': fromWake,
+                'executed': execute,
+                'intent_only':
+                    !execute && command == VoiceCommand.describeEnvironment,
+                'wall_time_ms': DateTime.now().millisecondsSinceEpoch,
+              })
+              .catchError((Object error) {
+                debugPrint('Vosk action logging: $error');
+              }),
+        );
+      }
+      diagnosticLog(
+        'VOSK ACTION session=$id command=${command.name} running=$running',
+      );
+    } catch (error) {
+      _beta.count('voice_errors');
+      _beta.error('vosk', 'recognition_failed');
+      debugPrint('VOSK COMMAND ERROR code=recognition_failed');
+      if (_alive) {
+        _update(
+          () => recognizedVoiceText =
+              'Не удалось распознать команду. Повторите попытку.',
+        );
+      }
+    } finally {
+      _beta.commandFinished();
+      if (id != null) _vosk.endExecution(id);
+      if (_alive) _update(() => processingVoiceCommand = false);
+      _resumeWake();
+    }
+  }
+
+  BetaDiagnostics get betaDiagnostics => _beta;
+
+  // ======================================
+  // PUBLIC STATE AND ACTIONS FOR THE PAGE
+  // ======================================
+
+  bool get cameraReady => cameraController?.value.isInitialized == true;
+  String get offlineModelStatus => _offlineModelStatus;
+  String get lanLabel => _lan.label;
+  Uri? get lanAddress => _lan.address;
+  bool get offlineOnly => _offlineOnly;
+  bool get offlineOnlyLocked => _forcedOffline;
+  bool get isOffline => _modeManager.isOffline;
+  bool get isConnected => _modeManager.isConnected;
+  bool get speechOwnsAudio => _speechOwnsAudio;
+  bool get ttsReady => _safetyTts.offlineVoiceReady;
+  String? get ttsError => _safetyTts.lastError;
+  VoskState get voskState => _vosk.state;
+  bool get wakeEnabled => _wakeEnabled;
+  bool get voiceActionsAccepted => _voiceActionsAccepted;
+  String? get wakeError => _wake.lastError;
+  bool get wakeListening => _wake.isListening;
+  VlmService get vlm => _vlm;
+  String get vlmCameraMessage => _vlmCameraMessage;
+
+  void setVoiceEnabled(bool enabled) {
+    _safetyTts.setEnabled(enabled);
+    _update(() => voiceEnabled = enabled);
+  }
+
+  /// "Что впереди": local scene summary from the latest detections.
+  Future<void> describeAhead() => _executeVoiceCommand(VoiceCommand.describe);
+
+  void cancelVoiceCommand() {
+    _voiceRouter.cancel();
+    unawaited(_vosk.cancel());
+  }
+
+  Future<void> connectLan(String address) async {
+    cancelEnvironmentDescription();
+    await _lan.connect(address);
+  }
+
+  Future<void> refreshBetaMetadata() async {
+    try {
+      _beta.configure(await BetaPlatform().metadata());
+    } catch (_) {}
+  }
+
+  void retryWake() {
+    _wakeRetries = 0;
+    _resumeWake();
+  }
+
+  /// The diagnostics page plays reference phrases aloud; keep the wake word
+  /// detector off meanwhile so it does not trigger on them.
+  Future<void> setDiagnosticsInstructionsVisible(bool visible) async {
+    _wakeDiagnosticsSuspended = visible;
+    if (visible) {
+      _wakeResume?.cancel();
+      await _wake.stop();
+    } else {
+      _resumeWake();
+    }
+  }
+
+  // ======================================
+  // CLEANUP
+  // ======================================
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _lan.removeListener(_lanChanged);
+    _lanDiscovery.cancel();
+    _lan.dispose();
+    _wakeRetry?.cancel();
+    _wake.onActivation = null;
+    _wake.onSignalMeasured = null;
+    _wakeResume?.cancel();
+    _wake.onChanged = null;
+    _wake.onInferenceMeasured = null;
+    unawaited(_wake.dispose());
+    _vlm.onChanged = null;
+    cancelEnvironmentDescription();
+    _vlm.dispose();
+    ++_session;
+    running = false;
+
+    responseTimeout?.cancel();
+
+    AndroidCameraCameraX.frameAdmission = null;
+    AndroidCameraCameraX.frameProfile = null;
+    AndroidCameraCameraX.analysisWidth = AndroidCameraCameraX.analysisHeight =
+        0;
+    _performance.dispose();
+    _safetyTts.onSpeakingChanged = null;
+    _safetyTts.deferAlert = null;
+    _safetyTts.onSpeechStarted = null;
+    _safetyTts.onLatencyMeasured = null;
+    _safetyTts.onMessageStarted = null;
+    _vosk.onStateChanged = null;
+    _vosk.onMeasured = null;
+    unawaited(_vosk.dispose());
+    _vosk.onPartial = null;
+    _voiceRouter.cancel();
+
+    unawaited(subscription?.cancel());
+    unawaited(socket?.sink.close());
+
+    unawaited(cameraController?.dispose());
+
+    _encoder.dispose();
+    _reconnectTimer?.cancel();
+    unawaited(_localYolo.dispose());
+
+    unawaited(_safetyTts.dispose());
+    _watchdog.dispose();
+    _deviceHealth.dispose();
+    _beta.dispose();
+
+    super.dispose();
+  }
+}

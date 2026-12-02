@@ -1,0 +1,73 @@
+model/scene,method,set,n,mae,rmse,medae,maxae,bias,scene_mae_std,monotonic
+indoor-small / indoor,none (model metric),validation,1756,0.469,0.697,0.323,5.907,0.075,0.196,True
+indoor-small / indoor,none (model metric),phone_tape,150,0.477,0.529,0.515,0.845,0.477,,True
+indoor-small / indoor,scale only,validation,1756,0.435,0.677,0.277,6.01,-0.075,0.202,True
+indoor-small / indoor,scale only,phone_tape,150,0.411,0.461,0.433,0.758,0.411,,True
+indoor-small / indoor,linear,validation,1756,0.443,0.655,0.321,5.758,0.005,0.172,True
+indoor-small / indoor,linear,phone_tape,150,0.795,0.809,0.761,1.071,0.795,,True
+indoor-small / indoor,polynomial deg2,validation,1756,0.437,0.653,0.314,5.814,0.003,0.177,True
+indoor-small / indoor,polynomial deg2,phone_tape,150,0.637,0.668,0.652,0.973,0.637,,True
+indoor-small / indoor,theil-sen (robust),validation,1756,0.424,0.666,0.284,5.914,-0.131,0.196,True
+indoor-small / indoor,theil-sen (robust),phone_tape,150,0.623,0.642,0.596,0.908,0.623,,True
+indoor-small / indoor,huber (robust),validation,1756,0.425,0.661,0.287,5.881,-0.1,0.189,True
+indoor-small / indoor,huber (robust),phone_tape,150,0.658,0.676,0.63,0.942,0.658,,True
+indoor-small / indoor,log-linear (power),validation,1756,0.427,0.658,0.29,5.856,-0.068,0.187,True
+indoor-small / indoor,log-linear (power),phone_tape,150,0.601,0.636,0.62,0.94,0.601,,True
+indoor-small / indoor,piecewise linear,validation,1756,0.44,0.654,0.315,5.767,0.003,0.173,True
+indoor-small / indoor,piecewise linear,phone_tape,150,0.736,0.756,0.724,1.039,0.736,,True
+indoor-small / indoor,isotonic,validation,1756,0.434,0.652,0.304,5.83,-0.002,0.178,True
+indoor-small / indoor,isotonic,phone_tape,150,0.652,0.689,0.667,0.967,0.652,,True
+outdoor-small / indoor,none (model metric),validation,1756,5.286,6.336,4.238,34.67,5.281,1.181,True
+outdoor-small / indoor,none (model metric),phone_tape,150,6.358,6.486,6.731,7.922,6.358,,True
+outdoor-small / indoor,scale only,validation,1756,0.681,1.05,0.405,7.839,0.004,0.258,True
+outdoor-small / indoor,scale only,phone_tape,150,1.657,1.696,1.619,2.188,1.657,,True
+outdoor-small / indoor,linear,validation,1756,0.578,0.857,0.406,7.168,-0.016,0.235,True
+outdoor-small / indoor,linear,phone_tape,150,1.765,1.775,1.67,2.067,1.765,,True
+outdoor-small / indoor,polynomial deg2,validation,1756,0.577,0.855,0.402,7.165,-0.016,0.235,True
+outdoor-small / indoor,polynomial deg2,phone_tape,150,1.767,1.777,1.666,2.074,1.767,,True
+outdoor-small / indoor,theil-sen (robust),validation,1756,0.576,0.867,0.389,7.288,-0.134,0.238,True
+outdoor-small / indoor,theil-sen (robust),phone_tape,150,1.644,1.655,1.544,1.95,1.644,,True
+outdoor-small / indoor,huber (robust),validation,1756,0.575,0.864,0.391,7.264,-0.113,0.238,True
+outdoor-small / indoor,huber (robust),phone_tape,150,1.672,1.682,1.582,1.967,1.672,,True
+outdoor-small / indoor,log-linear (power),validation,1756,0.564,0.855,0.381,7.216,-0.124,0.24,True
+outdoor-small / indoor,log-linear (power),phone_tape,150,1.693,1.707,1.595,2.034,1.693,,True
+outdoor-small / indoor,piecewise linear,validation,1756,0.563,0.846,0.384,7.003,-0.014,0.236,True
+outdoor-small / indoor,piecewise linear,phone_tape,150,1.813,1.833,1.796,2.177,1.813,,True
+outdoor-small / indoor,isotonic,validation,1756,0.582,0.871,0.392,7.022,-0.008,0.24,True
+outdoor-small / indoor,isotonic,phone_tape,150,1.865,1.895,1.796,2.389,1.865,,True
+indoor-base / indoor,none (model metric),validation,1756,0.469,0.699,0.334,6.088,0.117,0.181,True
+indoor-base / indoor,none (model metric),phone_tape,150,0.532,0.535,0.543,0.626,0.532,,True
+indoor-base / indoor,scale only,validation,1756,0.406,0.666,0.232,6.227,-0.109,0.19,True
+indoor-base / indoor,scale only,phone_tape,150,0.429,0.431,0.431,0.515,0.429,,True
+indoor-base / indoor,linear,validation,1756,0.414,0.64,0.29,5.93,-0.008,0.157,True
+indoor-base / indoor,linear,phone_tape,150,0.805,0.806,0.811,0.891,0.805,,True
+indoor-base / indoor,polynomial deg2,validation,1756,0.411,0.639,0.288,5.975,-0.009,0.158,True
+indoor-base / indoor,polynomial deg2,phone_tape,150,0.723,0.724,0.712,0.801,0.723,,True
+indoor-base / indoor,theil-sen (robust),validation,1756,0.397,0.658,0.24,6.087,-0.156,0.183,True
+indoor-base / indoor,theil-sen (robust),phone_tape,150,0.643,0.645,0.649,0.728,0.643,,True
+indoor-base / indoor,huber (robust),validation,1756,0.394,0.648,0.244,6.069,-0.117,0.174,True
+indoor-base / indoor,huber (robust),phone_tape,150,0.654,0.655,0.656,0.734,0.654,,True
+indoor-base / indoor,log-linear (power),validation,1756,0.401,0.647,0.259,6.027,-0.075,0.171,True
+indoor-base / indoor,log-linear (power),phone_tape,150,0.65,0.651,0.645,0.736,0.65,,True
+indoor-base / indoor,piecewise linear,validation,1756,0.414,0.64,0.289,5.938,-0.008,0.155,True
+indoor-base / indoor,piecewise linear,phone_tape,150,0.824,0.825,0.842,0.924,0.824,,True
+indoor-base / indoor,isotonic,validation,1756,0.415,0.641,0.286,5.88,-0.011,0.158,True
+indoor-base / indoor,isotonic,phone_tape,150,0.792,0.807,0.866,1.011,0.792,,True
+outdoor-base / indoor,none (model metric),validation,1756,6.832,7.907,5.393,33.108,6.831,1.324,True
+outdoor-base / indoor,none (model metric),phone_tape,150,6.545,6.615,6.773,7.68,6.545,,True
+outdoor-base / indoor,scale only,validation,1756,0.659,0.957,0.427,6.264,0.026,0.241,True
+outdoor-base / indoor,scale only,phone_tape,150,1.335,1.352,1.225,1.661,1.335,,True
+outdoor-base / indoor,linear,validation,1756,0.565,0.818,0.411,6.626,-0.014,0.232,True
+outdoor-base / indoor,linear,phone_tape,150,1.554,1.561,1.552,1.749,1.554,,True
+outdoor-base / indoor,polynomial deg2,validation,1756,0.566,0.819,0.414,6.639,-0.014,0.232,True
+outdoor-base / indoor,polynomial deg2,phone_tape,150,1.556,1.563,1.561,1.746,1.556,,True
+outdoor-base / indoor,theil-sen (robust),validation,1756,0.563,0.83,0.396,6.748,-0.144,0.229,True
+outdoor-base / indoor,theil-sen (robust),phone_tape,150,1.417,1.425,1.41,1.615,1.417,,True
+outdoor-base / indoor,huber (robust),validation,1756,0.563,0.826,0.402,6.73,-0.106,0.231,True
+outdoor-base / indoor,huber (robust),phone_tape,150,1.473,1.479,1.476,1.662,1.473,,True
+outdoor-base / indoor,log-linear (power),validation,1756,0.556,0.824,0.398,6.651,-0.112,0.239,True
+outdoor-base / indoor,log-linear (power),phone_tape,150,1.464,1.472,1.41,1.693,1.464,,True
+outdoor-base / indoor,piecewise linear,validation,1756,0.54,0.802,0.372,6.759,-0.006,0.234,True
+outdoor-base / indoor,piecewise linear,phone_tape,150,1.669,1.689,1.577,2.025,1.669,,True
+outdoor-base / indoor,isotonic,validation,1756,0.552,0.813,0.378,6.555,-0.005,0.246,True
+outdoor-base / indoor,isotonic,phone_tape,150,1.606,1.617,1.56,1.847,1.606,,True

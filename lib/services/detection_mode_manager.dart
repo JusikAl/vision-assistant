@@ -1,4 +1,7 @@
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+import 'tls_pinning.dart';
 
 enum DetectionMode { unavailable, offline, connected }
 
@@ -14,7 +17,14 @@ class DetectionModeManager {
   Future<WebSocketChannel?> tryConnect(String url) async {
     WebSocketChannel? channel;
     try {
-      channel = WebSocketChannel.connect(Uri.parse(url));
+      final uri = Uri.parse(url);
+      channel = uri.scheme == 'wss'
+          // Same certificate pin as the health check and VLM requests.
+          ? IOWebSocketChannel.connect(
+              uri,
+              customClient: TlsPins.instance.httpClient(),
+            )
+          : WebSocketChannel.connect(uri);
       await channel.ready.timeout(const Duration(seconds: 3));
       lastConnectionError = null;
       return channel;

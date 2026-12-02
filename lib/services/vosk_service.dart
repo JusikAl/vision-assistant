@@ -53,8 +53,10 @@ class NativeVoskBackend implements VoskBackend {
 }
 
 class VoskService {
-  VoskService({VoskBackend? backend, this.timeout = const Duration(seconds: 10)})
-    : _backend = backend ?? NativeVoskBackend() {
+  VoskService({
+    VoskBackend? backend,
+    this.timeout = const Duration(seconds: 10),
+  }) : _backend = backend ?? NativeVoskBackend() {
     _subscription = _backend.events.listen(
       _event,
       onError: (Object error) => _fail(error),

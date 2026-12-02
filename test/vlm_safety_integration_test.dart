@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/safety_tts_service.dart';
+import 'package:yolo_live_detection/services/safety_tts_service.dart';
 import 'package:yolo_live_detection/services/vlm_service.dart';
 
 import 'safety_tts_service_test.dart' show FakeTts;

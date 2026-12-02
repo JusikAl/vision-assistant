@@ -64,18 +64,24 @@ void main() {
     await backend.controller.close();
   });
   Future<void> settle() => Future<void>.delayed(Duration.zero);
-  test('watchdog includes a stuck native start before acknowledgement', () async {
-    await service.dispose();
-    service = VoskService(backend: backend, timeout: const Duration(milliseconds: 10));
-    backend.startGate = Completer<void>();
-    final result = service.startListening();
-    final failure = expectLater(result, throwsA(isA<TimeoutException>()));
-    await failure;
-    expect(service.state, VoskState.error);
-    backend.startGate!.complete();
-    backend.startGate = null;
-    await settle();
-  });
+  test(
+    'watchdog includes a stuck native start before acknowledgement',
+    () async {
+      await service.dispose();
+      service = VoskService(
+        backend: backend,
+        timeout: const Duration(milliseconds: 10),
+      );
+      backend.startGate = Completer<void>();
+      final result = service.startListening();
+      final failure = expectLater(result, throwsA(isA<TimeoutException>()));
+      await failure;
+      expect(service.state, VoskState.error);
+      backend.startGate!.complete();
+      backend.startGate = null;
+      await settle();
+    },
+  );
   test('malformed partial fails once and allows a fresh session', () async {
     final pending = service.startListening();
     await settle();

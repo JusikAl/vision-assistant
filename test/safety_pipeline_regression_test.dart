@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/safety_tts_service.dart';
+import 'package:yolo_live_detection/services/safety_tts_service.dart';
 import 'package:yolo_live_detection/services/safety_diagnostics.dart';
 import 'package:yolo_live_detection/services/yolo_postprocessor.dart';
 import 'package:yolo_live_detection/services/yolo_preprocessor.dart';

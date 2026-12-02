@@ -23,7 +23,7 @@ class VoiceCommandParser {
     final command = normalize(text)
         .replaceFirst(RegExp(r'^(?:пожалуйста|джарвис) '), '')
         .replaceFirst(RegExp(r' пожалуйста$'), '');
-    // Whisper can repeat a complete phrase, e.g. "Остановить. Остановить."
+    // ASR can repeat a complete phrase, e.g. "Остановить. Остановить."
     // Accept only an exact repetition covering EVERY token. Mixed requests,
     // negations and partial trailing phrases are never discarded or guessed.
     final words = command.split(' ');
@@ -117,3 +117,16 @@ class VoiceCommandParser {
     return VoiceCommand.unknown;
   }
 }
+
+/// Russian display labels for commands (UI, diagnostics, TalkBack).
+const betaCommandLabels = <VoiceCommand, String>{
+  VoiceCommand.start: 'Начать обнаружение',
+  VoiceCommand.stop: 'Остановить обнаружение',
+  VoiceCommand.describe: 'Что впереди',
+  VoiceCommand.describeEnvironment: 'Описать окружение',
+  VoiceCommand.repeat: 'Повторить',
+  VoiceCommand.enableWarnings: 'Включить предупреждения',
+  VoiceCommand.disableWarnings: 'Выключить предупреждения',
+  VoiceCommand.help: 'Помощь',
+  VoiceCommand.unknown: 'Команда не распознана',
+};

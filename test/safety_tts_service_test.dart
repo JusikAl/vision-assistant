@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/safety_tts_service.dart';
+import 'package:yolo_live_detection/services/safety_tts_service.dart';
 import 'package:yolo_live_detection/services/safety_diagnostics.dart';
 
 class FakeTts extends FlutterTts {
@@ -230,15 +230,171 @@ void main() {
       native.stopGate!.complete();
       native.stopGate = null;
       await tester.pump();
-      await description;
       expect(native.spoken, ['scene description', 'stairs']);
       expect(
         native.events.indexOf('stop:end'),
         lessThan(native.events.indexOf('speak:stairs')),
       );
+      // The interrupted reply is not lost: it continues after the warning.
+      native.complete();
+      await tester.pump();
+      expect(native.spoken, ['scene description', 'stairs', 'scene description']);
+      native.complete();
+      await tester.pump();
+      await description;
       expect(native.maxActive, 1);
     },
   );
+
+  speechTest('VLM reply resumes from the interrupted sentence', (tester) async {
+    const text =
+        'Впереди коридор. Слева дверь и стул. Справа стол у стены.';
+    final description = service.speakMessage(text);
+    await tester.pump();
+    // The engine reports word progress inside the second sentence.
+    native.progressHandler?.call(text, text.indexOf('стул'), 0, 'стул');
+    service.onFrame([alert('stairs', 3)]);
+    await tester.pump();
+    expect(native.spoken.last, 'stairs');
+    native.complete();
+    await tester.pump();
+    expect(native.spoken.last, 'Слева дверь и стул. Справа стол у стены.');
+    native.complete();
+    await tester.pump();
+    await description;
+    expect(service.isSpeaking, isFalse);
+  });
+
+  speechTest('critical warning beats a reply; normal warning waits for it', (
+    tester,
+  ) async {
+    final reply = service.speakMessage('reply');
+    await tester.pump();
+    service.onFrame([alert('car:left', 2)]);
+    await tester.pump();
+    expect(native.stops, 0, reason: 'NORMAL never cuts a reply');
+    service.onFrame([alert('car:left', 2), alert('wall', 4)]);
+    await tester.pump();
+    expect(native.spoken, ['reply', 'wall']);
+    expect(service.activePriority, SpeechPriority.critical);
+    native.complete();
+    await tester.pump();
+    expect(native.spoken.last, 'reply'); // resumed before the P2 warning
+    native.complete();
+    await tester.pump();
+    await reply;
+  });
+
+  speechTest('long description is not cut by a fixed timeout', (tester) async {
+    final long = List.filled(40, 'Слева стоит скамейка у стены.').join(' ');
+    final reply = service.speakMessage(long);
+    await tester.pump();
+    // ~1200 characters: ~90 s of speech at rate 0.5, far over the old 30 s.
+    await tester.pump(const Duration(seconds: 60));
+    expect(native.stops, 0);
+    expect(service.isSpeaking, isTrue);
+    native.complete();
+    await tester.pump();
+    await reply;
+    expect(service.lastError, isNull);
+  });
+
+  speechTest('hung engine is released by the length-scaled watchdog', (
+    tester,
+  ) async {
+    final reply = service.speakMessage('short');
+    await tester.pump();
+    await tester.pump(SafetyTtsService.completionTimeoutFor(
+      'short',
+      warning: false,
+    ));
+    await tester.pump();
+    await reply;
+    expect(service.isSpeaking, isFalse);
+    expect(service.lastError, contains('TimeoutException'));
+    service.onFrame([alert('stairs', 3)]);
+    await tester.pump();
+    expect(native.spoken.last, 'stairs', reason: 'queue never stays blocked');
+  });
+
+  speechTest('engine error without completion frees the queue at once', (
+    tester,
+  ) async {
+    native.resolveSpeakOnStop = false;
+    final reply = service.speakMessage('broken');
+    await tester.pump();
+    native.errorHandler?.call('Error from TextToSpeech (speak) - -8');
+    service.onFrame([alert('stairs', 3)]);
+    await tester.pump();
+    // No 30 s wait: the warning speaks at once, then the reply is retried.
+    expect(native.spoken, ['broken', 'stairs']);
+    native.complete();
+    await tester.pump();
+    expect(native.spoken, ['broken', 'stairs', 'broken']);
+    native.complete();
+    await tester.pump();
+    await reply;
+  });
+
+  speechTest('identical reply is not queued twice', (tester) async {
+    final first = service.speakMessage('Команда не распознана');
+    final second = service.speakMessage('Команда не распознана');
+    await tester.pump();
+    native.complete();
+    await tester.pump();
+    await Future.wait([first, second]);
+    expect(native.spoken, ['Команда не распознана']);
+  });
+
+  speechTest('microphone stays released across queued utterances', (
+    tester,
+  ) async {
+    final changes = <bool>[];
+    service.onSpeakingChanged = (value) async => changes.add(value);
+    service.onFrame([alert('stairs', 3), alert('car', 2)]);
+    await tester.pump();
+    native.complete();
+    await tester.pump();
+    expect(native.spoken, ['stairs', 'car']);
+    expect(changes, [true]);
+    native.complete();
+    await tester.pump();
+    expect(changes, [true, false]);
+  });
+
+  speechTest('slow microphone release cannot hold back a warning', (
+    tester,
+  ) async {
+    service.onSpeakingChanged = (value) async {
+      if (value) await Completer<void>().future; // never acknowledges
+    };
+    service.onFrame([alert('stairs', 3)]);
+    await tester.pump();
+    expect(native.spoken, isEmpty);
+    now = now.add(const Duration(milliseconds: 1000));
+    service.onFrame([alert('stairs', 3)]);
+    await tester.pump(SafetyTtsService.audioHandoffTimeout);
+    expect(native.spoken, ['stairs']);
+  });
+
+  test('speech priorities map onto warning priorities', () {
+    expect(SpeechPriority.ofWarning(WarningPriority.p0.value),
+        SpeechPriority.critical);
+    expect(SpeechPriority.ofWarning(WarningPriority.p1.value),
+        SpeechPriority.high);
+    expect(SpeechPriority.ofWarning(WarningPriority.p2.value),
+        SpeechPriority.normal);
+    expect(SpeechPriority.ofWarning(WarningPriority.p3.value),
+        SpeechPriority.low);
+  });
+
+  test('resume offset is the start of the current sentence', () {
+    const text = 'Один. Два три! Четыре';
+    expect(SafetyTtsService.resumeOffset(text, 0, 0), 0);
+    expect(SafetyTtsService.resumeOffset(text, 8, 0), 6);
+    expect(SafetyTtsService.resumeOffset(text, text.length, 0), 15);
+    expect(SafetyTtsService.resumeOffset(text, 2, 6), 6); // never goes back
+  });
 
   speechTest(
     'low priority does not interrupt manual answer; warning can replace lower warning',
@@ -272,7 +428,9 @@ void main() {
     native.stopGate!.complete();
     native.stopGate = null;
     await tester.pump();
-    expect(native.spoken, ['scene']);
+    // The stale warning is never spoken; the interrupted reply continues.
+    expect(native.spoken, ['scene', 'scene']);
+    expect(native.spoken, isNot(contains('stairs')));
   });
 
   speechTest('disappeared or replaced scene cannot leave queued warnings', (
@@ -456,9 +614,14 @@ void main() {
       native.errorHandler?.call('synthesis failed');
       native.complete(0);
       await tester.pump();
-      await reply;
       expect(service.offlineVoiceReady, isFalse);
       expect(service.lastError, isNotNull);
+      // One automatic retry of the reply; a second error gives up.
+      expect(native.spoken, ['first', 'first']);
+      native.errorHandler?.call('synthesis failed again');
+      await tester.pump();
+      await reply;
+      expect(native.spoken, ['first', 'first']);
       final recovered = service.speakMessage('retry');
       await tester.pump();
       native.complete();

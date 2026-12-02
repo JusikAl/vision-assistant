@@ -1,0 +1,11 @@
+-r requirements.txt
+pytest>=8
+# Manual scripts in scripts/
+requests>=2.32
+matplotlib>=3.9
+opencv-python>=4.10
+# Depth research (scripts/depth_dataset.py, depth_research.py); not needed by the server
+pyarrow>=15
+h5py>=3.10
+scikit-learn>=1.4
+psutil>=5.9

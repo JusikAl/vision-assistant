@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'field_event_log.dart';
 import 'voice_command_parser.dart';
 
 class BetaPlatform {
@@ -22,6 +23,9 @@ class BetaDiagnostics extends ChangeNotifier {
   final Map<String, List<double>> _metrics = {};
   final List<Map<String, dynamic>> _errors = [];
   final List<Map<String, dynamic>> _trials = [];
+
+  /// Route events for field metrics (missed obstacles, false alarms...).
+  final FieldEventLog field = FieldEventLog();
   Map<String, String> get statuses => Map.unmodifiable(_statuses);
   Map<String, int> get counters => Map.unmodifiable(_counters);
   List<Map<String, dynamic>> get trials => List.unmodifiable(_trials);
@@ -67,6 +71,10 @@ class BetaDiagnostics extends ChangeNotifier {
     'yolo_inference_ms',
     'yolo_to_confirmation_ms',
     'command_to_tts_ms',
+    'battery_percent',
+    'battery_drain_pct_per_hour',
+    'thermal_status',
+    'frame_interval_ms',
   };
   static const _errorCodes = {
     'init_failed',
@@ -94,7 +102,7 @@ class BetaDiagnostics extends ChangeNotifier {
           when RegExp(r'^[a-zA-Z0-9.+_-]{1,64}$').hasMatch(version))
         'version_name': version,
       if (native['version_code'] is int) 'version_code': native['version_code'],
-      'application_id': 'com.example.camera',
+      'application_id': 'kz.navisense.app',
       'oww_threshold': 0.88,
       'offline_only': const bool.fromEnvironment(
         'OFFLINE_ONLY',
@@ -143,6 +151,12 @@ class BetaDiagnostics extends ChangeNotifier {
       'vosk_alternatives_conflict',
       'vosk_rejected_describe',
       'vosk_rejected_describe_environment',
+      'camera_blind',
+      'camera_blind_recovered',
+      'detection_stalled',
+      'detection_recovered',
+      'overheating',
+      'low_battery',
     }.contains(name)) {
       return;
     }
@@ -292,6 +306,7 @@ class BetaDiagnostics extends ChangeNotifier {
     'errors': _errors.map((e) => Map<String, dynamic>.unmodifiable(e)).toList(),
     'voice_trials': List.of(_trials),
     'metrics': {for (final e in _metrics.entries) e.key: _summary(e.value)},
+    'field_events': field.toJson(),
     'privacy': {
       'audio': false,
       'images': false,

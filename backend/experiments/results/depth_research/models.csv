@@ -1,0 +1,17 @@
+model,source,n,mae,rmse,medae,maxae,bias,within_25pct,scene_mae_std
+indoor-small,diode/indoor,35,0.56,0.688,0.424,1.465,-0.511,51.4,0.307
+indoor-small,diode/outdoor,30,2.301,2.488,2.036,5.188,-2.301,3.3,0.282
+indoor-small,nyu_v2/indoor,3507,0.496,0.75,0.326,7.616,0.097,75.6,0.19
+indoor-small,own_phone_tape/indoor,150,0.477,0.529,0.515,0.845,0.477,2.7,
+outdoor-small,diode/indoor,35,3.868,4.531,3.332,10.821,3.745,2.9,1.661
+outdoor-small,diode/outdoor,30,2.195,2.905,1.706,8.376,2.154,33.3,0.721
+outdoor-small,nyu_v2/indoor,3507,5.577,6.701,4.326,34.67,5.574,0.9,1.444
+outdoor-small,own_phone_tape/indoor,150,6.358,6.486,6.731,7.922,6.358,0.0,
+indoor-base,diode/indoor,35,0.62,1.04,0.44,5.074,-0.62,60.0,0.22
+indoor-base,diode/outdoor,30,2.204,2.367,1.991,4.848,-2.204,3.3,0.271
+indoor-base,nyu_v2/indoor,3507,0.497,0.737,0.344,7.1,0.15,76.0,0.177
+indoor-base,own_phone_tape/indoor,150,0.532,0.535,0.543,0.626,0.532,0.0,
+outdoor-base,diode/indoor,35,4.261,4.812,3.765,10.188,4.261,0.0,1.575
+outdoor-base,diode/outdoor,30,2.52,3.291,1.815,8.43,2.49,26.7,0.916
+outdoor-base,nyu_v2/indoor,3507,7.174,8.372,5.494,33.108,7.174,0.2,1.428
+outdoor-base,own_phone_tape/indoor,150,6.545,6.615,6.773,7.68,6.545,0.0,

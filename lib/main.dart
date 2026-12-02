@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'app_config.dart';
-import 'live_camera_page.dart';
-import 'beta_welcome.dart';
+import 'pages/live_camera_page.dart';
+import 'pages/beta_welcome.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-
-  await AppConfig.load();
-
   runApp(const MyApp());
 }
 

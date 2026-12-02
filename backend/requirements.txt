@@ -1,0 +1,11 @@
+# Backend runtime (YOLO + optional Depth + VLM proxy).
+# Install PyTorch first with the wheel for your CUDA version:
+#   https://pytorch.org/get-started/locally/
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+ultralytics>=8.3,<9
+torch>=2.5
+transformers>=4.45,<5   # Depth Anything V2 (DEPTH_ENABLED=true)
+numpy>=2
+cryptography>=42      # self-signed TLS certificate (tls_cert.py)
+-r requirements-vlm.txt

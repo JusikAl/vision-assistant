@@ -27,7 +27,7 @@ def main():
         path.write_bytes(pcm)
         manifest.append({"id": name, "expected": phrase,
                          "source": "synthetic; Microsoft Irina Desktop; engineering only",
-                         "path": f"/storage/emulated/0/Android/data/com.example.camera/files/vosk72-fixtures/{path.name}"})
+                         "path": f"/storage/emulated/0/Android/data/kz.navisense.app/files/vosk72-fixtures/{path.name}"})
     (args.directory / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Prepared {len(manifest)} synthetic fixtures; excluded from live acceptance.")
 

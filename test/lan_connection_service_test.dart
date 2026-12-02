@@ -144,12 +144,17 @@ void main() {
   test('private LAN parsing rejects public, loopback, emulator, credentials and paths', () {
     expect(parseLanAddress('192.168.1.5').toString(), address.toString());
     expect(parseLanAddress('172.16.0.5:8123').port, 8123);
+    expect(
+      parseLanAddress('https://192.168.1.5:8443').toString(),
+      'https://192.168.1.5:8443',
+    );
     for (final input in [
       'localhost:8000',
       '127.0.0.1:8000',
       '10.0.2.2:8000',
       '8.8.8.8:8000',
-      'https://192.168.1.5',
+      'ftp://192.168.1.5',
+      'https://8.8.8.8',
       'http://user@192.168.1.5',
       '192.168.1.5:8000/vlm',
       '192.168.1.5:99999',

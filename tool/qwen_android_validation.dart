@@ -6,10 +6,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/app_config.dart';
-import 'package:yolo_live_detection/live_camera_page.dart';
+import 'package:yolo_live_detection/pages/live_camera_page.dart';
 import 'package:yolo_live_detection/services/vlm_service.dart';
-import 'package:yolo_live_detection/safety_tts_service.dart';
+import 'package:yolo_live_detection/services/safety_tts_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +16,6 @@ Future<void> main() async {
       !const bool.fromEnvironment('VLM_DIAGNOSTICS_ENABLED')) {
     throw StateError('Explicit offline VLM validation build required');
   }
-  await AppConfig.load();
   runApp(const MaterialApp(home: VlmValidation()));
 }
 
@@ -42,7 +40,7 @@ class _VlmValidationState extends State<VlmValidation> {
   bool readingCommand = false;
   String? lastCommand, lastState;
   final file = File(
-    '/storage/emulated/0/Android/data/com.example.camera/files/qwen8/android-validation.json',
+    '/storage/emulated/0/Android/data/kz.navisense.app/files/qwen8/android-validation.json',
   );
   Future<void> until(bool Function() condition, {int seconds = 60}) async {
     final watch = Stopwatch()..start();

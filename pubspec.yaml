@@ -14,21 +14,15 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  cupertino_icons: ^1.0.8
-  image_picker: ^1.2.4
   http: ^1.6.0
+  crypto: ^3.0.6
   http_parser: ^4.1.2
   camera: ^0.12.2
   camera_android_camerax: ^0.7.6
   web_socket_channel: ^3.0.3
-  image: ^4.12.0
+  image: ^4.13.1
 
   flutter_tts: ^4.2.5
-  speech_to_text: ^7.5.0
-  flutter_dotenv: ^6.0.1
-
-  record: ^6.0.0
-
   tflite_flutter: ^0.12.1
 
 dependency_overrides:
@@ -48,13 +42,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - .env
-
-    # OpenWakeWord models
+    # OpenWakeWord ("Эй, Нави"): frontend + classifier, config, threshold
     - assets/models/openwakeword/
-    - assets/models/melspectrogram.onnx
-    - assets/models/embedding_model.onnx
-    - assets/models/hey_jarvis_v0.1.onnx
 
     # Offline YOLO11n
     - assets/models/yolo11n_rod.tflite

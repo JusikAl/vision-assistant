@@ -20,7 +20,7 @@ void main() {
 
 Future<void> run() async {
   const channel = MethodChannel('navigation/vosk');
-  const path = '/storage/emulated/0/Android/data/com.example.camera/files/tz10';
+  const path = '/storage/emulated/0/Android/data/kz.navisense.app/files/tz10';
   try {
     final metadata = await channel.invokeMapMethod<String, dynamic>(
       'wakeInitialize',

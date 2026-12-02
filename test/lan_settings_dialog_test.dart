@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/lan_settings_dialog.dart';
+import 'package:yolo_live_detection/widgets/lan_settings_dialog.dart';
 
 void main() {
   testWidgets(
@@ -33,7 +33,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '8.8.8.8:8000');
       await tester.tap(find.text('Подключить'));
       await tester.pump();
-      expect(find.textContaining('Введите LAN IPv4'), findsOneWidget);
+      expect(find.textContaining('Введите адрес LAN-сервера'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '192.168.1.6:8000');
       await tester.tap(find.text('Подключить'));
       await tester.pumpAndSettle();

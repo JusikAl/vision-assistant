@@ -20,7 +20,7 @@ Future<void> main() async {
     final info = await channel.invokeMapMethod<String, dynamic>('initialize');
     final manifest = jsonDecode(
       await File(
-        '/storage/emulated/0/Android/data/com.example.camera/files/vosk72-fixtures/manifest.json',
+        '/storage/emulated/0/Android/data/kz.navisense.app/files/vosk72-fixtures/manifest.json',
       ).readAsString(),
     ) as List;
     var session = 0;

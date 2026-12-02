@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "analyses.apps.AnalysesConfig", "experiments.apps.ExperimentsConfig",
     "reports.apps.ReportsConfig", "community.apps.CommunityConfig",
     "feedback.apps.FeedbackConfig", "releases.apps.ReleasesConfig",
+    "donations.apps.DonationsConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -126,3 +127,14 @@ AI_REQUESTS_PER_MINUTE = int(os.getenv("AI_REQUESTS_PER_MINUTE", "6"))
 PROJECT_REPOSITORY_URL = os.getenv("PROJECT_REPOSITORY_URL", "")
 PROJECT_CONTACT_EMAIL = os.getenv("PROJECT_CONTACT_EMAIL", "")
 DONATIONALERTS_URL = os.getenv("DONATIONALERTS_URL", "").strip()
+# FreedomPay (Kazakhstan) card donations. Disabled until merchant id, secret key
+# and the public HTTPS site URL are set; DonationAlerts works independently.
+FREEDOMPAY_MERCHANT_ID = os.getenv("FREEDOMPAY_MERCHANT_ID", "").strip()
+FREEDOMPAY_SECRET_KEY = os.getenv("FREEDOMPAY_SECRET_KEY", "").strip()
+FREEDOMPAY_API_URL = os.getenv("FREEDOMPAY_API_URL", "https://api.freedompay.kz").strip().rstrip("/")
+FREEDOMPAY_TESTING_MODE = flag("FREEDOMPAY_TESTING_MODE", True)
+FREEDOMPAY_TIMEOUT_SECONDS = float(os.getenv("FREEDOMPAY_TIMEOUT_SECONDS", "15"))
+FREEDOMPAY_PAYMENT_LIFETIME = int(os.getenv("FREEDOMPAY_PAYMENT_LIFETIME", "3600"))
+DONATIONS_PUBLIC_BASE_URL = os.getenv("DONATIONS_PUBLIC_BASE_URL", "").strip().rstrip("/")
+DONATION_MIN_KZT = int(os.getenv("DONATION_MIN_KZT", "100"))
+DONATION_MAX_KZT = int(os.getenv("DONATION_MAX_KZT", "500000"))
