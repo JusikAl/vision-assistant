@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
-import 'package:yolo_live_detection/services/frame_encoder.dart';
+import 'package:navisense/services/frame_encoder.dart';
 
 import 'local_yolo_lifecycle_test.dart' show fakeFrame;
 

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import '../core/detection.dart';
+
 /// Normalized box (0..1) in the oriented camera frame.
 class NormalizedBox {
   const NormalizedBox(this.left, this.top, this.right, this.bottom);
@@ -12,7 +14,7 @@ class NormalizedBox {
 
 /// Largest fresh YOLO box of [className] in [detections], normalized.
 NormalizedBox? largestBox(
-  List<dynamic> detections,
+  List<Detection> detections,
   String className,
   int imageWidth,
   int imageHeight, {
@@ -21,25 +23,15 @@ NormalizedBox? largestBox(
   if (imageWidth <= 0 || imageHeight <= 0) return null;
   NormalizedBox? best;
   for (final detection in detections) {
-    if (detection is! Map) continue;
-    if (detection['class_name']?.toString().toLowerCase() !=
-        className.toLowerCase()) {
-      continue;
-    }
-    final confidence = detection['confidence'];
-    final box = detection['bbox'];
-    if (confidence is! num ||
-        confidence < minConfidence ||
-        box is! List ||
-        box.length != 4 ||
-        box.any((v) => v is! num || !v.isFinite)) {
+    if (detection.className.toLowerCase() != className.toLowerCase() ||
+        detection.confidence < minConfidence) {
       continue;
     }
     final candidate = NormalizedBox(
-      ((box[0] as num) / imageWidth).clamp(0, 1).toDouble(),
-      ((box[1] as num) / imageHeight).clamp(0, 1).toDouble(),
-      ((box[2] as num) / imageWidth).clamp(0, 1).toDouble(),
-      ((box[3] as num) / imageHeight).clamp(0, 1).toDouble(),
+      (detection.left / imageWidth).clamp(0, 1).toDouble(),
+      (detection.top / imageHeight).clamp(0, 1).toDouble(),
+      (detection.right / imageWidth).clamp(0, 1).toDouble(),
+      (detection.bottom / imageHeight).clamp(0, 1).toDouble(),
     );
     if (candidate.area <= 0) continue;
     if (best == null || candidate.area > best.area) best = candidate;

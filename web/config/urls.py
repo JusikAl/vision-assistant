@@ -65,6 +65,7 @@ urlpatterns = [
     path("beta/apply/", releases.apply, name="beta_apply"),
     path("download/", releases.download, name="download"),
     path("operations/", core.operations, name="operations"),
+    path("", include("mobile_api.urls")),
     path("admin/", admin.site.urls),
 ]
 admin.site.site_header = "AI Navigation · Администрирование"

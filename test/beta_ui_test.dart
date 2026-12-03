@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/pages/beta_welcome.dart';
-import 'package:yolo_live_detection/pages/beta_diagnostics_page.dart';
-import 'package:yolo_live_detection/services/beta_diagnostics.dart';
+import 'package:navisense/pages/beta_welcome.dart';
+import 'package:navisense/pages/beta_diagnostics_page.dart';
+import 'package:navisense/services/beta_diagnostics.dart';
 
 class FakeBetaPlatform extends BetaPlatform {
   FakeBetaPlatform({this.accepted = false});
@@ -56,6 +56,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(builds, 0);
       expect(find.textContaining('экспериментальный прототип'), findsOneWidget);
+      // Before consent the user learns where frames and coordinates go.
+      expect(find.textContaining('в Anthropic'), findsOneWidget);
+      expect(find.textContaining('в 2ГИС'), findsOneWidget);
       final button = find.text('Начать тестирование');
       await tester.ensureVisible(button);
       await tester.tap(button);

@@ -14,6 +14,8 @@ import httpx
 from fastapi import HTTPException
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+import pairing
+
 PROMPT = (Path(__file__).parent / "prompts" / "scene_description.txt").read_text(encoding="utf-8")
 UNAVAILABLE = "Подробное описание сейчас недоступно"
 
@@ -30,6 +32,7 @@ class VlmSettings:
     num_ctx: int = 2048
     num_predict: int = 160
     allowed_networks: str = "127.0.0.0/8,::1/128"
+    pairing_code: str = ""  # see pairing.py; empty = loopback clients only
 
     def __post_init__(self):
         url = urlparse(self.ollama_url)
@@ -41,6 +44,8 @@ class VlmSettings:
             raise ValueError("Invalid VLM resource limits")
         if not 128 <= self.max_dimension <= 768 or not 1 <= self.num_predict <= 160:
             raise ValueError("Invalid VLM image/token limits")
+        if self.pairing_code and pairing.normalize(self.pairing_code) != self.pairing_code:
+            raise ValueError("Invalid pairing code")
 
     @classmethod
     def from_env(cls):
@@ -49,7 +54,8 @@ class VlmSettings:
                    max_dimension=int(os.getenv("VLM_MAX_DIMENSION", "768")),
                    num_ctx=int(os.getenv("VLM_NUM_CTX", "2048")),
                    num_predict=int(os.getenv("VLM_NUM_PREDICT", "160")),
-                   allowed_networks=os.getenv("VLM_ALLOWED_NETWORKS", cls.allowed_networks))
+                   allowed_networks=os.getenv("VLM_ALLOWED_NETWORKS", cls.allowed_networks),
+                   pairing_code=pairing.from_env() or "")
 
 
 def prepare_jpeg(data: bytes, settings: VlmSettings) -> tuple[bytes, tuple[int, int]]:
@@ -167,10 +173,19 @@ class VlmService:
 
 
 class VlmNetworkAndBodyLimit:
-    """Restrict VLM to explicitly trusted LANs and cap multipart BEFORE spooling."""
-    def __init__(self, app, settings):
+    """Restrict the server to trusted LANs and paired phones, and cap request
+    bodies BEFORE multipart spooling.
+
+    LAN clients must send ``X-Navi-Token`` (pairing.py); loopback clients, such
+    as the website on this machine, need no token."""
+    def __init__(self, app, settings, extra_limits=None):
         self.app, self.settings = app, settings
         self.networks = [ipaddress.ip_network(value.strip(), strict=False) for value in settings.allowed_networks.split(",")]
+        # Path prefix -> max body bytes; /vlm/ stays below UploadFile's 1 MiB spool threshold.
+        self.limits = {"/vlm/": settings.max_image_bytes + 32768, **(extra_limits or {})}
+
+    def _limit(self, path):
+        return next((limit for prefix, limit in self.limits.items() if path.startswith(prefix)), None)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
@@ -185,10 +200,15 @@ class VlmNetworkAndBodyLimit:
             if scope["type"] == "websocket":
                 return await send({"type": "websocket.close", "code": 1008})
             return await JSONResponse({"detail": "Trusted LAN only"}, status_code=403)(scope, receive, send)
-        if scope["type"] != "http" or not scope["path"].startswith("/vlm/"):
-            return await self.app(scope, receive, send)
-        limit = self.settings.max_image_bytes + 32768  # below UploadFile's 1 MiB spool threshold
         headers = dict(scope["headers"])
+        if not address.is_loopback and not pairing.token_ok(self.settings.pairing_code,
+                                                            headers.get(pairing.TOKEN_HEADER)):
+            if scope["type"] == "websocket":
+                return await send({"type": "websocket.close", "code": 1008})
+            return await JSONResponse({"detail": "Pairing code required"}, status_code=401)(scope, receive, send)
+        limit = self._limit(scope["path"]) if scope["type"] == "http" else None
+        if limit is None:
+            return await self.app(scope, receive, send)
         try:
             if int(headers.get(b"content-length", b"0")) > limit:
                 return await JSONResponse({"detail": "Image too large"}, status_code=413)(scope, receive, send)

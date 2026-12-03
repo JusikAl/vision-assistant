@@ -3,12 +3,13 @@
 There is no public CA for a laptop on home Wi-Fi, so the phone pins the
 certificate's SHA-256 instead of validating a chain:
 
-* LAN discovery (UDP) announces the fingerprint next to the port;
-* a manually entered address is pinned on first successful use (TOFU).
+* LAN discovery (UDP) announces the fingerprint next to the port, signed
+  with the pairing code (pairing.py) the user typed into the phone;
+* a manually entered address gets the same signed reply: the phone sends
+  the discovery query straight to that IP.
 
-This encrypts camera frames on shared Wi-Fi and detects a later
-man-in-the-middle. A MITM present at the very first contact is not
-detected (same trade-off as SSH host keys).
+So a machine that does not know the pairing code cannot get its own
+certificate pinned, even at the very first contact.
 
 Usage:  python tls_cert.py [cert_dir]   -> prints the fingerprint
 """

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/vosk_service.dart';
+import 'package:navisense/services/vosk_service.dart';
 
 class FakeVoskBackend implements VoskBackend {
   final controller = StreamController<Map<String, dynamic>>.broadcast(

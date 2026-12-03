@@ -164,6 +164,12 @@ SQLite не используется ни в приложении, ни в те�
 | `AI_REQUESTS_PER_MINUTE` | По умолчанию 6 на пользователя |
 | `PROJECT_REPOSITORY_URL` | Необязательная ссылка на репозиторий команды |
 | `PROJECT_CONTACT_EMAIL` | Необязательный контакт команды |
+| `ANTHROPIC_API_KEY` | Необязательно: облачное описание снимков для мобильного приложения |
+| `CLOUD_VLM_MODEL`, `CLOUD_VLM_EFFORT` | По умолчанию `claude-opus-5-5` и `low` |
+| `CLOUD_VLM_TIMEOUT_SECONDS` | По умолчанию 25 секунд (приложение ждёт 30) |
+| `CLOUD_VLM_PER_MINUTE` / `_PER_DAY` | Лимит описаний на пользователя, по умолчанию 4 / 150 |
+| `DGIS_API_KEY`, `DGIS_WALK_TRANSPORT` | Необязательно: поиск мест и пешеходные маршруты 2GIS для приложения |
+| `MAPS_PER_MINUTE` / `_PER_DAY` | Лимит запросов к картам на пользователя, по умолчанию 20 / 300 |
 
 Переменные процесса имеют приоритет над `.env`. Пользователь не задаёт AI URL.
 
@@ -222,6 +228,27 @@ HTMX обновляет результаты без перезагрузки. З
 «Выполняется»: создайте новый запрос кнопкой «Повторить». Очередь фоновых задач
 не входит в этот проект. Не выставляйте FastAPI/Ollama в публичную сеть.
 
+## API для мобильного приложения
+
+Приложение не содержит ключей Claude и 2GIS: облачные запросы идут через сайт
+(`mobile_api`). Пользователь с правом «mobile_api | Может пользоваться
+облачными функциями приложения» (выдаётся в админке пользователю или группе)
+создаёт в профиле ключ устройства (до 5 действующих). Ключ показывается один
+раз; в базе хранится только SHA-256. Отозвать ключ можно в профиле или в
+админке. Каждое обращение пишется в `ApiCall`, лимиты считаются по пользователю
+по всем его устройствам.
+
+| Endpoint (заголовок `Authorization: Bearer navi_…`) | Что делает |
+|---|---|
+| `GET /api/mobile/v1/status/` | какие облачные функции настроены |
+| `POST /api/mobile/v1/describe/` | multipart `task` (`describe`/`read`/`bus`) и `image` JPEG до 2 МиБ → Claude |
+| `POST /api/mobile/v1/places/` | JSON `{q, lat, lon, radius}` → 2GIS Places (только имя, адрес, координаты) |
+| `POST /api/mobile/v1/route/` | JSON `{from:{lat,lon}, to:{lat,lon}}` до 20 км → 2GIS Routing |
+
+Ошибки — JSON `{"error": "<код>"}`: 401 `invalid_token`, 403 `not_allowed`,
+429 `rate_limited` (с `Retry-After`), 422 `refusal`, 503 `not_configured` /
+`server_key_rejected`, 504 `timeout`.
+
 ## Безопасность и хранение
 
 - Django Authentication, PBKDF2, валидаторы паролей, CSRF и ORM; email уникален
@@ -238,6 +265,11 @@ HTMX обновляет результаты без перезагрузки. З
 - При удалении снимка каскадно удаляются результаты и связи, файл — после commit.
   Удаление эксперимента сохраняет анализы/снимки. Формы не принимают владельца/роль.
 - Действия и AI-запросы пишутся в AuditLog; журнал не редактируется через Admin.
+- Заголовок `Content-Security-Policy` (`core/csp.py`): скрипты и стили только
+  с этого сайта, без inline-кода; `frame-ancestors 'none'`. Страницы с формой
+  пожертвования разрешают переход на https-страницу оплаты FreedomPay.
+  `tests/test_csp.py` следит, чтобы в шаблонах не появлялись `style=`,
+  inline-`<script>` и `on…=`.
 
 ## Проверки и скриншоты
 
@@ -321,10 +353,33 @@ Chromium проверяет настоящий HTMX submit и мобильную
 `FREEDOMPAY_SECRET_KEY` и HTTPS-адрес `DONATIONS_PUBLIC_BASE_URL`, форма
 неактивна, а DonationAlerts работает как раньше. Переменные — в `.env.example`.
 
+Брошенные попытки (человек закрыл страницу оплаты, уведомления нет) закрывает
+`manage.py close_stale_donations` (`donations/cleanup.py`). Он берёт попытки
+«Создан»/«Ожидает оплаты» старше `FREEDOMPAY_PAYMENT_LIFETIME` + 15 минут, по 50
+за запуск, начиная со старых, и сначала спрашивает `get_status3.php`:
+подписанный `success` → «Оплачен», любой другой ответ → «Отменён» с причиной
+`expired`. Если FreedomPay не отвечает, попытка ждёт следующего запуска, но
+не дольше суток. Попытки, не дошедшие до FreedomPay, и все попытки без ключей
+закрываются без запроса. Оплата при этом не теряется: подписанное уведомление,
+пришедшее позже, всё равно помечает пожертвование оплаченным.
+
+Запуск каждые 15 минут через Планировщик заданий Windows — один раз на сервере,
+под учётной записью сайта:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\register_donation_cleanup.ps1
+```
+
+Проверка: `Get-ScheduledTaskInfo -TaskName 'NaviSense donation cleanup'`
+(`LastTaskResult` 0 — успешно); удаление:
+`Unregister-ScheduledTask -TaskName 'NaviSense donation cleanup' -Confirm:$false`.
+На Linux то же делает cron: `*/15 * * * * cd /path/web && .venv/bin/python manage.py close_stale_donations`.
+
 Подключение: заключить договор с FreedomPay и получить в кабинете мерчанта
 `merchant_id` и секретный ключ приёма платежей; новый магазин работает в
 тестовом режиме, пока FreedomPay не переведёт его в рабочий после подписанного
-акта подключения. Затем `manage.py migrate`, проверка тестовыми картами из
+акта подключения. Затем `manage.py migrate`, регистрация задачи
+`tools\register_donation_cleanup.ps1`, проверка тестовыми картами из
 документации и только после этого `FREEDOMPAY_TESTING_MODE=false`.
 В документации явно не указаны имя скрипта для подписи ответов и полный список
 `pg_payment_status`; это нужно сверить на тестовом платеже.

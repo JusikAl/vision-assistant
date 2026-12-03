@@ -20,6 +20,8 @@ os.environ["DEPTH_ENABLED"] = "false"  # never load the real depth model here
 import server  # noqa: E402
 from depth_stabilizer import DepthStabilizer  # noqa: E402
 
+server.load_models()  # the app lifespan does this on a real start
+
 
 class FakeDepth:
     device = "cpu"

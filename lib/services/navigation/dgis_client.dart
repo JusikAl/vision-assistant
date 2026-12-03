@@ -2,29 +2,19 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../cloud_access.dart';
+
 import 'geo.dart';
 import 'place_category.dart';
 
-/// 2GIS Places API 3.0 and Routing API 7.0.0.
-/// Docs: https://docs.2gis.com/en/api/search/places/overview
-///       https://docs.2gis.com/en/api/navigation/routing/overview
-/// The key is passed at build time: --dart-define=DGIS_API_KEY=...
+/// 2GIS Places API 3.0 and Routing API 7.0.0 through the project website
+/// (web/mobile_api/dgis.py), which holds the 2GIS key. The replies keep the
+/// 2GIS JSON shape, so parsing here matches the 2GIS docs:
+///   https://docs.2gis.com/en/api/search/places/overview
+///   https://docs.2gis.com/en/api/navigation/routing/overview
 class DgisConfig {
-  const DgisConfig({
-    this.apiKey = const String.fromEnvironment('DGIS_API_KEY'),
-    // The docs confirm point type "walking" for pedestrian routes; the
-    // transport enum value for walking is not spelled out, so it is
-    // configurable and must be checked against a live key.
-    this.walkingTransport = const String.fromEnvironment(
-      'DGIS_WALK_TRANSPORT',
-      defaultValue: 'walking',
-    ),
-    this.searchRadiusMeters = 3000,
-  });
-  final String apiKey;
-  final String walkingTransport;
+  const DgisConfig({this.searchRadiusMeters = 3000});
   final int searchRadiusMeters;
-  bool get configured => apiKey.trim().isNotEmpty;
 }
 
 class NavigationException implements Exception {
@@ -85,64 +75,79 @@ abstract interface class WalkingRouter {
 }
 
 class DgisClient implements PlaceSearch, WalkingRouter {
-  DgisClient({http.Client? client, this.config = const DgisConfig()})
-    : _http = client ?? http.Client();
+  DgisClient({
+    http.Client? client,
+    CloudAccess? access,
+    this.config = const DgisConfig(),
+  }) : _http = client ?? http.Client(),
+       _access = access ?? CloudAccess.instance;
   final http.Client _http;
+  final CloudAccess _access;
   final DgisConfig config;
-  static const _timeout = Duration(seconds: 10);
 
-  void _requireKey() {
-    if (!config.configured) {
-      throw const NavigationException(
-        'Поиск мест не настроен: нужен ключ 2GIS.',
+  /// The website waits up to 10 s for 2GIS.
+  static const _timeout = Duration(seconds: 15);
+
+  Future<Map<String, dynamic>> _post(
+    String path,
+    Map<String, Object?> body,
+  ) async {
+    await _access.load();
+    if (!_access.configured) {
+      throw NavigationException(
+        _access.available
+            ? 'Поиск мест недоступен: введите ключ устройства в «Облачных функциях».'
+            : 'Поиск мест не настроен в этой сборке.',
       );
     }
-  }
-
-  Future<Map<String, dynamic>> _json(Future<http.Response> request) async {
     final http.Response response;
     try {
-      response = await request.timeout(_timeout);
+      response = await _http
+          .post(
+            _access.endpoint(path),
+            headers: {
+              ..._access.headers,
+              'Content-Type': 'application/json; charset=utf-8',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(_timeout);
     } catch (_) {
       throw const NavigationException(
         'Нет связи с сервисом карт. Проверьте интернет.',
       );
     }
-    if (response.statusCode == 404) {
-      return {
-        'meta': {'code': 404},
-      }; // Nothing found.
-    }
-    if (response.statusCode != 200) {
-      throw NavigationException(
-        response.statusCode == 403 || response.statusCode == 401
-            ? 'Ключ 2GIS не принят. Проверьте настройки.'
-            : 'Сервис карт временно недоступен.',
-      );
-    }
+    Map<String, dynamic>? data;
     try {
-      return jsonDecode(utf8.decode(response.bodyBytes))
-          as Map<String, dynamic>;
-    } catch (_) {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) data = decoded;
+    } catch (_) {}
+    if (response.statusCode != 200) {
+      throw NavigationException(switch ((response.statusCode, data?['error'])) {
+        (401, _) => 'Ключ устройства не принят. Проверьте «Облачные функции».',
+        (403, _) => 'Карты не разрешены для этого аккаунта.',
+        (429, _) => 'Слишком много запросов к картам. Попробуйте через минуту.',
+        (400, 'too_far') =>
+          'Это место слишком далеко для пешеходного маршрута.',
+        (503, 'not_configured' || 'server_key_rejected') =>
+          'Сервис карт на сервере не настроен.',
+        _ => 'Сервис карт временно недоступен.',
+      });
+    }
+    if (data == null) {
       throw const NavigationException('Сервис карт вернул непонятный ответ.');
     }
+    return data;
   }
 
   @override
   Future<List<Place>> nearest(PlaceCategory category, LatLng from) async {
-    _requireKey();
-    final uri = Uri.https('catalog.api.2gis.com', '/3.0/items', {
+    final body = await _post('places/', {
       'q': category.query,
-      'location': '${from.lon},${from.lat}',
-      'point': '${from.lon},${from.lat}',
-      'radius': '${config.searchRadiusMeters}',
-      'sort': 'distance',
-      'fields': 'items.point,items.address',
-      'page_size': '5',
-      'locale': 'ru_KZ',
-      'key': config.apiKey,
+      'lat': from.lat,
+      'lon': from.lon,
+      'radius': config.searchRadiusMeters,
     });
-    final body = await _json(_http.get(uri));
     final code = (body['meta'] as Map?)?['code'];
     if (code == 404) return const []; // 2GIS: nothing found.
     if (code != 200) {
@@ -159,9 +164,10 @@ class DgisClient implements PlaceSearch, WalkingRouter {
         (point['lat'] as num).toDouble(),
         (point['lon'] as num).toDouble(),
       );
+      final name = '${raw['name'] ?? ''}'.trim();
       places.add(
         Place(
-          name: '${raw['name'] ?? category.nominative}',
+          name: name.isEmpty ? category.nominative : name,
           address: '${raw['address_name'] ?? ''}'.trim(),
           location: location,
           distance: distanceMeters(from, location),
@@ -174,30 +180,10 @@ class DgisClient implements PlaceSearch, WalkingRouter {
 
   @override
   Future<WalkingRoute> route(LatLng from, LatLng to) async {
-    _requireKey();
-    final uri = Uri.https('routing.api.2gis.com', '/routing/7.0.0/global', {
-      'key': config.apiKey,
+    final body = await _post('route/', {
+      'from': {'lat': from.lat, 'lon': from.lon},
+      'to': {'lat': to.lat, 'lon': to.lon},
     });
-    final body = await _json(
-      _http.post(
-        uri,
-        headers: {'Content-Type': 'application/json; charset=utf-8'},
-        body: jsonEncode({
-          'points': [
-            {
-              'type': 'walking',
-              'lon': from.lon,
-              'lat': from.lat,
-              'start': true,
-            },
-            {'type': 'walking', 'lon': to.lon, 'lat': to.lat},
-          ],
-          'transport': config.walkingTransport,
-          'output': 'detailed',
-          'locale': 'ru',
-        }),
-      ),
-    );
     return parseRoute(body);
   }
 

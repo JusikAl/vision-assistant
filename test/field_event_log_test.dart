@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/beta_diagnostics.dart';
-import 'package:yolo_live_detection/services/field_event_log.dart';
+import 'package:navisense/services/beta_diagnostics.dart';
+import 'package:navisense/services/field_event_log.dart';
 
 void main() {
   test('warnings are deduplicated and false alarms attach to them', () {
