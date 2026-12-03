@@ -9,6 +9,38 @@ import 'tls_pinning.dart';
 
 enum VlmState { idle, capturing, processing, speaking, cancelled, error }
 
+/// What the user asked about the frame.
+enum VlmTask {
+  /// «опиши окружение»: a short scene description.
+  describe,
+
+  /// «прочитай»: signs, plates and other readable text.
+  read,
+
+  /// «какой автобус»: the route number of a bus (frame cropped to the bus).
+  bus;
+
+  /// Question sent to the model with the frame (the LAN Qwen server uses it
+  /// as the user message under its own scene-description system prompt).
+  String get question => switch (this) {
+    describe => 'Опиши видимое окружение на русском языке в 2–4 предложениях.',
+    read =>
+      'Прочитай дословно весь хорошо читаемый текст на снимке: вывески, '
+          'таблички, надписи на дверях, номера. Текст приводи в кавычках на '
+          'языке оригинала. Если текста нет или он нечитаем, так и скажи.',
+    bus =>
+      'Какой номер маршрута у автобуса на снимке и, если видно, куда он идёт? '
+          'Ответь одной фразой. Если номер не виден, так и скажи, не угадывай.',
+  };
+
+  /// Spoken while the request runs.
+  String get progress => switch (this) {
+    describe => 'Анализирую изображение',
+    read => 'Читаю текст',
+    bus => 'Смотрю номер автобуса',
+  };
+}
+
 /// Measures the outgoing body stream and the subsequent wait for headers.
 /// Stream completion is a software boundary, not a remote TCP acknowledgement.
 class _MeasuredMultipartRequest extends http.MultipartRequest
@@ -41,11 +73,18 @@ class VlmFrame {
     this.capturedAt, {
     this.preprocessingMs = 0,
     this.acquisitionMs = 0,
+    this.task = VlmTask.describe,
   });
   final Uint8List jpeg;
+  final VlmTask task;
   final DateTime capturedAt;
   final double preprocessingMs;
   final double acquisitionMs;
+}
+
+/// A backend failure with its own explanation for the user.
+abstract interface class SpokenVlmError {
+  String get spokenMessage;
 }
 
 abstract interface class VlmBackend {
@@ -95,7 +134,7 @@ class HttpVlmBackend implements VlmBackend {
             ..followRedirects = false
             ..fields.addAll({
               'request_id': requestId,
-              'question': 'Опиши видимое окружение на русском языке в 2–4 предложениях.',
+              'question': frame.task.question,
               'captured_at': frame.capturedAt.toUtc().toIso8601String(),
             })
             ..files.add(
@@ -225,8 +264,14 @@ class VlmService {
     }
   }
 
-  Future<String?> describe() async {
-    if (_disposed || isBusy || canRequest?.call() == false) return null;
+  /// Task of the running request; the capture callback reads it to choose
+  /// resolution and crop.
+  VlmTask activeTask = VlmTask.describe;
+
+  Future<String?> describe({VlmTask task = VlmTask.describe}) async {
+    if (_disposed || isBusy) return null;
+    activeTask = task;
+    if (canRequest?.call() == false) return null;
     final epoch = ++_epoch;
     bool current() => !_disposed && epoch == _epoch;
     final abort = Completer<void>();
@@ -239,7 +284,7 @@ class VlmService {
     lastMeasurement = null;
     final watch = Stopwatch()..start();
     try {
-      _state(VlmState.capturing, 'Анализирую изображение');
+      _state(VlmState.capturing, task.progress);
       final frame = await Future.any<VlmFrame?>([
         capture().timeout(const Duration(seconds: 3)),
         abort.future.then((_) => null),
@@ -249,10 +294,11 @@ class VlmService {
       if (age.isNegative ||
           age > const Duration(milliseconds: 1500) ||
           frame.jpeg.isEmpty ||
-          frame.jpeg.length > 768 * 1024) {
+          frame.jpeg.length > 768 * 1024 ||
+          frame.task != task) {
         throw StateError('No fresh camera frame');
       }
-      _state(VlmState.processing, 'Анализирую изображение');
+      _state(VlmState.processing, task.progress);
       final httpWatch = Stopwatch()..start();
       final result = await Future.any<Map<String, dynamic>?>([
         backend.describe(frame, id, abort.future),
@@ -269,11 +315,14 @@ class VlmService {
               frame.capturedAt.toUtc() ||
           text.isEmpty ||
           text.length > 600 ||
-          !RegExp(r'[а-яА-ЯёЁ]').hasMatch(text)) {
+          !RegExp(
+            task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]',
+          ).hasMatch(text)) {
         throw const FormatException('Invalid or stale VLM result');
       }
-      description =
-          RegExp(
+      description = task != VlmTask.describe
+          ? text
+          : RegExp(
             r'^На (снимке|момент съ[её]мки)',
             caseSensitive: false,
           ).hasMatch(text)
@@ -302,11 +351,13 @@ class VlmService {
           _clock().difference(queuedAt).inMicroseconds / 1000;
       _state(VlmState.idle, description);
       return description;
-    } catch (_) {
+    } catch (error) {
       if (!current()) return null;
       if (!abort.isCompleted) abort.complete();
       unawaited(backend.cancel(id));
-      const message = 'Подробное описание сейчас недоступно';
+      final message = error is SpokenVlmError
+          ? error.spokenMessage
+          : 'Подробное описание сейчас недоступно';
       _state(VlmState.error, message);
       try {
         await speak(message, owner, current);

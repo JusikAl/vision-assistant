@@ -1,3 +1,5 @@
+import 'navigation/navigation_assistant.dart';
+import 'navigation/place_category.dart';
 import 'voice_command_parser.dart';
 
 /// Replaceable with a fresh-frame VLM router later; STT never depends on VLM.
@@ -19,18 +21,29 @@ class VoiceCommandHandler {
     required this.scene,
     required this.previousMessage,
     required this.setWarnings,
+    this.navigation,
+    this.measureDistance,
   });
   final Future<bool> Function() start;
   final Future<void> Function() stop;
   final SceneDescriptionSource scene;
   final String Function() previousMessage;
   final void Function(bool) setWarnings;
+  final NavigationActions? navigation;
+
+  /// Spoken distance to the object in front (geometry, approximate).
+  final Future<String> Function()? measureDistance;
   bool _busy = false;
 
-  Future<String> handle(String transcript) =>
-      handleCommand(VoiceCommandParser.parse(transcript));
+  Future<String> handle(String transcript) => handleCommand(
+    VoiceCommandParser.parse(transcript),
+    place: VoiceCommandParser.place(transcript),
+  );
 
-  Future<String> handleCommand(VoiceCommand command) async {
+  Future<String> handleCommand(
+    VoiceCommand command, {
+    PlaceCategory? place,
+  }) async {
     if (_busy) return 'Предыдущая команда ещё выполняется';
     _busy = true;
     try {
@@ -63,7 +76,24 @@ class VoiceCommandHandler {
           setWarnings(false);
           return 'Автоматические предупреждения выключены';
         case VoiceCommand.help:
-          return 'Нажмите микрофон и скажите: начать, остановить, что впереди или повтори';
+          return 'Нажмите микрофон и скажите: начать, остановить, что впереди, повтори '
+              'или найди ближайший Магнум, аптеку, остановку или магазин, '
+              'сколько до препятствия, прочитай или какой автобус';
+        case VoiceCommand.findPlace:
+          final nav = navigation;
+          if (nav == null || place == null) return 'Навигация недоступна';
+          return await nav.findNearest(place);
+        case VoiceCommand.startRoute:
+          return await navigation?.startRoute() ?? 'Навигация недоступна';
+        case VoiceCommand.stopRoute:
+          return await navigation?.stopRoute() ?? 'Навигация недоступна';
+        case VoiceCommand.measureDistance:
+          return await measureDistance?.call() ??
+              'Оценка расстояния недоступна';
+        case VoiceCommand.readText:
+        case VoiceCommand.whichBus:
+          // Executed by the controller through the VLM / OCR chain.
+          return 'Чтение текста недоступно';
         case VoiceCommand.unknown:
           return 'Команда не распознана';
       }
