@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
@@ -31,6 +32,13 @@ import 'local_yolo_service.dart';
 import 'performance_report.dart';
 import 'safety_tts_service.dart';
 import 'vlm_service.dart';
+import 'cloud_vlm_backend.dart';
+import 'distance_estimator.dart';
+import 'jpeg_crop.dart';
+import 'navigation/compass.dart';
+import 'navigation/navigation_assistant.dart';
+import 'offline_ocr_backend.dart';
+import 'navigation/place_category.dart';
 import 'voice_command_handler.dart';
 import 'voice_command_parser.dart';
 import 'voice_command_router.dart';
@@ -82,7 +90,13 @@ class LiveDetectionController extends ChangeNotifier {
 
   void _lanChanged() {
     AppConfig.lanServer = _lan.address;
-    if (!_lan.available && _vlm.isBusy) cancelEnvironmentDescription();
+    // Reading falls back to offline OCR when the server drops; keep it.
+    if (!cloudDescription &&
+        !_lan.available &&
+        _vlm.isBusy &&
+        !OfflineOcrBackend.supports(_vlm.activeTask)) {
+      cancelEnvironmentDescription();
+    }
     if (_alive) _update(() {});
   }
 
@@ -90,7 +104,7 @@ class LiveDetectionController extends ChangeNotifier {
     if (_forcedOffline && !value) return;
     _update(() => _offlineOnly = value);
     if (value) {
-      cancelEnvironmentDescription();
+      if (!cloudDescription) cancelEnvironmentDescription();
       _lanDiscovery.cancel();
       _reconnectTimer?.cancel();
     }
@@ -318,13 +332,38 @@ class LiveDetectionController extends ChangeNotifier {
     }
   }
 
+  /// Cloud description (Claude API) when a key is built in; it needs only
+  /// the internet, not the LAN server, so it also works in offline-only mode.
+  /// Qwen3-VL 2B on the LAN server stays as the fallback and the keyless path.
+  static const _cloudVlm = CloudVlmConfig.fromEnvironment;
+  bool get cloudDescription => _cloudVlm.configured;
+  bool get _vlmReachable =>
+      cloudDescription || (!_offlineOnly && _lan.available);
+
   late final VlmService _vlm = VlmService(
-    backend: HttpVlmBackend.configured(
-      () => _lan.address!,
-      canRequest: () => !_offlineOnly && _lan.available,
-      onFailure: _lan.reportFailure,
+    // Claude (internet) -> Qwen3-VL (PC server) -> PaddleOCR on the phone,
+    // the last one only for «прочитай» / «какой автобус».
+    backend: FallbackVlmBackend(
+      primary: FallbackVlmBackend(
+        primary: ClaudeVlmBackend(_cloudVlm),
+        secondary: HttpVlmBackend.configured(
+          () => _lan.address!,
+          canRequest: () => !_offlineOnly && _lan.available,
+          onFailure: _lan.reportFailure,
+        ),
+        primaryEnabled: () => cloudDescription,
+        secondaryAvailable: () => !_offlineOnly && _lan.available,
+      ),
+      secondary: OfflineOcrBackend(),
+      primaryEnabled: () => _vlmReachable,
+      secondaryAvailable: () => true,
+      secondaryAccepts: (frame) => OfflineOcrBackend.supports(frame.task),
+      primaryTimeout: const Duration(seconds: 40),
+      primaryName: 'vlm',
+      secondaryName: 'offline_ocr',
     ),
-    canRequest: () => !_offlineOnly && _lan.available,
+    canRequest: () =>
+        _vlmReachable || OfflineOcrBackend.supports(_vlm.activeTask),
     capture: _captureVlmFrame,
     speak: (text, owner, isCurrent) =>
         _safetyTts.speakMessage(text, owner: owner, isCurrent: isCurrent),
@@ -357,6 +396,60 @@ class LiveDetectionController extends ChangeNotifier {
     setWarnings: (enabled) {
       _safetyTts.setEnabled(enabled);
       if (_alive) _update(() => voiceEnabled = enabled);
+    },
+    navigation: _navigation,
+    measureDistance: _measureDistance,
+  );
+
+  /// One rotation sensor for navigation (heading) and distance (tilt).
+  final NativeCompass _compass = NativeCompass();
+  static final _distance = DistanceEstimator(
+    cameraHeight:
+        double.tryParse(const String.fromEnvironment('CAMERA_HEIGHT_M')) ??
+        1.3,
+  );
+  static const _cameraInfo = MethodChannel('navisense/camera');
+  double? _verticalFov;
+
+  Future<String> _measureDistance() async {
+    if (!running) return 'Сначала включите обнаружение.';
+    final owner = Object();
+    _compass.hold(owner);
+    try {
+      if (_verticalFov == null) {
+        try {
+          final fov = await _cameraInfo.invokeMethod<double>('backCameraFov');
+          if (fov != null && fov >= 40 && fov <= 110) _verticalFov = fov;
+        } catch (_) {
+          // Typical phone main camera when the characteristics are unavailable.
+        }
+      }
+      for (var i = 0; i < 8 && _compass.tilt == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      final resultAt = lastResult;
+      final fresh =
+          resultAt != null &&
+          DateTime.now().difference(resultAt) <= SafetyService.maxFrameGap;
+      return _distance.describe(
+        detections: fresh ? detections : const [],
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
+        tilt: _compass.tilt,
+        verticalFov: _verticalFov ?? 66,
+      );
+    } finally {
+      _compass.release(owner);
+    }
+  }
+
+  /// Nearest-place search and spoken walking guidance (2GIS + GPS).
+  late final NavigationAssistant _navigation = NavigationAssistant(
+    compass: _compass,
+    speak: (text) async {
+      if (!_alive) return;
+      lastVoiceReply = text;
+      await _safetyTts.speakMessage(text);
     },
   );
 
@@ -1213,9 +1306,12 @@ class LiveDetectionController extends ChangeNotifier {
   // VOICE COMMAND PROCESSING
   // ======================================
 
-  Future<void> _executeVoiceCommand(VoiceCommand command) async {
+  Future<void> _executeVoiceCommand(
+    VoiceCommand command, {
+    PlaceCategory? place,
+  }) async {
     try {
-      final reply = await _commandHandler.handleCommand(command);
+      final reply = await _commandHandler.handleCommand(command, place: place);
       if (!_alive) return;
       if (command != VoiceCommand.repeat) {
         lastVoiceReply = reply;
@@ -1365,9 +1461,21 @@ class LiveDetectionController extends ChangeNotifier {
         ? (sensor % 360 + 360) % 360
         : 0;
     final watch = Stopwatch()..start();
+    final task = _vlm.activeTask;
+    // Text and bus numbers need detail; a scene description does not.
+    final maxDimension = task == VlmTask.describe ? 640 : 1280;
+    final busBox = task == VlmTask.bus ? _freshBox('Bus') : null;
     unawaited(
       _encoder
-          .encode(frame, rotation, maxDimension: 640)
+          .encode(frame, rotation, maxDimension: maxDimension)
+          .then((jpeg) async {
+            if (busBox == null) return jpeg;
+            try {
+              return await Isolate.run(() => cropJpeg(jpeg, busBox));
+            } catch (_) {
+              return jpeg; // The whole frame still shows the bus.
+            }
+          })
           .then(
             (jpeg) {
               if (!request.isCompleted) {
@@ -1377,6 +1485,7 @@ class LiveDetectionController extends ChangeNotifier {
                     capturedAt!,
                     acquisitionMs: acquisitionMs,
                     preprocessingMs: watch.elapsedMicroseconds / 1000,
+                    task: task,
                   ),
                 );
               }
@@ -1388,9 +1497,27 @@ class LiveDetectionController extends ChangeNotifier {
     );
   }
 
-  Future<String?> describeEnvironment() async {
+  /// Largest box of [className] on the latest fresh YOLO result.
+  NormalizedBox? _freshBox(String className) {
+    final resultAt = lastResult;
+    if (resultAt == null ||
+        DateTime.now().difference(resultAt) > SafetyService.maxFrameGap) {
+      return null;
+    }
+    return largestBox(detections, className, imageWidth, imageHeight);
+  }
+
+  /// «прочитай»: signs and labels in the frame.
+  Future<String?> readText() => describeEnvironment(task: VlmTask.read);
+
+  /// «какой автобус»: route number, the frame cropped to the bus.
+  Future<String?> whichBus() => describeEnvironment(task: VlmTask.bus);
+
+  Future<String?> describeEnvironment({
+    VlmTask task = VlmTask.describe,
+  }) async {
     if (!_alive) return null;
-    if (_offlineOnly || !_lan.available) {
+    if (!_vlmReachable && !OfflineOcrBackend.supports(task)) {
       final message = _offlineOnly
           ? 'Сеть отключена в автономном режиме'
           : 'Подробное описание недоступно. Проверьте подключение к серверу';
@@ -1406,9 +1533,16 @@ class LiveDetectionController extends ChangeNotifier {
     }
     if (_vlm.isBusy) return null;
     _update(() => _vlmCameraMessage = '');
-    await _safetyTts.speakMessage('Запрашиваю подробное описание на сервере');
+    await _safetyTts.speakMessage(
+      switch (task) {
+        VlmTask.read => 'Читаю, подождите',
+        VlmTask.bus => 'Смотрю номер автобуса, подождите',
+        VlmTask.describe when cloudDescription => 'Смотрю, подождите',
+        VlmTask.describe => 'Запрашиваю подробное описание на сервере',
+      },
+    );
     if (!_alive || !_foreground || !running) return null;
-    return _vlm.describe();
+    return _vlm.describe(task: task);
   }
 
   void cancelEnvironmentDescription() {
@@ -1570,8 +1704,12 @@ class LiveDetectionController extends ChangeNotifier {
         if (!_vosk.beginExecution(id)) return;
         if (command == VoiceCommand.describeEnvironment) {
           await describeEnvironment();
+        } else if (command == VoiceCommand.readText) {
+          await readText();
+        } else if (command == VoiceCommand.whichBus) {
+          await whichBus();
         } else {
-          await _executeVoiceCommand(command);
+          await _executeVoiceCommand(command, place: _voiceRouter.lastPlace);
         }
       }
       lastVoiceAction = {
@@ -1716,6 +1854,7 @@ class LiveDetectionController extends ChangeNotifier {
     _vlm.onChanged = null;
     cancelEnvironmentDescription();
     _vlm.dispose();
+    unawaited(_navigation.dispose());
     ++_session;
     running = false;
 

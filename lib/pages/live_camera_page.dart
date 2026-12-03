@@ -271,9 +271,12 @@ class LiveCameraPageState extends State<LiveCameraPage>
 
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('OFFLINE_ONLY · Отключить сеть'),
+                        title: const Text('OFFLINE_ONLY · Без ПК-сервера'),
                         subtitle: Text(
-                          c.offlineOnly ? 'Все сетевые обращения запрещены.' : 'YOLO работает на телефоне. VLM доступна по Wi-Fi.',
+                          c.offlineOnly
+                              ? 'ПК-сервер не используется. Интернет нужен только для карт'
+                                    '${c.cloudDescription ? ' и облачного описания' : ''}.'
+                              : 'YOLO работает на телефоне. VLM доступна по Wi-Fi.',
                         ),
                         value: c.offlineOnly,
                         onChanged:
@@ -502,6 +505,12 @@ class LiveCameraPageState extends State<LiveCameraPage>
                           : 'Описать окружение',
                     ),
                   ),
+                  if (!c.vlm.isBusy)
+                    OutlinedButton.icon(
+                      onPressed: () => c.readText(),
+                      icon: const Icon(Icons.text_fields),
+                      label: const Text('Прочитать текст'),
+                    ),
                   if (c.vlm.isBusy)
                     TextButton(
                       onPressed: c.cancelEnvironmentDescription,

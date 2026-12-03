@@ -1,3 +1,5 @@
+import 'navigation/place_category.dart';
+
 enum VoiceCommand {
   start,
   stop,
@@ -7,6 +9,12 @@ enum VoiceCommand {
   enableWarnings,
   disableWarnings,
   help,
+  findPlace,
+  startRoute,
+  stopRoute,
+  measureDistance,
+  readText,
+  whichBus,
   unknown,
 }
 
@@ -19,10 +27,16 @@ class VoiceCommandParser {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  /// Place requested by a [VoiceCommand.findPlace] phrase, if any.
+  static PlaceCategory? place(String text) => placePhrases[_strip(text)];
+
+  static String _strip(String text) =>
+      normalize(text)
+          .replaceFirst(RegExp(r'^(?:пожалуйста|джарвис) '), '')
+          .replaceFirst(RegExp(r' пожалуйста$'), '');
+
   static VoiceCommand parse(String text) {
-    final command = normalize(text)
-        .replaceFirst(RegExp(r'^(?:пожалуйста|джарвис) '), '')
-        .replaceFirst(RegExp(r' пожалуйста$'), '');
+    final command = _strip(text);
     // ASR can repeat a complete phrase, e.g. "Остановить. Остановить."
     // Accept only an exact repetition covering EVERY token. Mixed requests,
     // negations and partial trailing phrases are never discarded or guessed.
@@ -111,12 +125,31 @@ class VoiceCommandParser {
     }.contains(command)) {
       return VoiceCommand.disableWarnings;
     }
+    if (distancePhrases.contains(command)) return VoiceCommand.measureDistance;
+    if (readTextPhrases.contains(command)) return VoiceCommand.readText;
+    if (busPhrases.contains(command)) return VoiceCommand.whichBus;
+    if (placePhrases.containsKey(command)) return VoiceCommand.findPlace;
+    if (startRoutePhrases.contains(command)) return VoiceCommand.startRoute;
+    if (stopRoutePhrases.contains(command)) return VoiceCommand.stopRoute;
     if (const {'помощь', 'команды', 'подсказка'}.contains(command)) {
       return VoiceCommand.help;
     }
     return VoiceCommand.unknown;
   }
 }
+
+/// Phrases asking for the distance to the object in front (Vosk grammar).
+const distancePhrases = {
+  'сколько до препятствия',
+  'как далеко',
+  'какое расстояние',
+};
+
+/// Phrases asking to read signs and labels (Vosk grammar).
+const readTextPhrases = {'прочитай', 'прочти', 'что написано'};
+
+/// Phrases asking for a bus route number (Vosk grammar).
+const busPhrases = {'какой автобус', 'номер автобуса'};
 
 /// Russian display labels for commands (UI, diagnostics, TalkBack).
 const betaCommandLabels = <VoiceCommand, String>{
@@ -128,5 +161,11 @@ const betaCommandLabels = <VoiceCommand, String>{
   VoiceCommand.enableWarnings: 'Включить предупреждения',
   VoiceCommand.disableWarnings: 'Выключить предупреждения',
   VoiceCommand.help: 'Помощь',
+  VoiceCommand.findPlace: 'Найти ближайшее место',
+  VoiceCommand.startRoute: 'Вести по маршруту',
+  VoiceCommand.stopRoute: 'Отменить маршрут',
+  VoiceCommand.measureDistance: 'Расстояние до объекта',
+  VoiceCommand.readText: 'Прочитать текст',
+  VoiceCommand.whichBus: 'Номер автобуса',
   VoiceCommand.unknown: 'Команда не распознана',
 };

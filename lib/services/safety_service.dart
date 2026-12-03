@@ -154,6 +154,16 @@ class SafetyService {
 
   // Road, Building, Traffic sign and Pedestrian crosswalk are scene context,
   // not automatic obstacle warnings. A crosswalk never implies safe crossing.
+  /// Russian name of a known obstacle class, or null for scene context.
+  static String? spokenName(String className) {
+    final name = className.trim().toLowerCase();
+    return _rules[name == 'teraffic barrel' ? 'traffic barrel' : name]?.name;
+  }
+
+  /// Per-class confidence threshold used for warnings.
+  static double? minConfidence(String className) =>
+      _rules[className.trim().toLowerCase()]?.confidence;
+
   static const _rules = <String, _Rule>{
     'stairs': _Rule('лестница', 3, 0.60),
     'manhole': _Rule('люк', 3, 0.60),
