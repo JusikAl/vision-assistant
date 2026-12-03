@@ -2,8 +2,7 @@
     [ValidateRange(1, 65535)][int]$Port = 8000,
     [string]$TrustedClientIp = '',
     [switch]$ConfigureFirewall,
-    [switch]$CheckOnly,
-    [switch]$NoTls
+    [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
 if ($CheckOnly -and $ConfigureFirewall) { throw 'CheckOnly cannot be combined with ConfigureFirewall.' }
@@ -15,20 +14,20 @@ if (-not (Test-Path -LiteralPath $pythonPath)) {
 & $pythonPath -c 'import fastapi, uvicorn, httpx, multipart, PIL, torch, ultralytics'
 if ($LASTEXITCODE -ne 0) { throw 'Missing backend dependencies. Use the existing Python environment and backend/requirements-vlm.txt.' }
 
-# TLS: a self-signed certificate pinned by the app (fingerprint is announced via
-# LAN discovery). Created once in backend/certs and reused so pins stay valid.
-$tlsArgs = @()
-$env:VLM_TLS_SHA256 = ''
-if (-not $NoTls) {
-    & $pythonPath -c 'import cryptography'
-    if ($LASTEXITCODE -ne 0) { throw 'TLS needs the cryptography package: pip install -r backend/requirements.txt (or run with -NoTls).' }
-    $certDir = Join-Path $repoPath 'backend/certs'
-    $fingerprint = (& $pythonPath (Join-Path $repoPath 'backend/tls_cert.py') $certDir | Select-Object -Last 1).Trim()
-    if ($LASTEXITCODE -ne 0 -or $fingerprint -notmatch '^[a-f0-9]{64}$') { throw 'Could not create the TLS certificate.' }
-    $env:VLM_TLS_SHA256 = $fingerprint
-    $tlsArgs = @('--ssl-keyfile', (Join-Path $certDir 'server.key'), '--ssl-certfile', (Join-Path $certDir 'server.crt'))
-}
-$scheme = if ($NoTls) { 'http' } else { 'https' }
+# TLS: a self-signed certificate pinned by the app. Its fingerprint reaches
+# the phone in a discovery reply signed with the pairing code, so only a
+# machine that knows the code can get its certificate pinned. Both are created
+# once in backend/certs and reused, so paired phones keep working.
+& $pythonPath -c 'import cryptography'
+if ($LASTEXITCODE -ne 0) { throw 'TLS needs the cryptography package: pip install -r backend/requirements.txt.' }
+$certDir = Join-Path $repoPath 'backend/certs'
+$fingerprint = (& $pythonPath (Join-Path $repoPath 'backend/tls_cert.py') $certDir | Select-Object -Last 1).Trim()
+if ($LASTEXITCODE -ne 0 -or $fingerprint -notmatch '^[a-f0-9]{64}$') { throw 'Could not create the TLS certificate.' }
+$env:VLM_TLS_SHA256 = $fingerprint
+$tlsArgs = @('--ssl-keyfile', (Join-Path $certDir 'server.key'), '--ssl-certfile', (Join-Path $certDir 'server.crt'))
+$pairingCode = (& $pythonPath (Join-Path $repoPath 'backend/pairing.py') $certDir | Select-Object -Last 1).Trim()
+if ($LASTEXITCODE -ne 0 -or $pairingCode -notmatch '^[A-Z2-9]{8}$') { throw 'Could not create the pairing code.' }
+$env:NAVI_PAIRING_CODE = $pairingCode
 
 $lanAddresses = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
     $_.AddressState -eq 'Preferred' -and ($_.IPAddress -match '^10\.' -or
@@ -84,14 +83,12 @@ if ($ConfigureFirewall) {
     }
 }
 foreach ($lanAddress in $lanAddresses) {
-    Write-Output "LAN: ${scheme}://$($lanAddress.IPAddress):$Port (health: /health)"
+    Write-Output "LAN: https://$($lanAddress.IPAddress):$Port (health: /health)"
 }
 Write-Output "Discovery: UDP 8001. Trusted networks: $env:VLM_ALLOWED_NETWORKS"
-if ($NoTls) {
-    Write-Warning 'TLS disabled: camera images travel unencrypted over Wi-Fi.'
-} else {
-    Write-Output "TLS on. Certificate SHA-256 (the phone pins it): $env:VLM_TLS_SHA256"
-}
+Write-Output "TLS on. Certificate SHA-256 (the phone pins it): $env:VLM_TLS_SHA256"
+Write-Output "Pairing code for the phone: $($pairingCode.Substring(0, 4))-$($pairingCode.Substring(4))"
+Write-Output '  Enter it once in the app: Wi-Fi icon -> Pairing code. To revoke all phones, delete backend/certs/pairing_code.txt and restart.'
 Write-Output 'Use a trusted Private Windows network. No router port forwarding is needed.'
 if ($CheckOnly) { return }
 & $pythonPath -m uvicorn server:app --app-dir (Join-Path $repoPath 'backend') `

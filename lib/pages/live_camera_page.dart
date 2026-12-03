@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
+import '../core/detection.dart';
 import '../services/beta_diagnostics.dart';
 import '../services/live_detection_controller.dart';
 import '../services/safety_tts_service.dart';
 import '../services/vlm_service.dart';
 import '../services/vosk_service.dart';
 import '../services/wake_word_service.dart';
+import '../widgets/cloud_settings_dialog.dart';
 import '../widgets/lan_settings_dialog.dart';
 import '../widgets/live_detection_painter.dart';
 import 'beta_diagnostics_page.dart';
@@ -51,15 +53,15 @@ class LiveCameraPageState extends State<LiveCameraPage>
 
   // ======================================
   // DEVICE-SMOKE API
-  // tool/*.dart drive the page through a GlobalKey with dynamic calls; keep
-  // these names stable (they are not visible to the analyzer).
+  // tool/*.dart drive the page through GlobalKey<LiveCameraPageState>, so
+  // the analyzer checks every call made there.
   // ======================================
 
   LiveDetectionController get live => _live;
   CameraController? get controller => _live.cameraController;
   bool get running => _live.running;
   String get status => _live.status;
-  List<dynamic> get detections => _live.detections;
+  List<Detection> get detections => _live.detections;
   DateTime? get lastResult => _live.lastResult;
   double get fps => _live.fps;
   double get yoloMs => _live.yoloMs;
@@ -92,11 +94,44 @@ class LiveCameraPageState extends State<LiveCameraPage>
   // ======================================
 
   Future<void> _openLanSettings() async {
+    final value = await showDialog<LanSettings>(
+      context: context,
+      builder: (_) =>
+          LanSettingsDialog(address: _live.lanAddress, paired: _live.lanPaired),
+    );
+    if (value == null || !mounted) return;
+    try {
+      await _live.configureLan(code: value.code, address: value.address);
+    } on FormatException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message.toString())));
+      }
+    }
+  }
+
+  Future<void> _openCloudSettings() async {
     final value = await showDialog<String>(
       context: context,
-      builder: (_) => LanSettingsDialog(address: _live.lanAddress),
+      builder: (_) => CloudSettingsDialog(
+        available: _live.cloudAvailable,
+        keyHint: _live.cloudKeyHint,
+      ),
     );
-    if (value != null && mounted) await _live.connectLan(value);
+    if (value == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _live.setCloudKey(value.isEmpty ? null : value);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(value.isEmpty ? 'Ключ удалён' : 'Ключ сохранён'),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Не удалось сохранить ключ')),
+      );
+    }
   }
 
   Future<void> _openBetaDiagnostics() async {
@@ -168,6 +203,13 @@ class LiveCameraPageState extends State<LiveCameraPage>
             tooltip: 'Настройки LAN-сервера',
             icon: const Icon(Icons.wifi),
             onPressed: _openLanSettings,
+          ),
+          IconButton(
+            tooltip: 'Облачные функции',
+            icon: Icon(
+              c.cloudDescription ? Icons.cloud_done_outlined : Icons.cloud_off,
+            ),
+            onPressed: _openCloudSettings,
           ),
           IconButton(
             tooltip: 'Диагностика беты',

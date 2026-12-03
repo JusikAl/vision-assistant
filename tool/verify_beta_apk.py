@@ -13,7 +13,15 @@ parser.add_argument('--certificate', type=Path, required=True)
 parser.add_argument('--badging', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--lan', action='store_true', help='Record the LAN release build arguments instead of offline beta arguments')
+parser.add_argument('--pubspec', type=Path, default=Path(__file__).resolve().parents[1] / 'pubspec.yaml',
+                    help='The APK must carry exactly the version declared here')
 args = parser.parse_args()
+
+def pubspec_version(path):
+    """(versionName, versionCode) from `version: 0.1.0-beta.1+9`."""
+    match = re.search(r'^version:\s*([^+\s]+)\+(\d+)\s*$', path.read_text(encoding='utf-8'), re.M)
+    assert match, f'{path} has no version: <name>+<code> line'
+    return match[1], int(match[2])
 
 def read_text(path):
     raw = path.read_bytes()
@@ -25,7 +33,9 @@ fingerprint = re.search(r'Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})',
 badging = read_text(args.badging)
 package = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
 assert package and package[1] == 'kz.navisense.app'
-assert int(package[2]) > 1 and package[3].startswith('0.1.0-beta.')
+version_name, version_code = pubspec_version(args.pubspec)
+assert (package[3], int(package[2])) == (version_name, version_code), (
+    f'APK is {package[3]}+{package[2]}, pubspec.yaml says {version_name}+{version_code}')
 assert "sdkVersion:'26'" in badging and "targetSdkVersion:'36'" in badging
 assets_root = 'assets/flutter_assets/assets/models/'
 hashes = {}

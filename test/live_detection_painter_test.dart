@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/widgets/live_detection_painter.dart';
+import 'package:navisense/core/detection.dart';
+import 'package:navisense/widgets/live_detection_painter.dart';
 
-Widget frame(List<dynamic> detections, {int width = 640, int height = 480}) =>
+Widget frame(List<Detection> detections, {int width = 640, int height = 480}) =>
     Center(
       child: RepaintBoundary(
         child: SizedBox(
@@ -23,7 +24,7 @@ Widget frame(List<dynamic> detections, {int width = 640, int height = 480}) =>
     );
 
 void main() {
-  final detections = <dynamic>[
+  final detections = Detection.parseAll([
     {
       'class_name': 'Person',
       'confidence': 0.91,
@@ -41,7 +42,7 @@ void main() {
       'bbox': [0, 0, 120, 40], // label must stay inside the canvas
       'distance_m': 12.0, // outside the trusted range -> not shown
     },
-  ];
+  ]);
 
   testWidgets('boxes and Russian labels match the golden', (tester) async {
     await tester.pumpWidget(frame(detections));
@@ -51,17 +52,20 @@ void main() {
     );
   });
 
-  testWidgets('malformed detections are skipped without throwing', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      frame([
+  test('malformed detections are dropped before painting', () {
+    expect(detections, hasLength(3));
+    expect(
+      Detection.parseAll([
         'not a map',
         {'bbox': 'oops'},
         {
+          'class_name': 'Car',
+          'confidence': 0.5,
           'bbox': [1, 2],
         },
         {
+          'class_name': 'Car',
+          'confidence': 0.5,
           'bbox': [1, 2, 'x', 4],
         },
         {
@@ -69,9 +73,21 @@ void main() {
           'confidence': null,
           'bbox': [10, 10, 50, 50],
         },
+        {
+          'class_name': 'Car',
+          'confidence': 1.5,
+          'bbox': [10, 10, 50, 50],
+        },
+        {
+          'class_name': 'Car',
+          'confidence': 0.5,
+          'bbox': [50, 10, 10, 50], // x2 < x1
+        },
       ]),
+      isEmpty,
     );
-    expect(tester.takeException(), isNull);
+    expect(detections[1].distanceM, 3.4);
+    expect(detections.first.toJson()['bbox'], [40.0, 60.0, 200.0, 460.0]);
   });
 
   testWidgets('zero-size image paints nothing', (tester) async {

@@ -1,0 +1,136 @@
+import 'dart:async';
+import 'dart:isolate';
+
+import 'package:camera/camera.dart';
+
+import 'frame_encoder.dart';
+import 'jpeg_crop.dart';
+import 'vlm_service.dart';
+
+/// Hands one fresh camera frame to a scene description request without
+/// blocking the detection pipeline: the request waits for the next frame
+/// (or takes one younger than 250 ms), encodes it as JPEG and, for «какой
+/// автобус», crops it to the bus that YOLO found.
+class VlmFrameGrabber {
+  VlmFrameGrabber({
+    required this.encoder,
+    required this.canCapture,
+    required this.running,
+    required this.sensorOrientation,
+    required this.activeTask,
+    required this.busBox,
+  });
+
+  final FrameEncoder encoder;
+
+  /// Alive, detecting and the camera is streaming.
+  final bool Function() canCapture;
+  final bool Function() running;
+  final int Function() sensorOrientation;
+  final VlmTask Function() activeTask;
+
+  /// Largest fresh YOLO box of a bus, or null.
+  final NormalizedBox? Function() busBox;
+
+  static const _maxAge = Duration(milliseconds: 250);
+
+  Completer<VlmFrame>? _request;
+  CameraImage? _latest;
+  DateTime? _latestAt, _requestedAt;
+  int _epoch = 0;
+
+  Future<VlmFrame> capture() async {
+    _requestedAt = DateTime.now().toUtc();
+    final token = ++_epoch;
+    await encoder.start();
+    if (token != _epoch || !canCapture()) {
+      throw StateError('Camera is not streaming');
+    }
+    final request = Completer<VlmFrame>();
+    _request = request;
+    final latest = _latest, captured = _latestAt;
+    if (latest != null &&
+        captured != null &&
+        DateTime.now().toUtc().difference(captured) < _maxAge) {
+      _offer(latest, capturedAt: captured);
+    }
+    try {
+      return await request.future.timeout(const Duration(seconds: 2));
+    } finally {
+      if (identical(_request, request)) _request = null;
+    }
+  }
+
+  /// Every camera frame passes here; at most one is encoded per request.
+  void onFrame(CameraImage frame) {
+    _latest = frame;
+    _latestAt = DateTime.now().toUtc();
+    _offer(frame);
+  }
+
+  void cancel() {
+    _latest = null;
+    _latestAt = null;
+    ++_epoch;
+    final pending = _request;
+    _request = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(StateError('VLM cancelled'));
+    }
+  }
+
+  void _offer(CameraImage frame, {DateTime? capturedAt}) {
+    final request = _request;
+    if (request == null ||
+        request.isCompleted ||
+        !running() ||
+        encoder.isBusy) {
+      return;
+    }
+    _request = null;
+    final captured = capturedAt ?? DateTime.now().toUtc();
+    final acquisitionMs = _requestedAt == null
+        ? 0.0
+        : DateTime.now().toUtc().difference(_requestedAt!).inMicroseconds /
+              1000;
+    final sensor = sensorOrientation();
+    final rotation = frame.width > frame.height
+        ? (sensor % 360 + 360) % 360
+        : 0;
+    final watch = Stopwatch()..start();
+    final task = activeTask();
+    // Text and bus numbers need detail; a scene description does not.
+    final maxDimension = task == VlmTask.describe ? 640 : 1280;
+    final crop = task == VlmTask.bus ? busBox() : null;
+    unawaited(
+      encoder
+          .encode(frame, rotation, maxDimension: maxDimension)
+          .then((jpeg) async {
+            if (crop == null) return jpeg;
+            try {
+              return await Isolate.run(() => cropJpeg(jpeg, crop));
+            } catch (_) {
+              return jpeg; // The whole frame still shows the bus.
+            }
+          })
+          .then(
+            (jpeg) {
+              if (!request.isCompleted) {
+                request.complete(
+                  VlmFrame(
+                    jpeg,
+                    captured,
+                    acquisitionMs: acquisitionMs,
+                    preprocessingMs: watch.elapsedMicroseconds / 1000,
+                    task: task,
+                  ),
+                );
+              }
+            },
+            onError: (Object error, StackTrace stack) {
+              if (!request.isCompleted) request.completeError(error, stack);
+            },
+          ),
+    );
+  }
+}

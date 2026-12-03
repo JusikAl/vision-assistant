@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/services/voice_command_router.dart';
+import 'package:navisense/services/voice_command_router.dart';
 
 const channel = MethodChannel('navigation/vosk');
 

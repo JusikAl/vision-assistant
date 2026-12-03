@@ -4,16 +4,17 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:yolo_live_detection/services/navigation/compass.dart';
-import 'package:yolo_live_detection/services/navigation/dgis_client.dart';
-import 'package:yolo_live_detection/services/navigation/geo.dart';
-import 'package:yolo_live_detection/services/navigation/location_source.dart';
-import 'package:yolo_live_detection/services/navigation/navigation_assistant.dart';
-import 'package:yolo_live_detection/services/navigation/place_category.dart';
-import 'package:yolo_live_detection/services/navigation/route_guide.dart';
-import 'package:yolo_live_detection/services/voice_command_handler.dart';
-import 'package:yolo_live_detection/services/voice_command_parser.dart';
-import 'package:yolo_live_detection/services/voice_command_router.dart';
+import 'package:navisense/services/cloud_access.dart';
+import 'package:navisense/services/navigation/compass.dart';
+import 'package:navisense/services/navigation/dgis_client.dart';
+import 'package:navisense/services/navigation/geo.dart';
+import 'package:navisense/services/navigation/location_source.dart';
+import 'package:navisense/services/navigation/navigation_assistant.dart';
+import 'package:navisense/services/navigation/place_category.dart';
+import 'package:navisense/services/navigation/route_guide.dart';
+import 'package:navisense/services/voice_command_handler.dart';
+import 'package:navisense/services/voice_command_parser.dart';
+import 'package:navisense/services/voice_command_router.dart';
 
 /// Almaty-like coordinates. 0.001° lat ≈ 111 m.
 const home = LatLng(43.2380, 76.9450);
@@ -24,7 +25,17 @@ LatLng east(double meters, [LatLng from = home]) => LatLng(
   from.lon + meters / (111195 * 0.7288), // cos(43.238°)
 );
 
-const _key = DgisConfig(apiKey: 'test-key');
+const _deviceKey = 'navi_abcdefghijklmnopqrstuvwxyz012345';
+
+/// Website access with a saved device key (or none).
+Future<CloudAccess> cloud([String? key = _deviceKey]) async {
+  final access = CloudAccess(
+    baseUrl: 'https://navi.example/',
+    store: MemoryCloudTokenStore(key),
+  );
+  await access.load();
+  return access;
+}
 
 String line(List<LatLng> points) =>
     'LINESTRING(${points.map((p) => '${p.lon} ${p.lat}').join(', ')})';
@@ -151,12 +162,12 @@ void main() {
   });
 
   group('2GIS client', () {
-    test('places request uses lon,lat, sort by distance and the key', () async {
-      late Uri seen;
+    test('places go through the website with the device key', () async {
+      late http.Request seen;
       final client = DgisClient(
-        config: _key,
+        access: await cloud(),
         client: MockClient((request) async {
-          seen = request.url;
+          seen = request;
           return http.Response.bytes(
             utf8.encode(
               jsonEncode({
@@ -183,50 +194,71 @@ void main() {
         }),
       );
       final places = await client.nearest(PlaceCategory.magnum, home);
-      expect(seen.host, 'catalog.api.2gis.com');
-      expect(seen.path, '/3.0/items');
-      expect(seen.queryParameters['q'], 'Magnum');
-      expect(seen.queryParameters['location'], '${home.lon},${home.lat}');
-      expect(seen.queryParameters['sort'], 'distance');
-      expect(seen.queryParameters['key'], 'test-key');
+      expect(seen.method, 'POST');
+      expect(seen.url.toString(), 'https://navi.example/api/mobile/v1/places/');
+      expect(seen.headers['Authorization'], 'Bearer $_deviceKey');
+      expect(seen.url.queryParameters, isEmpty, reason: 'no key in the URL');
+      final sent = jsonDecode(seen.body) as Map<String, dynamic>;
+      expect(sent, {
+        'q': 'Magnum',
+        'lat': home.lat,
+        'lon': home.lon,
+        'radius': 3000,
+      });
       expect(places.map((p) => p.address), ['Сатпаева, 3', 'Абая, 12']);
       expect(places.first.distance, closeTo(300, 2));
     });
 
-    test('nothing found, missing key and bad key are speakable', () async {
-      Future<List<Place>> search(http.Response response, DgisConfig config) =>
-          DgisClient(
-            config: config,
-            client: MockClient((_) async => response),
-          ).nearest(PlaceCategory.pharmacy, home);
-      expect(
-        await search(
-          http.Response('{"meta":{"code":404},"result":null}', 200),
-          _key,
-        ),
-        isEmpty,
-      );
-      expect(
-        () => search(http.Response('', 200), const DgisConfig(apiKey: '')),
-        throwsA(
+    test(
+      'nothing found, missing key and server errors are speakable',
+      () async {
+        var calls = 0;
+        Future<List<Place>> search(
+          http.Response response, [
+          String? key = _deviceKey,
+        ]) async => DgisClient(
+          access: await cloud(key),
+          client: MockClient((_) async {
+            calls++;
+            return response;
+          }),
+        ).nearest(PlaceCategory.pharmacy, home);
+        Matcher says(String text) => throwsA(
           isA<NavigationException>().having(
             (e) => e.spokenMessage,
             'message',
-            contains('ключ 2GIS'),
+            contains(text),
           ),
-        ),
-      );
-      expect(
-        () => search(http.Response('{}', 403), _key),
-        throwsA(isA<NavigationException>()),
-      );
-    });
+        );
+        expect(
+          await search(
+            http.Response('{"meta":{"code":404},"result":null}', 200),
+          ),
+          isEmpty,
+        );
+        calls = 0;
+        await expectLater(search(http.Response('', 200), null), says('ключ'));
+        expect(calls, 0, reason: 'nothing is sent without a device key');
+        await expectLater(
+          search(http.Response('{"error":"invalid_token"}', 401)),
+          says('Ключ устройства не принят'),
+        );
+        await expectLater(
+          search(http.Response('{"error":"rate_limited"}', 429)),
+          says('через минуту'),
+        );
+        await expectLater(
+          search(http.Response('{"error":"not_configured"}', 503)),
+          says('не настроен'),
+        );
+      },
+    );
 
-    test('routing request is a walking POST and parses both shapes', () async {
+    test('routing goes through the website and parses both shapes', () async {
       late Map<String, dynamic> body;
       late Uri seen;
       final client = DgisClient(
-        config: _key,
+        access: await cloud(),
         client: MockClient((request) async {
           seen = request.url;
           body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -234,13 +266,11 @@ void main() {
         }),
       );
       final route = await client.route(home, goal);
-      expect(seen.path, '/routing/7.0.0/global');
-      expect(seen.queryParameters['key'], 'test-key');
-      expect(body['transport'], 'walking');
-      expect((body['points'] as List).map((p) => p['type']), [
-        'walking',
-        'walking',
-      ]);
+      expect(seen.path, '/api/mobile/v1/route/');
+      expect(body, {
+        'from': {'lat': home.lat, 'lon': home.lon},
+        'to': {'lat': goal.lat, 'lon': goal.lon},
+      });
       expect(route.totalDistance, 300);
       expect(route.steps[1].instruction, 'Поворот направо на ул. Абая');
       expect(distanceMeters(route.steps[1].location, corner), lessThan(1));

@@ -105,8 +105,7 @@ class NativeCompass implements CompassSource, TiltSource {
     _headingAt = now;
   }
 
-  bool _fresh(DateTime? at) =>
-      at != null && _clock().difference(at) <= _maxAge;
+  bool _fresh(DateTime? at) => at != null && _clock().difference(at) <= _maxAge;
 
   @override
   double? get heading => _fresh(_headingAt) ? _heading : null;

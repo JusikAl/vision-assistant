@@ -5,8 +5,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/yolo_postprocessor.dart';
-import 'package:yolo_live_detection/services/yolo_preprocessor.dart';
+import 'package:navisense/services/yolo_postprocessor.dart';
+import 'package:navisense/services/yolo_preprocessor.dart';
 
 import '../tool/bench/yolo_reference.dart';
 
@@ -59,17 +59,40 @@ Float32List transpose(Float32List channelsFirst) {
 void main() {
   test('NV21 preprocessing is bit-identical for all rotations and layouts', () {
     final rng = math.Random(11);
-    for (final (w, h, stride) in [(640, 480, 640), (1280, 720, 1280), (641, 481, 704), (320, 240, 384)]) {
+    for (final (w, h, stride) in [
+      (640, 480, 640),
+      (1280, 720, 1280),
+      (641, 481, 704),
+      (320, 240, 384),
+    ]) {
       final nv21 = randomNv21(rng, w, h, stride);
       for (final rotation in [0, 90, 180, 270]) {
         for (final nhwc in [false, true]) {
-          final a = referencePrepareNv21(nv21: nv21, width: w, height: h,
-              rowStride: stride, rotation: rotation, nhwc: nhwc);
-          final b = prepareYoloInputFromNv21(nv21: nv21, width: w, height: h,
-              rowStride: stride, rotation: rotation, nhwc: nhwc);
-          expect(b.bytes, orderedEquals(a.bytes), reason: '$w x $h r$rotation nhwc=$nhwc');
-          expect([b.scale, b.padLeft, b.padTop, b.sourceWidth, b.sourceHeight],
-              [a.scale, a.padLeft, a.padTop, a.sourceWidth, a.sourceHeight]);
+          final a = referencePrepareNv21(
+            nv21: nv21,
+            width: w,
+            height: h,
+            rowStride: stride,
+            rotation: rotation,
+            nhwc: nhwc,
+          );
+          final b = prepareYoloInputFromNv21(
+            nv21: nv21,
+            width: w,
+            height: h,
+            rowStride: stride,
+            rotation: rotation,
+            nhwc: nhwc,
+          );
+          expect(
+            b.bytes,
+            orderedEquals(a.bytes),
+            reason: '$w x $h r$rotation nhwc=$nhwc',
+          );
+          expect(
+            [b.scale, b.padLeft, b.padTop, b.sourceWidth, b.sourceHeight],
+            [a.scale, a.padLeft, a.padTop, a.sourceWidth, a.sourceHeight],
+          );
         }
       }
     }
@@ -79,25 +102,66 @@ void main() {
     final rng = math.Random(3);
     final nv21 = randomNv21(rng, 640, 480, 640);
     final buffer = Float32List(3 * 320 * 320)..fillRange(0, 3 * 320 * 320, 7);
-    final fresh = prepareYoloInputFromNv21(nv21: nv21, width: 640, height: 480,
-        rowStride: 640, rotation: 90, nhwc: true);
-    final reused = prepareYoloInputFromNv21(nv21: nv21, width: 640, height: 480,
-        rowStride: 640, rotation: 90, nhwc: true, outputBuffer: buffer);
+    final fresh = prepareYoloInputFromNv21(
+      nv21: nv21,
+      width: 640,
+      height: 480,
+      rowStride: 640,
+      rotation: 90,
+      nhwc: true,
+    );
+    final reused = prepareYoloInputFromNv21(
+      nv21: nv21,
+      width: 640,
+      height: 480,
+      rowStride: 640,
+      rotation: 90,
+      nhwc: true,
+      outputBuffer: buffer,
+    );
     expect(reused.bytes, orderedEquals(fresh.bytes));
   });
 
   test('postprocessing returns exactly the same detections', () {
     final rng = math.Random(5);
-    final geometry = PreparedYoloInput(bytes: Uint8List(0), sourceWidth: 480,
-        sourceHeight: 640, scale: .5, padLeft: 40, padTop: 0);
+    final geometry = PreparedYoloInput(
+      bytes: Uint8List(0),
+      sourceWidth: 480,
+      sourceHeight: 640,
+      scale: .5,
+      padLeft: 40,
+      padTop: 0,
+    );
     for (var round = 0; round < 20; round++) {
       final first = randomOutput(rng, pixels: round.isEven);
       for (final (tensor, shape) in [
-        (first, const [1, YoloPostprocessor.channels, YoloPostprocessor.candidatesCount]),
-        (transpose(first), const [1, YoloPostprocessor.candidatesCount, YoloPostprocessor.channels]),
+        (
+          first,
+          const [
+            1,
+            YoloPostprocessor.channels,
+            YoloPostprocessor.candidatesCount,
+          ],
+        ),
+        (
+          transpose(first),
+          const [
+            1,
+            YoloPostprocessor.candidatesCount,
+            YoloPostprocessor.channels,
+          ],
+        ),
       ]) {
-        final expected = ReferencePostprocessor.decodeFromFloat32(tensor, shape, geometry);
-        final actual = YoloPostprocessor.decodeFromFloat32(tensor, shape, geometry);
+        final expected = ReferencePostprocessor.decodeFromFloat32(
+          tensor,
+          shape,
+          geometry,
+        );
+        final actual = YoloPostprocessor.decodeFromFloat32(
+          tensor,
+          shape,
+          geometry,
+        );
         expect(actual, expected, reason: 'round $round shape $shape');
       }
     }

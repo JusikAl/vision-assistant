@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_service.dart';
-import 'package:yolo_live_detection/services/smart_scene_analyzer.dart';
+import 'package:navisense/services/safety_service.dart';
+import 'package:navisense/services/smart_scene_analyzer.dart';
 
 void main() {
   late DateTime now;

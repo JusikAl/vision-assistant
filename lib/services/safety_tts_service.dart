@@ -232,16 +232,13 @@ class SafetyTtsService {
     // A TTS service that never answers must not block the queue forever.
     return _initialization ??= _setup()
         .timeout(const Duration(seconds: 15))
-        .onError((
-      Object error,
-      StackTrace stack,
-    ) {
-      _initialization = null;
-      offlineVoiceReady = false;
-      lastError = error.toString();
-      _retryAfter = _clock().add(const Duration(seconds: 10));
-      Error.throwWithStackTrace(error, stack);
-    });
+        .onError((Object error, StackTrace stack) {
+          _initialization = null;
+          offlineVoiceReady = false;
+          lastError = error.toString();
+          _retryAfter = _clock().add(const Duration(seconds: 10));
+          Error.throwWithStackTrace(error, stack);
+        });
   }
 
   Future<void> _setup() async {
@@ -734,12 +731,13 @@ class SafetyTtsService {
             }
           }
           final utterance = job.remaining;
-          final result = await Future.any<dynamic>([
-            _tts.speak(utterance),
-            job.cancelled.future.then((_) => 0),
-          ]).timeout(
-            completionTimeoutFor(utterance, warning: job.alert != null),
-          );
+          final result =
+              await Future.any<dynamic>([
+                _tts.speak(utterance),
+                job.cancelled.future.then((_) => 0),
+              ]).timeout(
+                completionTimeoutFor(utterance, warning: job.alert != null),
+              );
           if (job.engineError) {
             state = SafetyTtsState.error;
             offlineVoiceReady = false;

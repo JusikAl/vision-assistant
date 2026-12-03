@@ -22,7 +22,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib/widgets lib/core
+      - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze
       - run: flutter test
 
@@ -37,13 +37,81 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
           cache: pip
-          cache-dependency-path: backend/requirements-vlm.txt
-      # Unit tests cover VLM routing, depth smoothing and the object-distance
-      # estimator (numpy); they do not need torch/ultralytics, so CI stays
-      # fast and GPU-free.
-      - run: pip install fastapi pytest numpy "cryptography>=42" -r requirements-vlm.txt
+          cache-dependency-path: |
+            backend/requirements-vlm.txt
+            backend/requirements.lock.txt
+      # Unit tests cover VLM routing, pairing, TLS pinning, depth smoothing and
+      # the object-distance estimator; they do not need torch/ultralytics, so
+      # CI stays fast and GPU-free. The lock file keeps the versions the
+      # server runs with (the real-YOLO integration test skips itself here).
+      - run: pip install -c requirements.lock.txt fastapi pytest numpy "cryptography>=42" -r requirements-vlm.txt
       - run: python -m pytest
       - name: Model quality gate logic
         run: pip install numpy && python -m pytest ../tool/test_model_quality_gate.py
+
+  android:
+    name: Android (Kotlin) unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+      - uses: gradle/actions/setup-gradle@v4
+      - run: flutter pub get
+      # Writes local.properties and the Gradle wrapper (android/gradlew is not
+      # tracked) without building an APK.
+      - run: flutter build apk --config-only
+      - name: Kotlin unit tests (compass, OCR, Vosk, wake word)
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+  web:
+    name: Website (Django) tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: ai_navigation_web
+          POSTGRES_USER: ai_navigation_web
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ai_navigation_web"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      # Throwaway values for the CI database only.
+      DJANGO_SECRET_KEY: ci-only-secret-key-0123456789abcdefghijklmnop
+      DJANGO_DEBUG: "true"
+      POSTGRES_DB: ai_navigation_web
+      POSTGRES_USER: ai_navigation_web
+      POSTGRES_PASSWORD: ci-only-password
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_SSLMODE: disable
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: web/requirements.lock.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      # Browser QA tests are opt-in (NAVISENSE_BROWSER_QA) and skip here.
+      - run: python manage.py test tests --noinput

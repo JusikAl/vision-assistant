@@ -1,0 +1,197 @@
+import base64
+import io
+import json
+from unittest import mock
+
+import anthropic
+import httpx
+import httpx2
+from django.contrib.auth.models import Permission
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from django.urls import reverse
+from PIL import Image
+
+from mobile_api import claude, dgis
+from mobile_api.models import ApiCall, DeviceToken, token_digest
+from tests.helpers import PlatformTestCase
+
+
+def jpeg(size=(64, 48)):
+    buffer = io.BytesIO()
+    Image.new("RGB", size, "#336699").save(buffer, "JPEG")
+    return buffer.getvalue()
+
+
+def message(text="На снимке тротуар, слева дерево.", stop_reason="end_turn"):
+    return {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+            "content": [{"type": "text", "text": text}] if text else [],
+            "stop_reason": stop_reason, "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5}}
+
+
+def fake_claude(handler):
+    return anthropic.Anthropic(api_key="test-key", max_retries=0,
+                               http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handler)))
+
+
+@override_settings(ANTHROPIC_API_KEY="server-key", DGIS_API_KEY="dgis-key",
+                   CLOUD_VLM_PER_MINUTE=10, CLOUD_VLM_PER_DAY=100, MAPS_PER_MINUTE=10, MAPS_PER_DAY=100)
+class MobileApiTests(PlatformTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user.user_permissions.add(Permission.objects.get(codename="use_cloud"))
+        self.token, self.raw = DeviceToken.issue(self.user, "Телефон")
+        self.auth = {"HTTP_AUTHORIZATION": f"Bearer {self.raw}"}
+        self.client.logout()  # The API never relies on the session cookie.
+
+    def describe(self, task="describe", data=None, **extra):
+        image = SimpleUploadedFile("frame.jpg", data if data is not None else jpeg(), content_type="image/jpeg")
+        return self.client.post(reverse("mobile_api:describe"), {"task": task, "image": image}, **{**self.auth, **extra})
+
+    def test_only_the_digest_of_a_key_is_stored(self):
+        self.assertTrue(self.raw.startswith("navi_"))
+        self.assertEqual(self.token.digest, token_digest(self.raw))
+        self.assertNotIn(self.raw, json.dumps(list(DeviceToken.objects.values()), default=str))
+
+    def test_missing_wrong_or_revoked_key_is_rejected(self):
+        url = reverse("mobile_api:status")
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION="Bearer navi_wrong").status_code, 401)
+        self.assertEqual(self.client.get(url, **self.auth).json(),
+                         {"status": "ok", "cloud_description": True, "maps": True})
+        self.token.revoked_at = self.token.created_at
+        self.token.save()
+        self.assertEqual(self.client.get(url, **self.auth).status_code, 401)
+
+    def test_user_without_permission_cannot_use_the_api(self):
+        self.user.user_permissions.clear()
+        self.assertEqual(self.client.get(reverse("mobile_api:status"), **self.auth).status_code, 403)
+
+    def test_description_goes_to_claude_with_the_server_key(self):
+        sent = {}
+
+        def handler(request):
+            sent["headers"], sent["body"] = request.headers, json.loads(request.content)
+            return httpx2.Response(200, json=message("На **снимке** вывеска «Аптека»."))
+
+        with mock.patch.object(claude, "client", return_value=fake_claude(handler)):
+            response = self.describe("read")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["description"], "На снимке вывеска «Аптека».")
+        body = sent["body"]
+        self.assertEqual(body["model"], "claude-opus-5-5")
+        self.assertEqual(body["fallbacks"], "default")
+        self.assertIn("server-side-fallback-2026-07-01", sent["headers"]["anthropic-beta"])
+        self.assertEqual(body["system"], claude.READ_PROMPT)
+        self.assertEqual(base64.b64decode(body["messages"][0]["content"][0]["source"]["data"]), jpeg())
+        self.assertNotIn("thinking", body)
+        call = ApiCall.objects.get()
+        self.assertEqual((call.kind, call.status), ("describe", 200))
+        self.token.refresh_from_db()
+        self.assertIsNotNone(self.token.last_used_at)
+
+    def test_refusal_and_upstream_errors_have_codes_for_the_app(self):
+        replies = [httpx2.Response(200, json=message("", "refusal")),
+                   httpx2.Response(429, json={"type": "error", "error": {"type": "rate_limit_error", "message": "x"}}),
+                   httpx2.Response(401, json={"type": "error", "error": {"type": "authentication_error", "message": "x"}})]
+        expected = [(422, "refusal"), (429, "rate_limited"), (503, "server_key_rejected")]
+        for reply, (status, code) in zip(replies, expected):
+            with mock.patch.object(claude, "client", return_value=fake_claude(lambda _, r=reply: r)):
+                response = self.describe()
+            self.assertEqual((response.status_code, response.json()["error"]), (status, code))
+
+    @override_settings(ANTHROPIC_API_KEY="")
+    def test_server_without_claude_key_says_so(self):
+        response = self.describe()
+        self.assertEqual((response.status_code, response.json()["error"]), (503, "not_configured"))
+
+    def test_invalid_images_and_tasks_never_reach_claude(self):
+        png = io.BytesIO()
+        Image.new("RGB", (8, 8)).save(png, "PNG")
+        with mock.patch.object(claude, "describe", side_effect=AssertionError("must not be called")):
+            for response in [self.describe(data=b"broken"), self.describe(data=png.getvalue()),
+                             self.describe(task="poem")]:
+                self.assertEqual(response.status_code, 400)
+            with override_settings(MOBILE_IMAGE_MAX_BYTES=100):
+                self.assertEqual(self.describe().status_code, 400)
+
+    @override_settings(CLOUD_VLM_PER_MINUTE=1)
+    def test_per_user_limit_counts_all_devices_of_the_user(self):
+        _, second = DeviceToken.issue(self.user, "Планшет")
+        with mock.patch.object(claude, "describe", return_value={"description": "На снимке стена.", "model": "m",
+                                                                  "stop_reason": "end_turn"}):
+            self.assertEqual(self.describe().status_code, 200)
+            limited = self.describe(HTTP_AUTHORIZATION=f"Bearer {second}")
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(limited["Retry-After"], "60")
+        self.assertEqual(ApiCall.objects.count(), 1)
+
+    def test_places_are_searched_with_the_server_key_and_trimmed(self):
+        seen = {}
+
+        def handler(request):
+            seen["url"] = request.url
+            return httpx.Response(200, json={"meta": {"code": 200}, "result": {"items": [
+                {"name": "Аптека 24", "address_name": "Абая, 10", "point": {"lat": 43.25, "lon": 76.9},
+                 "phone": "+7 700 000 00 00", "id": "secret"}]}})
+
+        result = dgis.places("аптека", (43.24, 76.91), 3000, transport=httpx.MockTransport(handler))
+        self.assertEqual(seen["url"].params["key"], "dgis-key")
+        self.assertEqual(seen["url"].params["point"], "76.91,43.24")
+        self.assertEqual(result["result"]["items"], [{"name": "Аптека 24", "address_name": "Абая, 10",
+                                                      "point": {"lat": 43.25, "lon": 76.9}}])
+
+    def test_places_view_validates_input(self):
+        url = reverse("mobile_api:places")
+        with mock.patch.object(dgis, "places", return_value={"meta": {"code": 200}, "result": {"items": []}}) as search:
+            ok = self.client.post(url, json.dumps({"q": "аптека", "lat": 43.2, "lon": 76.9}),
+                                  content_type="application/json", **self.auth)
+            bad = [self.client.post(url, json.dumps(body), content_type="application/json", **self.auth)
+                   for body in ({"q": "", "lat": 1, "lon": 1}, {"q": "x", "lat": 91, "lon": 1},
+                                {"q": "x", "lat": 1, "lon": 1, "radius": 10**6}, ["x"])]
+        self.assertEqual(ok.status_code, 200)
+        search.assert_called_once_with("аптека", (43.2, 76.9), 3000)
+        self.assertEqual([response.status_code for response in bad], [400] * 4)
+
+    def test_route_rejects_far_destinations(self):
+        url = reverse("mobile_api:route")
+        far = self.client.post(url, json.dumps({"from": {"lat": 43.2, "lon": 76.9}, "to": {"lat": 51.1, "lon": 71.4}}),
+                               content_type="application/json", **self.auth)
+        self.assertEqual((far.status_code, far.json()["error"]), (400, "too_far"))
+
+    def test_get_is_not_allowed_on_paid_endpoints(self):
+        self.assertEqual(self.client.get(reverse("mobile_api:describe"), **self.auth).status_code, 405)
+
+
+class DeviceKeyProfileTests(PlatformTestCase):
+    def test_key_is_issued_only_with_permission_and_shown_once(self):
+        url = reverse("mobile_api:token_create")
+        self.assertEqual(self.client.post(url, {"name": "Мой телефон"}).status_code, 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="use_cloud"))
+        response = self.client.post(url, {"name": "Мой телефон"})
+        self.assertEqual(response.status_code, 200)
+        token = DeviceToken.objects.get(user=self.user)
+        raw = response.context["raw"]
+        self.assertEqual(token.digest, token_digest(raw))
+        self.assertContains(response, raw)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        profile = self.client.get(reverse("profile"))
+        self.assertContains(profile, "Мой телефон")
+        self.assertNotContains(profile, raw)
+
+    def test_owner_revokes_a_key_and_others_cannot(self):
+        token, _ = DeviceToken.issue(self.user, "Телефон")
+        self.client.force_login(self.other, backend="django.contrib.auth.backends.ModelBackend")
+        self.assertEqual(self.client.post(reverse("mobile_api:token_revoke", args=[token.pk])).status_code, 404)
+        self.client.force_login(self.user, backend="django.contrib.auth.backends.ModelBackend")
+        self.client.post(reverse("mobile_api:token_revoke", args=[token.pk]))
+        token.refresh_from_db()
+        self.assertIsNotNone(token.revoked_at)
+
+    def test_at_most_five_active_keys(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="use_cloud"))
+        for index in range(DeviceToken.MAX_ACTIVE):
+            DeviceToken.issue(self.user, f"Устройство {index}")
+        self.client.post(reverse("mobile_api:token_create"), {"name": "Лишнее"})
+        self.assertEqual(DeviceToken.objects.filter(user=self.user).count(), DeviceToken.MAX_ACTIVE)

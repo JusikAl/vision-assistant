@@ -1,6 +1,6 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/detection_watchdog.dart';
+import 'package:navisense/services/detection_watchdog.dart';
 
 void main() {
   test('reports a stall once, reminds, and reports recovery', () {

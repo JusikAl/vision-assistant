@@ -26,9 +26,9 @@ def response(text="На снимке видны зелёная стена и о�
     return httpx.Response(200, json={"done": True, "done_reason": "stop", "message": {"content": text}, "load_duration": 2_000_000})
 
 
-def run_check(check, handler=lambda request: response(), address="127.0.0.1"):
+def run_check(check, handler=lambda request: response(), address="127.0.0.1", settings=None):
     async def run():
-        service = VlmService(transport=httpx.MockTransport(handler))
+        service = VlmService(settings=settings, transport=httpx.MockTransport(handler))
         app = FastAPI()
         app.add_middleware(VlmNetworkAndBodyLimit, settings=service.settings)
         app.include_router(create_vlm_router(service))
@@ -181,14 +181,17 @@ def test_untrusted_health_denied():
     run_check(check, address="8.8.8.8")
 
 
-def test_discovery_is_nonce_bound_private_and_rate_limited():
+def test_discovery_is_nonce_bound_private_signed_and_rate_limited(monkeypatch):
     import json
+    import pairing
     from lan_discovery import DiscoveryProtocol
     class Transport:
         sent = []
         def sendto(self, data, address):
             self.sent.append((json.loads(data), address))
-    protocol = DiscoveryProtocol(VlmSettings(allowed_networks="192.168.10.3/24"), 8123)
+    pin = "ab" * 32
+    monkeypatch.setenv("VLM_TLS_SHA256", pin)
+    protocol = DiscoveryProtocol(VlmSettings(allowed_networks="192.168.10.3/24", pairing_code="ABCDEFGH"), 8123)
     transport = Transport()
     protocol.connection_made(transport)
     query = b"NAVI_VLM_DISCOVER " + b"a" * 32
@@ -197,7 +200,48 @@ def test_discovery_is_nonce_bound_private_and_rate_limited():
     assert not transport.sent
     protocol.datagram_received(query, ("192.168.10.5", 1111))
     protocol.datagram_received(query, ("192.168.10.5", 1111))
-    assert transport.sent == [({"service": "navi-vlm-v1", "port": 8123, "nonce": "a" * 32}, ("192.168.10.5", 1111))]
+    auth = pairing.discovery_signature("ABCDEFGH", "a" * 32, 8123, pin)
+    assert transport.sent == [({"service": "navi-vlm-v2", "port": 8123, "nonce": "a" * 32,
+                                "tls_sha256": pin, "auth": auth}, ("192.168.10.5", 1111))]
+
+
+def test_lan_clients_need_the_pairing_token():
+    import pairing
+    settings = VlmSettings(allowed_networks="127.0.0.0/8,192.168.10.0/24", pairing_code="ABCDEFGH")
+
+    async def check(client, _):
+        assert (await client.get("/health")).status_code == 401
+        wrong = {"X-Navi-Token": pairing.auth_token("HJKLMNPQ")}
+        assert (await client.get("/health", headers=wrong)).status_code == 401
+        right = {"X-Navi-Token": pairing.auth_token("ABCDEFGH")}
+        assert (await client.get("/health", headers=right)).status_code == 200
+    run_check(check, address="192.168.10.5", settings=settings)
+
+    async def local(client, _):
+        assert (await client.get("/health")).status_code == 200  # the website on this PC
+    run_check(local, settings=settings)
+
+
+def test_without_a_pairing_code_only_loopback_is_served():
+    settings = VlmSettings(allowed_networks="127.0.0.0/8,192.168.10.0/24")
+
+    async def check(client, _):
+        assert (await client.get("/health", headers={"X-Navi-Token": "0" * 64})).status_code == 401
+    run_check(check, address="192.168.10.5", settings=settings)
+
+
+def test_pairing_codes_are_normalized_and_kept(tmp_path):
+    import pairing
+    assert pairing.normalize(" abcd-efgh ") == "ABCDEFGH"
+    assert pairing.normalize("ABCD-EFG0") is None  # 0 and O are not in the alphabet
+    assert pairing.normalize("") is None
+    code = pairing.ensure_code(tmp_path)
+    assert pairing.CODE.fullmatch(code)
+    assert pairing.ensure_code(tmp_path) == code
+    assert pairing.token_ok(code, pairing.auth_token(code).upper().encode())
+    assert not pairing.token_ok(code, bytes([255]))
+    with pytest.raises(ValueError):
+        VlmSettings(pairing_code="abcdefgh")
 
 
 @pytest.mark.parametrize("kind", ["success", "failure", "cancel"])
@@ -227,3 +271,26 @@ def test_vlm_lifecycle_joins_disconnect_watcher_and_inference(kind):
         assert not service.jobs
         assert not (asyncio.all_tasks() - before)
     run_check(check, handler)
+
+
+def test_detect_body_is_capped_before_multipart_parsing():
+    from fastapi import Request
+
+    async def run():
+        app = FastAPI()
+        app.add_middleware(VlmNetworkAndBodyLimit, settings=VlmSettings(), extra_limits={"/detect": 1000})
+
+        @app.post("/detect")
+        async def detect(request: Request):
+            return {"size": len(await request.body())}
+
+        async def chunks():
+            for _ in range(3):
+                yield b"x" * 600
+
+        transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1234))
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            assert (await client.post("/detect", content=b"x" * 2000)).status_code == 413
+            assert (await client.post("/detect", content=chunks())).status_code == 413
+            assert (await client.post("/detect", content=b"x" * 500)).json() == {"size": 500}
+    asyncio.run(run())

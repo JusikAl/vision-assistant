@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/device_health_monitor.dart';
+import 'package:navisense/services/device_health_monitor.dart';
 
 void main() {
   test('throttle policy slows detection with heat and low battery', () {

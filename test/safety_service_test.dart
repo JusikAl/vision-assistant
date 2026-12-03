@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_service.dart';
+import 'package:navisense/services/safety_service.dart';
 
 Map<String, dynamic> object(
   String name, {

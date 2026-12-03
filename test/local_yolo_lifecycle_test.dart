@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/local_yolo_service.dart';
+import 'package:navisense/services/local_yolo_service.dart';
 
 // Exercise the real service/ports/backpressure without native TFLite on host.
 void fakeWorker(dynamic init) {

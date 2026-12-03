@@ -9,8 +9,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
-import 'package:yolo_live_detection/services/safety_service.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
+import 'package:navisense/services/safety_service.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
 
 enum LegacyTtsState { idle, speaking, interrupting, error }
 
@@ -355,7 +355,12 @@ class LegacySafetyTtsService {
       }
       _enqueuedUs.putIfAbsent(alert.key, () {
         final at = diagnostics.nowUs;
-        final job = _LegacySpeech(alert.text, now, alert: alert, enqueuedUs: at);
+        final job = _LegacySpeech(
+          alert.text,
+          now,
+          alert: alert,
+          enqueuedUs: at,
+        );
         _messageIds[alert.key] = job.id;
         _event('TTS_ENQUEUED', job, 'FRESH_CONFIRMED_WARNING', {
           if (alert.decisionAtUs != null)

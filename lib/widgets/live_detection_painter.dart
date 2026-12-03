@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../core/detection.dart';
 import '../core/object_labels.dart';
 
 /// Draws detection boxes and Russian labels over the camera preview.
-///
-/// [detections] are server/offline maps with `bbox` (xyxy in image pixels),
-/// `class_name`, `confidence` and optional `distance_m`.
 class LiveDetectionPainter extends CustomPainter {
-  final List<dynamic> detections;
+  final List<Detection> detections;
 
   final int imageWidth;
   final int imageHeight;
@@ -56,35 +54,23 @@ class LiveDetectionPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
 
     for (final item in detections) {
-      if (item is! Map) continue;
+      final x1 = item.left * scaleX + offsetX;
 
-      final bbox = item['bbox'];
+      final y1 = item.top * scaleY + offsetY;
 
-      if (bbox is! List || bbox.length < 4) {
-        continue;
-      }
+      final x2 = item.right * scaleX + offsetX;
 
-      if (bbox.take(4).any((value) => value is! num)) {
-        continue;
-      }
-
-      final x1 = (bbox[0] as num).toDouble() * scaleX + offsetX;
-
-      final y1 = (bbox[1] as num).toDouble() * scaleY + offsetY;
-
-      final x2 = (bbox[2] as num).toDouble() * scaleX + offsetX;
-
-      final y2 = (bbox[3] as num).toDouble() * scaleY + offsetY;
+      final y2 = item.bottom * scaleY + offsetY;
 
       final rect = Rect.fromLTRB(x1, y1, x2, y2);
 
       canvas.drawRect(rect, boxPaint);
 
-      final name = russianObjectLabel(item['class_name']?.toString() ?? '');
+      final name = russianObjectLabel(item.className);
 
-      final confidence = (item['confidence'] as num?)?.toDouble() ?? 0;
+      final confidence = item.confidence;
 
-      final distance = (item['distance_m'] as num?)?.toDouble();
+      final distance = item.distanceM;
 
       final validDistance =
           distance != null &&

@@ -6,9 +6,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/pages/live_camera_page.dart';
-import 'package:yolo_live_detection/services/vlm_service.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
+import 'package:navisense/pages/live_camera_page.dart';
+import 'package:navisense/services/vlm_service.dart';
+import 'package:navisense/services/safety_tts_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,11 +26,12 @@ class VlmValidation extends StatefulWidget {
 }
 
 class _VlmValidationState extends State<VlmValidation> {
-  final cameraKey = GlobalKey();
+  final cameraKey = GlobalKey<LiveCameraPageState>();
   final rows = <Map<String, dynamic>>[];
-  dynamic get camera => cameraKey.currentState;
-  VlmService get vlm => camera.diagnosticVlm as VlmService;
-  SafetyTtsService get speech => camera.diagnosticSpeech as SafetyTtsService;
+  LiveCameraPageState? get cameraState => cameraKey.currentState;
+  LiveCameraPageState get camera => cameraKey.currentState!;
+  VlmService get vlm => camera.diagnosticVlm;
+  SafetyTtsService get speech => camera.diagnosticSpeech;
   String scene = 'Комната / мебель', phase = 'manual', status = 'Подготовка';
   String? lastRequest;
   bool prepared = false, automatic = false;
@@ -79,9 +80,7 @@ class _VlmValidationState extends State<VlmValidation> {
       }
       final commands = rows.where((row) => row['type'] == 'command');
       if (commands.isNotEmpty) lastCommand = commands.last['id'] as String?;
-      await until(
-        () => camera != null && camera.controller?.value.isInitialized == true,
-      );
+      await until(() => cameraState?.controller?.value.isInitialized == true);
       final previous = vlm.onChanged;
       vlm.onChanged = () {
         previous?.call();
@@ -160,7 +159,7 @@ class _VlmValidationState extends State<VlmValidation> {
           save({'type': 'command_done', 'id': id, 'state': vlm.state.name});
         case 'describe':
           unawaited(
-            (camera.describeEnvironment() as Future<String?>).then((text) {
+            camera.describeEnvironment().then((text) {
               save({
                 'type': 'command_done',
                 'id': id,
@@ -188,7 +187,7 @@ class _VlmValidationState extends State<VlmValidation> {
     Future<void>? job,
   ) async {
     var count = 0;
-    dynamic previous = camera.lastResult;
+    var previous = camera.lastResult;
     final watch = Stopwatch()..start();
     final latencies = <double>[];
     while (watch.elapsed < Duration(seconds: seconds)) {
@@ -196,7 +195,7 @@ class _VlmValidationState extends State<VlmValidation> {
       if (current != null && current != previous) {
         previous = current;
         count++;
-        latencies.add((camera.cameraToResultMs as num).toDouble());
+        latencies.add(camera.cameraToResultMs);
       }
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
@@ -237,7 +236,7 @@ class _VlmValidationState extends State<VlmValidation> {
       phase = 'baseline';
       save(await sampleDetector(10, null));
       phase = 'vlm_and_critical_tts';
-      final pending = camera.describeEnvironment() as Future<String?>;
+      final pending = camera.describeEnvironment();
       await until(
         () => vlm.state == VlmState.processing || vlm.state == VlmState.error,
       );
@@ -281,7 +280,7 @@ class _VlmValidationState extends State<VlmValidation> {
       await pending;
       await until(() => !speech.isSpeaking);
       phase = 'cancel_http';
-      final cancelled = camera.describeEnvironment() as Future<String?>;
+      final cancelled = camera.describeEnvironment();
       await until(
         () => vlm.state == VlmState.processing || vlm.state == VlmState.error,
       );
@@ -293,7 +292,7 @@ class _VlmValidationState extends State<VlmValidation> {
       });
       await Future<void>.delayed(const Duration(seconds: 2));
       phase = 'close_camera';
-      final closed = camera.describeEnvironment() as Future<String?>;
+      final closed = camera.describeEnvironment();
       await until(
         () => vlm.state == VlmState.processing || vlm.state == VlmState.error,
       );
@@ -307,7 +306,7 @@ class _VlmValidationState extends State<VlmValidation> {
       await until(() => camera.lastResult != null);
       await until(() => !speech.isSpeaking);
       phase = 'throughput_with_vlm';
-      final description = camera.describeEnvironment() as Future<String?>;
+      final description = camera.describeEnvironment();
       // Measure detector while inference and description run; do not wait from the camera callback.
       save(await sampleDetector(10, description.then((_) {})));
       phase = 'manual';
