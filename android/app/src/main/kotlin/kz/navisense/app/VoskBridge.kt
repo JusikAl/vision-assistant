@@ -631,7 +631,14 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         const val AUDIO_BUFFER_BYTES = 64000
         const val AUDIO_THREAD_PRIORITY = Process.THREAD_PRIORITY_AUDIO
         val PHRASES = listOf("начать", "начни", "запусти", "закончить", "останови", "стоп",
-            "что впереди", "что передо мной", "опиши окружение", "опиши обстановку", "что вокруг", "[unk]")
+            "что впереди", "что передо мной", "опиши окружение", "опиши обстановку", "что вокруг",
+            // Navigation (lib/services/navigation/place_category.dart). Every word is in the
+            // model vocabulary; no phrase starts with another command ("стоп ...").
+            "найди ближайший магнум", "где ближайший магнум", "найди ближайшую аптеку", "где ближайшая аптека",
+            "найди ближайшую остановку", "где ближайшая остановка", "найди ближайший магазин", "где ближайший магазин",
+            "веди", "отмени маршрут", "закончи маршрут",
+            "сколько до препятствия", "как далеко", "какое расстояние",
+            "прочитай", "прочти", "что написано", "какой автобус", "номер автобуса", "[unk]")
         val COMMAND_PHRASES = PHRASES.filter { it != "[unk]" }.toSet()
         // Preserve negation/question context instead of projecting it onto a command.
         // These phrases are recognisable but NEVER routable actions.

@@ -24,6 +24,7 @@ dependencies:
 
   flutter_tts: ^4.2.5
   tflite_flutter: ^0.12.1
+  geolocator: ^14.1.2
 
 dependency_overrides:
   camera_android_camerax:

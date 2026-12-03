@@ -11,12 +11,16 @@ class MainActivity : FlutterActivity() {
     private var beta: BetaBridge? = null
     private var lan: LanBridge? = null
     private var device: DeviceBridge? = null
+    private var compass: CompassBridge? = null
+    private var ocr: OcrBridge? = null
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         vosk = VoskBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         beta = BetaBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         lan = LanBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         device = DeviceBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        compass = CompassBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        ocr = OcrBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "navigation/performance")
             .setMethodCallHandler { call, result ->
                 if (call.method != "snapshot") {
@@ -55,6 +59,8 @@ class MainActivity : FlutterActivity() {
         beta?.close(); beta = null
         lan?.close(); lan = null
         device?.close(); device = null
+        compass?.close(); compass = null
+        ocr?.close(); ocr = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

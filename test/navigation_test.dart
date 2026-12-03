@@ -1,0 +1,534 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:yolo_live_detection/services/navigation/compass.dart';
+import 'package:yolo_live_detection/services/navigation/dgis_client.dart';
+import 'package:yolo_live_detection/services/navigation/geo.dart';
+import 'package:yolo_live_detection/services/navigation/location_source.dart';
+import 'package:yolo_live_detection/services/navigation/navigation_assistant.dart';
+import 'package:yolo_live_detection/services/navigation/place_category.dart';
+import 'package:yolo_live_detection/services/navigation/route_guide.dart';
+import 'package:yolo_live_detection/services/voice_command_handler.dart';
+import 'package:yolo_live_detection/services/voice_command_parser.dart';
+import 'package:yolo_live_detection/services/voice_command_router.dart';
+
+/// Almaty-like coordinates. 0.001° lat ≈ 111 m.
+const home = LatLng(43.2380, 76.9450);
+LatLng north(double meters, [LatLng from = home]) =>
+    LatLng(from.lat + meters / 111195, from.lon);
+LatLng east(double meters, [LatLng from = home]) => LatLng(
+  from.lat,
+  from.lon + meters / (111195 * 0.7288), // cos(43.238°)
+);
+
+const _key = DgisConfig(apiKey: 'test-key');
+
+String line(List<LatLng> points) =>
+    'LINESTRING(${points.map((p) => '${p.lon} ${p.lat}').join(', ')})';
+
+/// Route: 200 m north, then turn right, 100 m east.
+final corner = north(200);
+final goal = east(100, corner);
+Map<String, dynamic> routeJson({bool keyedManeuvers = false}) {
+  final maneuvers = [
+    {
+      'comment': 'Начало движения на север',
+      'outcoming_path': {
+        'distance': 200,
+        'geometry': [
+          {
+            'selection': line([home, north(100), corner]),
+          },
+        ],
+      },
+    },
+    {
+      'comment': 'Поворот направо на ул. Абая',
+      'outcoming_path': {
+        'distance': 100,
+        'geometry': [
+          {
+            'selection': line([corner, goal]),
+          },
+        ],
+      },
+    },
+    {'comment': 'finish'},
+  ];
+  return {
+    'status': 'OK',
+    'result': [
+      {
+        'total_distance': 300,
+        'maneuvers': keyedManeuvers
+            ? {for (var i = 0; i < maneuvers.length; i++) '$i': maneuvers[i]}
+            : maneuvers,
+      },
+    ],
+  };
+}
+
+class FakeLocation implements LocationSource {
+  LocationFix fix = const LocationFix(home);
+  NavigationException? error;
+  final controller = StreamController<LocationFix>.broadcast();
+  @override
+  Future<LocationFix> current() async {
+    if (error != null) throw error!;
+    return fix;
+  }
+
+  @override
+  Stream<LocationFix> fixes() => controller.stream;
+}
+
+class FakeCompass implements CompassSource {
+  double? value;
+  bool running = false;
+  @override
+  double? get heading => running ? value : null;
+  @override
+  void start() => running = true;
+  @override
+  void stop() => running = false;
+}
+
+class FakeMaps implements PlaceSearch, WalkingRouter {
+  List<Place> places = [];
+  int routes = 0;
+  NavigationException? routeError;
+  @override
+  Future<List<Place>> nearest(PlaceCategory category, LatLng from) async =>
+      places;
+  @override
+  Future<WalkingRoute> route(LatLng from, LatLng to) async {
+    routes++;
+    if (routeError != null) throw routeError!;
+    return DgisClient.parseRoute(routeJson());
+  }
+}
+
+void main() {
+  group('geo', () {
+    test('distance, bearing and polyline distance', () {
+      expect(distanceMeters(home, north(200)), closeTo(200, 1));
+      expect(bearingDegrees(home, north(50)), closeTo(0, 1));
+      expect(bearingDegrees(home, east(50)), closeTo(90, 1));
+      expect(distanceToPolyline(east(30), [home, north(200)]), closeTo(30, 1));
+      expect(
+        distanceToPolyline(north(250), [home, north(200)]),
+        closeTo(50, 1),
+      );
+    });
+
+    test('relative direction from walking heading', () {
+      expect(relativeDirection(0, 5), 'прямо впереди');
+      expect(relativeDirection(0, 90), 'справа');
+      expect(relativeDirection(0, 300), 'впереди слева');
+      expect(relativeDirection(90, 270), 'позади вас');
+    });
+
+    test('spoken distance is rounded and declined', () {
+      expect(spokenDistance(7), '10 метров');
+      expect(spokenDistance(42), '40 метров');
+      expect(spokenDistance(351), '350 метров');
+      expect(spokenDistance(1240), '1,2 километра');
+      expect(spokenDistance(2010), '2 километра');
+      expect(spokenDistance(5000), '5 километров');
+    });
+
+    test('WKT LINESTRING with optional altitude', () {
+      expect(
+        parseLineString('LINESTRING(76.9 43.2 0, 76.91 43.21 5)')
+            .map((p) => (p.lat, p.lon)),
+        [(43.2, 76.9), (43.21, 76.91)],
+      );
+      expect(parseLineString('garbage'), isEmpty);
+    });
+  });
+
+  group('2GIS client', () {
+    test('places request uses lon,lat, sort by distance and the key', () async {
+      late Uri seen;
+      final client = DgisClient(
+        config: _key,
+        client: MockClient((request) async {
+          seen = request.url;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'meta': {'code': 200},
+                'result': {
+                  'items': [
+                    {
+                      'name': 'Magnum Cash&Carry',
+                      'address_name': 'Абая, 12',
+                      'point': {'lat': north(800).lat, 'lon': north(800).lon},
+                    },
+                    {'name': 'без координат'},
+                    {
+                      'name': 'Magnum',
+                      'address_name': 'Сатпаева, 3',
+                      'point': {'lon': east(300).lon, 'lat': east(300).lat},
+                    },
+                  ],
+                },
+              }),
+            ),
+            200,
+          );
+        }),
+      );
+      final places = await client.nearest(PlaceCategory.magnum, home);
+      expect(seen.host, 'catalog.api.2gis.com');
+      expect(seen.path, '/3.0/items');
+      expect(seen.queryParameters['q'], 'Magnum');
+      expect(seen.queryParameters['location'], '${home.lon},${home.lat}');
+      expect(seen.queryParameters['sort'], 'distance');
+      expect(seen.queryParameters['key'], 'test-key');
+      expect(places.map((p) => p.address), ['Сатпаева, 3', 'Абая, 12']);
+      expect(places.first.distance, closeTo(300, 2));
+    });
+
+    test('nothing found, missing key and bad key are speakable', () async {
+      Future<List<Place>> search(http.Response response, DgisConfig config) =>
+          DgisClient(
+            config: config,
+            client: MockClient((_) async => response),
+          ).nearest(PlaceCategory.pharmacy, home);
+      expect(
+        await search(
+          http.Response('{"meta":{"code":404},"result":null}', 200),
+          _key,
+        ),
+        isEmpty,
+      );
+      expect(
+        () => search(http.Response('', 200), const DgisConfig(apiKey: '')),
+        throwsA(
+          isA<NavigationException>().having(
+            (e) => e.spokenMessage,
+            'message',
+            contains('ключ 2GIS'),
+          ),
+        ),
+      );
+      expect(
+        () => search(http.Response('{}', 403), _key),
+        throwsA(isA<NavigationException>()),
+      );
+    });
+
+    test('routing request is a walking POST and parses both shapes', () async {
+      late Map<String, dynamic> body;
+      late Uri seen;
+      final client = DgisClient(
+        config: _key,
+        client: MockClient((request) async {
+          seen = request.url;
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response.bytes(utf8.encode(jsonEncode(routeJson())), 200);
+        }),
+      );
+      final route = await client.route(home, goal);
+      expect(seen.path, '/routing/7.0.0/global');
+      expect(seen.queryParameters['key'], 'test-key');
+      expect(body['transport'], 'walking');
+      expect((body['points'] as List).map((p) => p['type']), [
+        'walking',
+        'walking',
+      ]);
+      expect(route.totalDistance, 300);
+      expect(route.steps[1].instruction, 'Поворот направо на ул. Абая');
+      expect(distanceMeters(route.steps[1].location, corner), lessThan(1));
+      final keyed = DgisClient.parseRoute(routeJson(keyedManeuvers: true));
+      expect(keyed.steps.map((s) => s.instruction), [
+        for (final s in route.steps) s.instruction,
+      ]);
+      expect(
+        () => DgisClient.parseRoute({'status': 'ROUTE_NOT_FOUND'}),
+        throwsA(isA<NavigationException>()),
+      );
+    });
+  });
+
+  group('RouteGuide', () {
+    RouteGuide guide() => RouteGuide(
+      route: DgisClient.parseRoute(routeJson()),
+      destination: goal,
+      destinationName: 'Магнум',
+    );
+
+    test('announces the turn ahead, at the corner, then arrival', () {
+      final g = guide();
+      expect(
+        g.introduction,
+        'Маршрут до цели: 300 метров. Начало движения на север.',
+      );
+      expect(g.onFix(LocationFix(north(100))).event, GuideEvent.none);
+      final ahead = g.onFix(LocationFix(north(170)));
+      expect(ahead.message, 'Через 30 метров: Поворот направо на ул. Абая.');
+      expect(g.onFix(LocationFix(north(175))).event, GuideEvent.none);
+      expect(
+        g.onFix(LocationFix(north(195))).message,
+        'Поворот направо на ул. Абая.',
+      );
+      expect(g.onFix(LocationFix(east(50, corner))).event, GuideEvent.none);
+      final done = g.onFix(
+        LocationFix(east(85, corner), heading: 90, speed: 1.2),
+      );
+      expect(done.event, GuideEvent.arrived);
+      expect(done.message, contains('Магнум'));
+      expect(done.message, contains('прямо впереди'));
+      expect(done.message, contains('Включите обнаружение'));
+      expect(g.finished, isTrue);
+    });
+
+    test('off route needs two good fixes; inaccurate fixes are ignored', () {
+      final g = guide();
+      final away = east(120, north(100));
+      expect(g.onFix(LocationFix(away, accuracy: 80)).event, GuideEvent.none);
+      expect(g.onFix(LocationFix(away)).event, GuideEvent.none);
+      expect(g.onFix(LocationFix(away)).event, GuideEvent.offRoute);
+    });
+  });
+
+  group('NavigationAssistant', () {
+    late FakeLocation location;
+    late FakeMaps maps;
+    late List<String> spoken;
+    late FakeCompass compass;
+    late NavigationAssistant assistant;
+    var now = DateTime(2026, 12, 2, 12);
+
+    setUp(() {
+      location = FakeLocation();
+      maps = FakeMaps();
+      spoken = [];
+      compass = FakeCompass();
+      assistant = NavigationAssistant(
+        speak: (text) async => spoken.add(text),
+        search: maps,
+        router: maps,
+        location: location,
+        compass: compass,
+        clock: () => now,
+      );
+    });
+
+    test('find nearest, then route and guide to arrival', () async {
+      maps.places = [
+        Place(
+          name: 'Magnum',
+          address: 'Абая, 12',
+          location: goal,
+          distance: distanceMeters(home, goal),
+        ),
+      ];
+      final found = await assistant.findNearest(PlaceCategory.magnum);
+      expect(spoken, ['Ищу, подождите.']);
+      expect(found, startsWith('Ближайший Магнум в 200 метрах по прямой.'));
+      expect(found, contains('Адрес: Абая, 12.'));
+      expect(found, contains('«веди»'));
+      final started = await assistant.startRoute();
+      expect(started, startsWith('Маршрут до цели: 300 метров.'));
+      expect(started, contains('только подсказка'));
+      expect(assistant.guiding, isTrue);
+      location.controller.add(LocationFix(north(195)));
+      location.controller.add(LocationFix(east(90, corner)));
+      await pumpEventQueue();
+      expect(spoken.last, contains('Вы рядом с целью'));
+      expect(assistant.guiding, isFalse);
+      expect(await assistant.startRoute(), isNot(contains('только подсказка')));
+      expect(await assistant.stopRoute(), 'Маршрут отменён.');
+      expect(await assistant.stopRoute(), 'Маршрут не был запущен.');
+    });
+
+    test('compass gives direction while standing still', () async {
+      maps.places = [
+        Place(name: 'Magnum', address: '', location: goal, distance: 224),
+      ];
+      // Facing north; the shop is north-east (200 m north, 100 m east).
+      compass.value = 0;
+      final found = await assistant.findNearest(PlaceCategory.magnum);
+      expect(found, contains('по прямой, впереди справа.'));
+      expect(found, isNot(contains('держите телефон')));
+      expect(compass.running, isFalse); // Sensor off after the answer.
+
+      compass.value = 270; // Facing west: the route starts to the north.
+      final started = await assistant.startRoute();
+      expect(started, contains('Направление движения: справа.'));
+      expect(compass.running, isTrue); // Kept on while guiding.
+
+      compass.value = 270; // Facing west near the goal (east): it is behind.
+      location.controller.add(LocationFix(east(85, corner)));
+      await pumpEventQueue();
+      expect(spoken.last, contains('позади вас'));
+      expect(compass.running, isFalse);
+    });
+
+    test('walking course wins over the compass', () async {
+      maps.places = [
+        Place(name: 'Magnum', address: '', location: east(300), distance: 300),
+      ];
+      compass.value = 90; // Phone points east...
+      location.fix = const LocationFix(home, heading: 180, speed: 1.3);
+      final found = await assistant.findNearest(PlaceCategory.magnum);
+      expect(found, contains('слева')); // ...but the user walks south.
+    });
+
+    test('without any heading the user is told how to get one', () async {
+      maps.places = [
+        Place(name: 'Аптека', address: '', location: goal, distance: 224),
+      ];
+      final found = await assistant.findNearest(PlaceCategory.pharmacy);
+      expect(found, contains('держите телефон камерой вперёд'));
+      expect(await assistant.startRoute(), isNot(contains('Направление')));
+      expect(await assistant.stopRoute(), 'Маршрут отменён.');
+      expect(compass.running, isFalse);
+    });
+
+    test('route needs a target; errors are spoken, nothing found', () async {
+      expect(await assistant.startRoute(), contains('Сначала найдите место'));
+      expect(
+        await assistant.findNearest(PlaceCategory.pharmacy),
+        'Поблизости не найдено: аптека.',
+      );
+      location.error = const NavigationException('Геолокация выключена.');
+      expect(
+        await assistant.findNearest(PlaceCategory.busStop),
+        'Геолокация выключена.',
+      );
+    });
+
+    test('off route rebuilds at most once per interval', () async {
+      maps.places = [
+        Place(name: 'Аптека', address: '', location: goal, distance: 220),
+      ];
+      await assistant.findNearest(PlaceCategory.pharmacy);
+      await assistant.startRoute();
+      final away = LocationFix(east(150, north(100)));
+      for (var i = 0; i < 4; i++) {
+        location.controller.add(away);
+      }
+      await pumpEventQueue();
+      expect(maps.routes, 2);
+      expect(spoken, contains('Вы отошли от маршрута. Перестраиваю.'));
+      now = now.add(const Duration(seconds: 31));
+      location.controller
+        ..add(away)
+        ..add(away);
+      await pumpEventQueue();
+      expect(maps.routes, 3);
+      await assistant.dispose();
+    });
+  });
+
+  group('NativeCompass', () {
+    test('keeps only fresh, reliable headings', () {
+      var now = DateTime(2026, 12, 2, 12);
+      final native = NativeCompass(clock: () => now);
+      native.onEvent({'heading': 370.0, 'accuracy': 3});
+      expect(native.heading, closeTo(10, 1e-9));
+      now = now.add(const Duration(seconds: 3));
+      expect(native.heading, isNull);
+      native.onEvent({'heading': 90, 'accuracy': 0});
+      expect(native.heading, isNull);
+      native.onEvent('garbage');
+      expect(native.heading, isNull);
+    });
+  });
+
+  group('voice commands', () {
+    test('parser and router recognise navigation phrases', () {
+      expect(
+        VoiceCommandParser.parse('Найди ближайший Магнум!'),
+        VoiceCommand.findPlace,
+      );
+      expect(
+        VoiceCommandParser.place('где ближайшая аптека'),
+        PlaceCategory.pharmacy,
+      );
+      expect(VoiceCommandParser.parse('Веди'), VoiceCommand.startRoute);
+      expect(
+        VoiceCommandParser.parse('отмени маршрут'),
+        VoiceCommand.stopRoute,
+      );
+      expect(VoiceCommandParser.parse('стоп'), VoiceCommand.stop);
+      expect(VoiceCommandParser.parse('найди магнум'), VoiceCommand.unknown);
+
+      final router = VoiceCommandRouter()..begin(1);
+      expect(
+        router.route('найди ближайшую остановку', session: 1, isFinal: true),
+        VoiceCommand.findPlace,
+      );
+      expect(router.lastPlace, PlaceCategory.busStop);
+      router.begin(2);
+      expect(
+        router.route(
+          'найди ближайший магнум',
+          session: 2,
+          isFinal: true,
+          alternatives: ['найди ближайший магазин'],
+        ),
+        VoiceCommand.unknown,
+      );
+      expect(router.lastRejection, 'alternatives_conflict');
+    });
+
+    test('no navigation phrase starts with another command phrase', () {
+      final all = VoiceCommandRouter.phrases.keys.toList();
+      for (final a in all) {
+        for (final b in all) {
+          if (a != b) expect(b.startsWith('$a '), isFalse, reason: '$b / $a');
+        }
+      }
+    });
+
+    test(
+      'handler delegates to navigation and reports when unavailable',
+      () async {
+        final calls = <String>[];
+        final handler = VoiceCommandHandler(
+          start: () async => true,
+          stop: () async {},
+          scene: LocalSceneDescription(() => ''),
+          previousMessage: () => '',
+          setWarnings: (_) {},
+          navigation: _RecordingNavigation(calls),
+        );
+        expect(await handler.handle('где ближайший магазин'), 'find store');
+        expect(await handler.handle('веди'), 'start');
+        expect(await handler.handle('закончи маршрут'), 'stop');
+        expect(calls, ['find store', 'start', 'stop']);
+        final bare = VoiceCommandHandler(
+          start: () async => true,
+          stop: () async {},
+          scene: LocalSceneDescription(() => ''),
+          previousMessage: () => '',
+          setWarnings: (_) {},
+        );
+        expect(await bare.handle('веди'), 'Навигация недоступна');
+      },
+    );
+  });
+}
+
+class _RecordingNavigation implements NavigationActions {
+  _RecordingNavigation(this.calls);
+  final List<String> calls;
+  @override
+  Future<String> findNearest(PlaceCategory category) async =>
+      _log('find ${category.name}');
+  @override
+  Future<String> startRoute() async => _log('start');
+  @override
+  Future<String> stopRoute() async => _log('stop');
+  String _log(String value) {
+    calls.add(value);
+    return value;
+  }
+}
