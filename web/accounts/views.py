@@ -42,7 +42,10 @@ def profile(request):
     from community.models import Comment, Post
     from feedback.models import BugReport
     from reports.models import TestSession
+    from mobile_api.models import DeviceToken
     return render(request, "accounts/profile.html", {"form": form,
+        "device_tokens": DeviceToken.objects.filter(user=request.user, revoked_at__isnull=True)
+                         if request.user.has_perm("mobile_api.use_cloud") else DeviceToken.objects.none(),
         "own_posts": Post.objects.filter(author=request.user).only("id", "title", "is_hidden")[:10],
         "own_comments": Comment.objects.filter(author=request.user).only("id", "post_id", "body").order_by("-created_at")[:10],
         "own_bugs": BugReport.objects.filter(author=request.user).only("id", "title", "status")[:10],

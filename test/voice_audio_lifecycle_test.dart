@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
-import 'package:yolo_live_detection/services/vosk_service.dart';
-import 'package:yolo_live_detection/services/voice_command_router.dart';
-import 'package:yolo_live_detection/services/voice_command_handler.dart';
-import 'package:yolo_live_detection/services/voice_command_parser.dart';
+import 'package:navisense/services/safety_tts_service.dart';
+import 'package:navisense/services/vosk_service.dart';
+import 'package:navisense/services/voice_command_router.dart';
+import 'package:navisense/services/voice_command_handler.dart';
+import 'package:navisense/services/voice_command_parser.dart';
 
 import 'vosk_service_test.dart' show FakeVoskBackend;
 import 'safety_tts_service_test.dart' show FakeTts;

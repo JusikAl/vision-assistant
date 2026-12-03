@@ -18,13 +18,15 @@ class DetectionModeManager {
     WebSocketChannel? channel;
     try {
       final uri = Uri.parse(url);
-      channel = uri.scheme == 'wss'
-          // Same certificate pin as the health check and VLM requests.
-          ? IOWebSocketChannel.connect(
-              uri,
-              customClient: TlsPins.instance.httpClient(),
-            )
-          : WebSocketChannel.connect(uri);
+      if (uri.scheme != 'wss') {
+        throw ArgumentError.value(url, 'url', 'LAN detection needs wss');
+      }
+      // Same certificate pin and pairing token as health checks and VLM.
+      channel = IOWebSocketChannel.connect(
+        uri,
+        headers: TlsPins.instance.headersFor(uri),
+        customClient: TlsPins.instance.httpClient(),
+      );
       await channel.ready.timeout(const Duration(seconds: 3));
       lastConnectionError = null;
       return channel;

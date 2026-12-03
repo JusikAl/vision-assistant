@@ -7,14 +7,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/pages/live_camera_page.dart';
+import 'package:navisense/pages/live_camera_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!const bool.fromEnvironment('OFFLINE_ONLY')) {
     throw StateError('Camera smoke test requires OFFLINE_ONLY=true');
   }
-  final key = GlobalKey();
+  final key = GlobalKey<LiveCameraPageState>();
   runApp(MaterialApp(home: LiveCameraPage(key: key)));
   unawaited(_exerciseCamera(key));
 }
@@ -29,10 +29,10 @@ Future<void> _waitUntil(bool Function() condition, String stage) async {
   }
 }
 
-Future<void> _exerciseCamera(GlobalKey key) async {
+Future<void> _exerciseCamera(GlobalKey<LiveCameraPageState> key) async {
   try {
     await _waitUntil(() => key.currentState != null, 'page mounted');
-    final dynamic state = key.currentState;
+    final state = key.currentState!;
     await _waitUntil(
       () => state.controller?.value.isInitialized == true,
       'camera initialized',
@@ -63,11 +63,11 @@ Future<void> _exerciseCamera(GlobalKey key) async {
         if (resultAt != null && resultAt != previous) {
           previous = resultAt;
           samples.add({
-            'inference_ms': state.yoloMs as double,
-            'frame_ms': state.processingMs as double,
-            'camera_to_result_ms': state.cameraToResultMs as double,
-            'preprocess_ms': state.offlinePreprocessMs as double,
-            'postprocess_ms': state.offlinePostprocessMs as double,
+            'inference_ms': state.yoloMs,
+            'frame_ms': state.processingMs,
+            'camera_to_result_ms': state.cameraToResultMs,
+            'preprocess_ms': state.offlinePreprocessMs,
+            'postprocess_ms': state.offlinePostprocessMs,
           });
         }
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -138,7 +138,6 @@ Future<void> _exerciseCamera(GlobalKey key) async {
     debugPrint('CAMERA SMOKE COMPLETE');
   } catch (error, stack) {
     debugPrint('CAMERA SMOKE ERROR $error\n$stack');
-    final dynamic state = key.currentState;
-    if (state != null) await state.stopDetection();
+    await key.currentState?.stopDetection();
   }
 }

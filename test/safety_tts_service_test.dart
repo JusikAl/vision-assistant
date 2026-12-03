@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
+import 'package:navisense/services/safety_tts_service.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
 
 class FakeTts extends FlutterTts {
   final spoken = <String>[];
@@ -238,7 +238,11 @@ void main() {
       // The interrupted reply is not lost: it continues after the warning.
       native.complete();
       await tester.pump();
-      expect(native.spoken, ['scene description', 'stairs', 'scene description']);
+      expect(native.spoken, [
+        'scene description',
+        'stairs',
+        'scene description',
+      ]);
       native.complete();
       await tester.pump();
       await description;
@@ -247,8 +251,7 @@ void main() {
   );
 
   speechTest('VLM reply resumes from the interrupted sentence', (tester) async {
-    const text =
-        'Впереди коридор. Слева дверь и стул. Справа стол у стены.';
+    const text = 'Впереди коридор. Слева дверь и стул. Справа стол у стены.';
     final description = service.speakMessage(text);
     await tester.pump();
     // The engine reports word progress inside the second sentence.
@@ -304,10 +307,9 @@ void main() {
   ) async {
     final reply = service.speakMessage('short');
     await tester.pump();
-    await tester.pump(SafetyTtsService.completionTimeoutFor(
-      'short',
-      warning: false,
-    ));
+    await tester.pump(
+      SafetyTtsService.completionTimeoutFor('short', warning: false),
+    );
     await tester.pump();
     await reply;
     expect(service.isSpeaking, isFalse);
@@ -378,14 +380,22 @@ void main() {
   });
 
   test('speech priorities map onto warning priorities', () {
-    expect(SpeechPriority.ofWarning(WarningPriority.p0.value),
-        SpeechPriority.critical);
-    expect(SpeechPriority.ofWarning(WarningPriority.p1.value),
-        SpeechPriority.high);
-    expect(SpeechPriority.ofWarning(WarningPriority.p2.value),
-        SpeechPriority.normal);
-    expect(SpeechPriority.ofWarning(WarningPriority.p3.value),
-        SpeechPriority.low);
+    expect(
+      SpeechPriority.ofWarning(WarningPriority.p0.value),
+      SpeechPriority.critical,
+    );
+    expect(
+      SpeechPriority.ofWarning(WarningPriority.p1.value),
+      SpeechPriority.high,
+    );
+    expect(
+      SpeechPriority.ofWarning(WarningPriority.p2.value),
+      SpeechPriority.normal,
+    );
+    expect(
+      SpeechPriority.ofWarning(WarningPriority.p3.value),
+      SpeechPriority.low,
+    );
   });
 
   test('resume offset is the start of the current sentence', () {

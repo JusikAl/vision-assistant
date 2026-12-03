@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:yolo_live_detection/services/vlm_service.dart';
+import 'package:navisense/services/vlm_service.dart';
 
 Future<void> main() async {
   final manifest = jsonDecode(

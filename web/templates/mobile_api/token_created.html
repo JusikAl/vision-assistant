@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block title %}Новый ключ приложения{% endblock %}
+{% block content %}<header class="page-heading"><div class="eyebrow">КЛЮЧ ПРИЛОЖЕНИЯ</div><h1>Ключ для «{{ token.name }}»</h1></header>
+<section class="panel" aria-labelledby="key-label">
+<p id="key-label">Введите этот ключ в приложении: «Облачные функции» → «Ключ устройства». Он показан один раз и не хранится на сайте. Если потеряете его, создайте новый.</p>
+<p><code class="d-block p-3 border rounded secret-key" tabindex="0" aria-label="Ключ устройства">{{ raw }}</code></p>
+<p class="data-note">Не пересылайте ключ другим людям: с ним можно тратить лимит вашего аккаунта. Отозвать ключ можно в профиле.</p>
+<a class="btn btn-primary" href="{% url 'profile' %}#my-devices">Вернуться в профиль</a>
+</section>{% endblock %}

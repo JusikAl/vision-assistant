@@ -129,7 +129,8 @@ class YoloPostprocessor {
     // every candidate (strict '>'), so ties resolve exactly as before; the
     // channels-first layout is scanned row by row over contiguous memory
     // instead of 52 500 strided reads through a closure.
-    final bestScores = _bestScores..fillRange(0, candidatesCount, confidenceThreshold);
+    final bestScores = _bestScores
+      ..fillRange(0, candidatesCount, confidenceThreshold);
     final bestClasses = _bestClasses..fillRange(0, candidatesCount, -1);
     if (channelsFirst) {
       for (var c = 0; c < classCount; c++) {

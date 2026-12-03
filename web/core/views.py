@@ -3,10 +3,12 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from analyses.models import Analysis
 from analytics.queries import statistics
+from .csp import allow_payment_redirect
 from .models import AuditLog
 from .permissions import is_admin
 
 
+@allow_payment_redirect
 def landing(request):
     from community.models import Post
     from django.db.models import Count, Q
@@ -18,6 +20,7 @@ def landing(request):
                   "active_release": published().filter(is_active=True).first()})
 
 
+@allow_payment_redirect
 def support(request):
     return render(request, "core/support.html")
 

@@ -315,17 +315,16 @@ class VlmService {
               frame.capturedAt.toUtc() ||
           text.isEmpty ||
           text.length > 600 ||
-          !RegExp(
-            task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]',
-          ).hasMatch(text)) {
+          !RegExp(task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]')
+              .hasMatch(text)) {
         throw const FormatException('Invalid or stale VLM result');
       }
       description = task != VlmTask.describe
           ? text
           : RegExp(
-            r'^На (снимке|момент съ[её]мки)',
-            caseSensitive: false,
-          ).hasMatch(text)
+              r'^На (снимке|момент съ[её]мки)',
+              caseSensitive: false,
+            ).hasMatch(text)
           ? text
           : 'На снимке: $text';
       lastMeasurement = {

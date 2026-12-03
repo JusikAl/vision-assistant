@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
+import 'package:navisense/services/safety_tts_service.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
 
 import '../tool/person_confirmation_experiment.dart';
 import 'safety_tts_service_test.dart' show FakeTts;

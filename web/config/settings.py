@@ -31,10 +31,12 @@ INSTALLED_APPS = [
     "analyses.apps.AnalysesConfig", "experiments.apps.ExperimentsConfig",
     "reports.apps.ReportsConfig", "community.apps.CommunityConfig",
     "feedback.apps.FeedbackConfig", "releases.apps.ReleasesConfig",
-    "donations.apps.DonationsConfig",
+    "donations.apps.DonationsConfig", "mobile_api.apps.MobileApiConfig",
 ]
 MIDDLEWARE = [
+    "core.client_ip.TrustedProxyMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "core.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -79,6 +81,28 @@ AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = "accounts/locked.html"
+AXES_CLIENT_IP_CALLABLE = "core.client_ip.client_ip"
+# Reverse proxies whose X-Forwarded-For is believed (IPs or CIDRs), e.g.
+# 127.0.0.1 when a TLS proxy forwards to Waitress on loopback. Empty: none.
+TRUSTED_PROXIES = csv("DJANGO_TRUSTED_PROXIES")
+try:
+    import ipaddress as _ip
+    for _proxy in TRUSTED_PROXIES:
+        _ip.ip_network(_proxy, strict=False)
+except ValueError as _exc:
+    raise ImproperlyConfigured(f"DJANGO_TRUSTED_PROXIES: {_exc}") from None
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "donations": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "mobile_api": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "landing"
@@ -138,3 +162,16 @@ FREEDOMPAY_PAYMENT_LIFETIME = int(os.getenv("FREEDOMPAY_PAYMENT_LIFETIME", "3600
 DONATIONS_PUBLIC_BASE_URL = os.getenv("DONATIONS_PUBLIC_BASE_URL", "").strip().rstrip("/")
 DONATION_MIN_KZT = int(os.getenv("DONATION_MIN_KZT", "100"))
 DONATION_MAX_KZT = int(os.getenv("DONATION_MAX_KZT", "500000"))
+# Mobile app cloud features. The keys live only here; the app holds a revocable
+# per-device key issued in the profile (mobile_api). Empty keys disable a feature.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
+CLOUD_VLM_MODEL = os.getenv("CLOUD_VLM_MODEL", "claude-opus-5-5").strip()
+CLOUD_VLM_EFFORT = os.getenv("CLOUD_VLM_EFFORT", "low").strip()
+CLOUD_VLM_TIMEOUT_SECONDS = float(os.getenv("CLOUD_VLM_TIMEOUT_SECONDS", "25"))
+CLOUD_VLM_PER_MINUTE = int(os.getenv("CLOUD_VLM_PER_MINUTE", "4"))
+CLOUD_VLM_PER_DAY = int(os.getenv("CLOUD_VLM_PER_DAY", "150"))
+DGIS_API_KEY = os.getenv("DGIS_API_KEY", "").strip()
+DGIS_WALK_TRANSPORT = os.getenv("DGIS_WALK_TRANSPORT", "walking").strip()
+MAPS_PER_MINUTE = int(os.getenv("MAPS_PER_MINUTE", "20"))
+MAPS_PER_DAY = int(os.getenv("MAPS_PER_DAY", "300"))
+MOBILE_IMAGE_MAX_BYTES = 2 * 1024 * 1024

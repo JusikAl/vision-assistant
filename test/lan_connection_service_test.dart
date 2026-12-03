@@ -7,11 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:yolo_live_detection/services/lan_connection_service.dart';
-import 'package:yolo_live_detection/services/vlm_service.dart';
+import 'package:navisense/services/lan_connection_service.dart';
+import 'package:navisense/services/tls_pinning.dart';
+import 'package:navisense/services/vlm_service.dart';
 
 class MemoryStore implements LanAddressStore {
-  String? value;
+  MemoryStore({this.value, this.code = 'ABCDEFGH'});
+  String? value, code;
   final writes = <String>[];
   @override
   Future<String?> read() async => value;
@@ -20,7 +22,20 @@ class MemoryStore implements LanAddressStore {
     value = address;
     writes.add(address);
   }
+
+  @override
+  Future<String?> readPairingCode() async => code;
+  @override
+  Future<void> writePairingCode(String? value) async => code = value;
 }
+
+final pin = 'ab' * 32;
+
+/// Discovery that found [found] with a signed reply, so its pin is known.
+LanDiscover discoverAt(Uri found) => (code, {target}) async {
+  TlsPins.instance.pin(found.host, found.port, pin);
+  return found;
+};
 
 http.Response health({bool available = true}) => http.Response(
   jsonEncode({
@@ -32,14 +47,14 @@ http.Response health({bool available = true}) => http.Response(
 );
 
 void main() {
-  final address = Uri.parse('http://192.168.1.5:8000');
+  final address = Uri.parse('https://192.168.1.5:8000');
   test('stable health avoids repeated persistence and UI notifications', () {
     fakeAsync((time) {
       final store = MemoryStore();
       var notifications = 0, probes = 0;
       final service = LanConnectionService(
         store: store,
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async {
           probes++;
           return health();
@@ -66,7 +81,7 @@ void main() {
       var probes = 0;
       final service = LanConnectionService(
         store: MemoryStore(),
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async {
           probes++;
           return health();
@@ -93,7 +108,7 @@ void main() {
       var probes = 0;
       final service = LanConnectionService(
         store: MemoryStore(),
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async {
           probes++;
           return health();
@@ -126,8 +141,8 @@ void main() {
           return bound.future;
         },
       );
-      final first = discovery.find();
-      final second = discovery.find();
+      final first = discovery.find('ABCDEFGH');
+      final second = discovery.find('ABCDEFGH');
       expect(identical(first, second), isTrue);
       discovery.cancel();
       final socket = await RawDatagramSocket.bind(
@@ -149,6 +164,7 @@ void main() {
       'https://192.168.1.5:8443',
     );
     for (final input in [
+      'http://192.168.1.5:8000',
       'localhost:8000',
       '127.0.0.1:8000',
       '10.0.2.2:8000',
@@ -175,7 +191,7 @@ void main() {
       final store = MemoryStore();
       final first = LanConnectionService(
         store: store,
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async {
           expect(r.url.path, '/health');
           return health();
@@ -183,11 +199,11 @@ void main() {
       );
       await first.start();
       expect(first.available, isTrue);
-      expect(store.value, address.toString());
+      expect(store.value, '$address|$pin');
       first.dispose();
       final second = LanConnectionService(
         store: store,
-        discover: () async =>
+        discover: (_, {target}) async =>
             throw StateError('Saved address must be tried first'),
         client: MockClient((r) async => health()),
       );
@@ -203,7 +219,7 @@ void main() {
     () async {
       final service = LanConnectionService(
         store: MemoryStore(),
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async => health(available: false)),
       );
       await service.start();
@@ -218,7 +234,7 @@ void main() {
       var online = false, probes = 0;
       final service = LanConnectionService(
         store: MemoryStore(),
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async {
           probes++;
           if (!online) throw const SocketException('Wi-Fi lost');
@@ -257,7 +273,8 @@ void main() {
       final service = LanConnectionService(
         store: MemoryStore(),
         enabled: false,
-        discover: () async => throw StateError('Discovery forbidden'),
+        discover: (_, {target}) async =>
+            throw StateError('Discovery forbidden'),
         client: client,
       );
       await service.start();
@@ -287,7 +304,7 @@ void main() {
     final store = MemoryStore();
     final service = LanConnectionService(
       store: store,
-      discover: () async => null,
+      discover: (_, {target}) async => null,
       client: MockClient((r) async => throw StateError('No HTTP')),
     );
     await expectLater(service.connect('8.8.8.8:8000'), throwsFormatException);
@@ -295,16 +312,77 @@ void main() {
     service.dispose();
   });
 
-  test('unreachable manual IP is not persisted', () async {
+  test('unreachable manual IP is asked directly and not persisted', () async {
     final store = MemoryStore();
+    final asked = <String?>[];
     final service = LanConnectionService(
       store: store,
-      discover: () async => null,
-      client: MockClient((r) async => throw const SocketException('No route')),
+      discover: (_, {target}) async {
+        asked.add(target?.address);
+        return null;
+      },
+      client: MockClient((r) async => throw StateError('No pinned server')),
     );
+    await service.start();
+    expect(asked, [null], reason: 'broadcast first');
+    asked.clear();
     await service.connect('192.168.1.99:8000');
-    expect(service.state, LanState.offline);
+    expect(asked, ['192.168.1.99']);
+    expect(service.state, LanState.error);
+    expect(service.error, contains('192.168.1.99'));
     expect(store.writes, isEmpty);
+    service.dispose();
+  });
+
+  test('without a pairing code nothing is sent and no timer runs', () {
+    fakeAsync((time) {
+      final store = MemoryStore(code: null);
+      final service = LanConnectionService(
+        store: store,
+        discover: (_, {target}) async => throw StateError('No discovery'),
+        client: MockClient((r) async => throw StateError('No HTTP')),
+      );
+      unawaited(service.start());
+      time.flushMicrotasks();
+      expect(service.state, LanState.unpaired);
+      expect(service.label, contains('код сопряжения'));
+      expect(time.nonPeriodicTimerCount, 0);
+      service.dispose();
+    });
+  });
+
+  test('a typed code is checked, saved normalized and used', () async {
+    final store = MemoryStore(code: null);
+    final codes = <String>[];
+    final service = LanConnectionService(
+      store: store,
+      discover: (code, {target}) async {
+        codes.add(code);
+        return discoverAt(address)(code);
+      },
+      client: MockClient((r) async => health()),
+    );
+    await service.start();
+    await expectLater(service.configure(code: 'ABC'), throwsFormatException);
+    expect(store.code, isNull);
+    await service.configure(code: 'hjkl-mnpq');
+    expect(store.code, 'HJKLMNPQ');
+    expect(codes, ['HJKLMNPQ']);
+    expect(service.available, isTrue);
+    service.dispose();
+  });
+
+  test('a rejected token asks for the pairing code', () async {
+    final service = LanConnectionService(
+      store: MemoryStore(),
+      discover: discoverAt(address),
+      client: MockClient(
+        (r) async => http.Response('{"detail":"Pairing code required"}', 401),
+      ),
+    );
+    await service.start();
+    expect(service.state, LanState.error);
+    expect(service.error, contains('Код сопряжения не принят'));
     service.dispose();
   });
 
@@ -314,7 +392,7 @@ void main() {
     final store = MemoryStore();
     final service = LanConnectionService(
       store: store,
-      discover: () async => address,
+      discover: discoverAt(address),
       client: MockClient((r) {
         probes++;
         return gate.future;
@@ -337,7 +415,7 @@ void main() {
       var probes = 0;
       final service = LanConnectionService(
         store: MemoryStore(),
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) {
           probes++;
           return Completer<http.Response>().future;
@@ -362,7 +440,7 @@ void main() {
       final store = MemoryStore();
       final service = LanConnectionService(
         store: store,
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async => http.Response('{"status":"ok"}', 200)),
       );
       await service.start();
@@ -374,10 +452,10 @@ void main() {
 
   test('changed saved IP is rediscovered after two failures', () {
     fakeAsync((time) {
-      final store = MemoryStore()..value = 'http://192.168.1.99:8000';
+      final store = MemoryStore(value: 'https://192.168.1.99:8000|$pin');
       final service = LanConnectionService(
         store: store,
-        discover: () async => address,
+        discover: discoverAt(address),
         client: MockClient((r) async {
           if (r.url.host.endsWith('.99')) {
             throw const SocketException('Old address');
@@ -391,7 +469,7 @@ void main() {
       time.flushMicrotasks();
       expect(service.address, address);
       expect(service.available, isTrue);
-      expect(store.value, address.toString());
+      expect(store.value, '$address|$pin');
       service.dispose();
     });
   });
