@@ -74,6 +74,8 @@ web/services/ai_client.py
 web/services/analysis.py
 web/static/css/app.css
 web/static/js/app.js
+web/static/js/motion.js
+web/static/js/scene3d.js
 web/static/vendor/README.md
 web/static/vendor/SHA256SUMS
 web/static/vendor/bootstrap.LICENSE
