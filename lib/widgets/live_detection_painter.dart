@@ -16,6 +16,22 @@ class LiveDetectionPainter extends CustomPainter {
     required this.imageHeight,
   });
 
+  /// "Автомобиль 66% · оценка ≈3,4 м": the distance only within 0.5-5 m,
+  /// where the estimate is shown at all.
+  static String labelFor(Detection item) {
+    final distance = item.distanceM;
+    final validDistance =
+        distance != null &&
+        distance.isFinite &&
+        distance >= 0.5 &&
+        distance <= 5;
+    final estimate = validDistance
+        ? ' · оценка ≈${distance.toStringAsFixed(1).replaceAll('.', ',')} м'
+        : '';
+    return '${russianObjectLabel(item.className)} '
+        '${(item.confidence * 100).toStringAsFixed(0)}%$estimate';
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (imageWidth <= 0 ||
@@ -66,26 +82,9 @@ class LiveDetectionPainter extends CustomPainter {
 
       canvas.drawRect(rect, boxPaint);
 
-      final name = russianObjectLabel(item.className);
-
-      final confidence = item.confidence;
-
-      final distance = item.distanceM;
-
-      final validDistance =
-          distance != null &&
-          distance.isFinite &&
-          distance >= 0.5 &&
-          distance <= 5;
-
-      final label =
-          '$name '
-          '${(confidence * 100).toStringAsFixed(0)}%'
-          '${validDistance ? ' · оценка ≈${distance.toStringAsFixed(1).replaceAll('.', ',')} м' : ''}';
-
       final textPainter = TextPainter(
         text: TextSpan(
-          text: label,
+          text: labelFor(item),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 13,
