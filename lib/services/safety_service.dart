@@ -21,6 +21,7 @@ class SafetyAlert {
     this.identities = const [],
     this.detectedAtUs,
     this.decisionAtUs,
+    this.approaching = false,
   });
 
   String get cooldownKey => cooldownKeys.first;
@@ -36,6 +37,10 @@ class SafetyAlert {
   final DateTime? firstResultAt, firstCameraAt, confirmedAt;
   final DateTime? distanceValidUntil;
   final String? qualitativeText;
+
+  /// The tracked box has grown steadily: the object and the user are getting
+  /// closer. A relative cue from box growth, never a distance claim.
+  final bool approaching;
 }
 
 class _Rule {
@@ -93,6 +98,10 @@ class _Track {
   DateTime? confirmedAt;
   int frames = 1;
   int missed = 0;
+  bool approaching = false;
+
+  /// (time, linear box size) of recent hits, oldest first.
+  final List<(DateTime, double)> sizes = [];
 }
 
 /// Mobile adaptation of backend/safety_service.py. One shared policy is used
@@ -152,6 +161,23 @@ class SafetyService {
   static const maxFrameGap = Duration(milliseconds: 1500);
   static const minConfirmationTime = Duration(milliseconds: 120);
 
+  /// Results a track may miss in a row and keep its identity. One for an
+  /// unconfirmed track makes confirmation "two hits in three results", so a
+  /// single missed detection no longer restarts it. Confirmed tracks keep
+  /// their ID (and so their cooldown) through a short flicker. A carried
+  /// track never produces a warning without its box in the current result.
+  static const maxMissedUnconfirmed = 1;
+  static const maxMissedConfirmed = 2;
+
+  /// Approach: linear box size (sqrt of area) grows by [approachGrowth]
+  /// between the older and newer halves of the hits in [approachWindow].
+  /// [approachRelease] is the hysteresis for clearing the flag.
+  static const approachWindow = Duration(milliseconds: 1600);
+  static const minApproachSpan = Duration(milliseconds: 600);
+  static const minApproachSamples = 4;
+  static const approachGrowth = 1.2;
+  static const approachRelease = 1.05;
+
   // Road, Building, Traffic sign and Pedestrian crosswalk are scene context,
   // not automatic obstacle warnings. A crosswalk never implies safe crossing.
   /// Russian name of a known obstacle class, or null for scene context.
@@ -160,31 +186,63 @@ class SafetyService {
     return _rules[name == 'teraffic barrel' ? 'traffic barrel' : name]?.name;
   }
 
-  /// Per-class confidence threshold used for warnings.
-  static double? minConfidence(String className) =>
-      _rules[className.trim().toLowerCase()]?.confidence;
+  /// Class keys that produce warnings (web/mobile_api/claude.py OBJECT_NAMES
+  /// must list the same keys).
+  static Iterable<String> get ruleClasses => _rules.keys;
 
+  /// Per-class confidence threshold used for warnings. [serverModel]: the
+  /// detection came from the LAN server, not the on-device model.
+  static double? minConfidence(String className, {bool serverModel = false}) {
+    final name = className.trim().toLowerCase();
+    final rule = _rules[name];
+    if (rule == null || !serverModel) return rule?.confidence;
+    return math.max(
+      rule.confidence,
+      _serverConfidence[name] ?? _serverDefaultConfidence,
+    );
+  }
+
+  // The thresholds in [_rules] were tuned for the on-device 320 TFLite model.
+  // The LAN server runs another model (640 input, PyTorch) whose scores were
+  // never swept, so its detections keep the thresholds used before tuning
+  // until the server model gets its own sweep.
+  static const _serverDefaultConfidence = 0.55;
+  static const _serverConfidence = <String, double>{
+    'stairs': 0.60,
+    'manhole': 0.60,
+    'person': 0.60,
+    'dog': 0.60,
+    'tree': 0.60,
+  };
+
+  // Thresholds below the 0.55 default were chosen by F2 (recall weighted 4x)
+  // on the ROD validation split and confirmed on test
+  // (tool/model_quality_gate.py --tune-thresholds; tool/quality/thresholds*.json).
+  // 0.25 is the decoder floor (YoloPostprocessor.confidenceThreshold). The
+  // 2-of-3 track confirmation removes most single-frame false positives.
+  // Traffic cones and bikes would also gain at 0.30-0.40 but are unchanged
+  // so far; the other default classes gain little or have few examples.
   static const _rules = <String, _Rule>{
-    'stairs': _Rule('лестница', 3, 0.60),
-    'manhole': _Rule('люк', 3, 0.60),
-    'car': _Rule('автомобиль', 2),
-    'bus': _Rule('автобус', 2),
-    'truck': _Rule('грузовик', 2),
-    'motorcycle': _Rule('мотоцикл', 2),
+    'stairs': _Rule('лестница', 3, 0.25),
+    'manhole': _Rule('люк', 3, 0.25),
+    'car': _Rule('автомобиль', 2, 0.25),
+    'bus': _Rule('автобус', 2, 0.25),
+    'truck': _Rule('грузовик', 2, 0.25),
+    'motorcycle': _Rule('мотоцикл', 2, 0.25),
     'bike': _Rule('велосипед', 2),
-    'electrical pole': _Rule('столб', 2),
+    'electrical pole': _Rule('столб', 2, 0.25),
     'traffic cone': _Rule('дорожный конус', 2),
-    'guard rail': _Rule('ограждение', 2),
+    'guard rail': _Rule('ограждение', 2, 0.35),
     'traffic barrel': _Rule('дорожное ограждение', 2),
-    'person': _Rule('человек', 1, 0.60),
+    'person': _Rule('человек', 1, 0.25),
     'dog': _Rule('собака', 1, 0.60),
-    'tree': _Rule('дерево', 1, 0.60),
+    'tree': _Rule('дерево', 1, 0.25),
     'dustbin': _Rule('мусорный бак', 1),
     'bench': _Rule('скамейка', 1),
     'fire hydrant': _Rule('гидрант', 1),
     'plant pot': _Rule('цветочный горшок', 1),
     'electrical box': _Rule('электрический шкаф', 1),
-    'chair': _Rule('стул', 1),
+    'chair': _Rule('стул', 1, 0.25),
     'bicycle rack': _Rule('велосипедная стойка', 1),
   };
 
@@ -204,6 +262,7 @@ class SafetyService {
     required int imageHeight,
     bool allowReliableDepth = false,
     double frameAgeMs = 0,
+    bool serverModel = false,
   }) {
     if (imageWidth <= 0 ||
         imageHeight <= 0 ||
@@ -243,6 +302,9 @@ class SafetyService {
       _event('DETECTION_RECEIVED', 'YOLO_RESULT', name: name);
       if (name == 'teraffic barrel') name = 'traffic barrel';
       final rule = _rules[name];
+      final threshold = rule == null
+          ? 1.0
+          : minConfidence(name, serverModel: serverModel)!;
       final confidence = detection['confidence'];
       final raw = detection['bbox'];
       if (classId is int &&
@@ -257,7 +319,7 @@ class SafetyService {
       if (rule == null ||
           confidence is! num ||
           !confidence.isFinite ||
-          confidence < rule.confidence ||
+          confidence < threshold ||
           confidence > 1 ||
           raw is! List ||
           raw.length != 4 ||
@@ -266,7 +328,7 @@ class SafetyService {
             rule != null &&
                 confidence is num &&
                 confidence.isFinite &&
-                confidence < rule.confidence
+                confidence < threshold
             ? 'LOW_CONFIDENCE'
             : 'OTHER';
         _event('DETECTION_FILTERED', reason, name: name);
@@ -327,6 +389,7 @@ class SafetyService {
           diagnostics.nowUs,
         );
       }
+      _updateApproach(track, now);
       _tracks.add(track);
       if (track.frames < confirmationFrames ||
           now.difference(track.firstSeen) < minConfirmationTime) {
@@ -384,7 +447,13 @@ class SafetyService {
         key: key,
         text: text,
         priority: priority,
-        identities: ['$name:track:${track.id}:${track.side}:$priority'],
+        // A new identity lets an approaching object be announced again once,
+        // through its cooldown; the flag itself has hysteresis.
+        identities: [
+          '$name:track:${track.id}:${track.side}:$priority'
+              '${track.approaching ? ':approaching' : ''}',
+        ],
+        approaching: track.approaching,
         detectedAtUs: track.firstDetectionUs,
         decisionAtUs: diagnostics.nowUs,
         observedAt: now.subtract(
@@ -415,17 +484,22 @@ class SafetyService {
           side: track.side,
           stability: track.frames,
           alert: alert,
+          rankDistance: allowReliableDepth
+              ? rankingDistance(detection, frameAgeMs: frameAgeMs)
+              : null,
         ),
       );
     }
-    // Keep confirmed IDs across one partial-result dropout. No new observation
-    // or confirmation is manufactured for an absent box.
+    // Keep IDs across short dropouts ("2 of 3" for unconfirmed tracks). No new
+    // observation or confirmation is manufactured for an absent box.
     {
       _tracks.addAll(
         previous.where((track) {
           final age = now.difference(track.lastSeen);
-          if (track.confirmedAt == null ||
-              track.missed != 0 ||
+          final maxMissed = track.confirmedAt == null
+              ? maxMissedUnconfirmed
+              : maxMissedConfirmed;
+          if (track.missed >= maxMissed ||
               age.isNegative ||
               age > maxFrameGap) {
             _event(
@@ -457,6 +531,73 @@ class SafetyService {
       );
     }
     return _scene;
+  }
+
+  void _updateApproach(_Track track, DateTime now) {
+    final sizes = track.sizes;
+    if (sizes.isEmpty || now.isAfter(sizes.last.$1)) {
+      sizes.add((now, math.sqrt(track.box.area)));
+    }
+    sizes.removeWhere((s) => now.difference(s.$1) > approachWindow);
+    final was = track.approaching;
+    if (sizes.length < minApproachSamples ||
+        sizes.last.$1.difference(sizes.first.$1) < minApproachSpan) {
+      track.approaching = false;
+    } else {
+      final half = sizes.length ~/ 2;
+      double mean(Iterable<(DateTime, double)> s) =>
+          s.fold(0.0, (sum, e) => sum + e.$2) / half;
+      final ratio =
+          mean(sizes.skip(sizes.length - half)) / mean(sizes.take(half));
+      track.approaching = ratio >= (was ? approachRelease : approachGrowth);
+    }
+    if (track.approaching && !was) {
+      _event(
+        'TRACK_APPROACHING',
+        'BOX_GROWTH',
+        name: track.name,
+        trackId: track.id,
+      );
+    }
+  }
+
+  /// Confirmed objects present in the latest result, as (class, side): what
+  /// the detector sees, for a scene description request. Only the fixed class
+  /// vocabulary of [_rules]; carried tracks without a current box are left out.
+  List<(String, String)> confirmedObjects() {
+    final now = _clock();
+    return [
+      for (final track in _tracks)
+        if (track.confirmedAt != null &&
+            track.missed == 0 &&
+            !now.isBefore(track.lastSeen) &&
+            now.difference(track.lastSeen) <= maxFrameGap)
+          (track.name, track.side),
+    ];
+  }
+
+  /// Experimental server depth (Depth Anything) for ORDERING alerts of the
+  /// same priority only: the nearer obstacle is spoken first. It is never
+  /// spoken and never raises a priority; see [reliableDistance] for that.
+  /// Monocular depth ranks objects well even where its metres are off.
+  static double? rankingDistance(
+    Map<dynamic, dynamic> detection, {
+    double frameAgeMs = 0,
+  }) {
+    final distance = detection['distance_m'];
+    final age = detection['distance_age_ms'] ?? 0;
+    if (distance is! num ||
+        !distance.isFinite ||
+        distance < 0.3 ||
+        distance > 20 ||
+        age is! num ||
+        !age.isFinite ||
+        age < 0 ||
+        !frameAgeMs.isFinite ||
+        age + frameAgeMs > 1000) {
+      return null;
+    }
+    return distance.toDouble();
   }
 
   /// Current server distance_m alone is experimental and is NOT sufficient.

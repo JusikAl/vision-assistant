@@ -1,6 +1,7 @@
 package kz.navisense.app
 
 import android.content.Context
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -29,12 +30,26 @@ class CompassBridge(context: Context, messenger: BinaryMessenger) : AutoCloseabl
         ?: sensors?.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
     private val channel = EventChannel(messenger, "navisense/compass/events")
     private val cameraChannel = MethodChannel(messenger, "navisense/camera")
+    private val compassChannel = MethodChannel(messenger, "navisense/compass")
     private var listener: SensorEventListener? = null
 
     init {
         cameraChannel.setMethodCallHandler { call, result ->
             if (call.method == "backCameraFov") result.success(backCameraFov(context))
             else result.notImplemented()
+        }
+        // The rotation vector points to magnetic north; bearings between
+        // coordinates are true. Dart adds this declination to the heading.
+        compassChannel.setMethodCallHandler { call, result ->
+            val lat = call.argument<Double>("lat")
+            val lon = call.argument<Double>("lon")
+            if (call.method != "declination") result.notImplemented()
+            else if (lat == null || lon == null || !lat.isFinite() || !lon.isFinite()) {
+                result.error("args", "lat and lon required", null)
+            } else {
+                result.success(GeomagneticField(lat.toFloat(), lon.toFloat(), 0f,
+                    System.currentTimeMillis()).declination.toDouble())
+            }
         }
         channel.setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
@@ -82,6 +97,7 @@ class CompassBridge(context: Context, messenger: BinaryMessenger) : AutoCloseabl
         stop()
         channel.setStreamHandler(null)
         cameraChannel.setMethodCallHandler(null)
+        compassChannel.setMethodCallHandler(null)
     }
 
     /** Field of view (degrees) along the long sensor side of the main back camera. */

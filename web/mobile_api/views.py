@@ -130,7 +130,8 @@ def describe(request, call):
     except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
         return error(400, "invalid_image")
     try:
-        result = claude.describe(jpeg, task)
+        objects = claude.parse_objects(request.POST.get("objects", "")) if task == "describe" else []
+        result = claude.describe(jpeg, task, objects)
     except claude.CloudError as exc:
         log.warning("Cloud description failed for call %s: %s", call.pk, exc.code)
         return error(exc.status, exc.code)

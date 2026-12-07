@@ -151,6 +151,9 @@ AI_REQUESTS_PER_MINUTE = int(os.getenv("AI_REQUESTS_PER_MINUTE", "6"))
 PROJECT_REPOSITORY_URL = os.getenv("PROJECT_REPOSITORY_URL", "")
 PROJECT_CONTACT_EMAIL = os.getenv("PROJECT_CONTACT_EMAIL", "")
 DONATIONALERTS_URL = os.getenv("DONATIONALERTS_URL", "").strip()
+# Direct Kaspi transfer by phone number: shown only with both values set.
+KASPI_TRANSFER_PHONE = os.getenv("KASPI_TRANSFER_PHONE", "").strip()
+KASPI_TRANSFER_NAME = os.getenv("KASPI_TRANSFER_NAME", "").strip()
 # FreedomPay (Kazakhstan) card donations. Disabled until merchant id, secret key
 # and the public HTTPS site URL are set; DonationAlerts works independently.
 FREEDOMPAY_MERCHANT_ID = os.getenv("FREEDOMPAY_MERCHANT_ID", "").strip()
@@ -162,6 +165,8 @@ FREEDOMPAY_PAYMENT_LIFETIME = int(os.getenv("FREEDOMPAY_PAYMENT_LIFETIME", "3600
 DONATIONS_PUBLIC_BASE_URL = os.getenv("DONATIONS_PUBLIC_BASE_URL", "").strip().rstrip("/")
 DONATION_MIN_KZT = int(os.getenv("DONATION_MIN_KZT", "100"))
 DONATION_MAX_KZT = int(os.getenv("DONATION_MAX_KZT", "500000"))
+# Demonstration of the card-payment flow: no money, no card data, no records.
+DONATION_DEMO_MODE = flag("DONATION_DEMO_MODE")
 # Mobile app cloud features. The keys live only here; the app holds a revocable
 # per-device key issued in the profile (mobile_api). Empty keys disable a feature.
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()

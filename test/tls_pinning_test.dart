@@ -8,7 +8,7 @@ import 'package:navisense/services/lan_connection_service.dart';
 import 'package:navisense/services/tls_pinning.dart';
 
 class MemoryStore implements LanAddressStore {
-  MemoryStore({this.value, this.code = 'ABCDEFGH'});
+  MemoryStore({this.value, this.code = 'ABCDEFGHJKLM'});
   String? value, code;
   @override
   Future<String?> read() async => value;
@@ -35,7 +35,7 @@ final serverPin = TlsPins.fingerprintOf(serverCert);
 final attackerPin = TlsPins.fingerprintOf(attackerCert);
 const host = '192.168.1.5';
 const port = 8000;
-const code = 'ABCDEFGH';
+const code = 'ABCDEFGHJKLM';
 
 Map<String, Object> signedReply({
   String nonce = 'n',
@@ -103,21 +103,23 @@ void main() {
 
   group('pairing', () {
     test('codes are normalized like the server does', () {
-      expect(normalizePairingCode(' abcd-efgh '), code);
-      expect(normalizePairingCode('ABCD-EFG0'), isNull); // no 0/O
+      expect(normalizePairingCode(' abcd-efgh-jklm '), code);
+      expect(normalizePairingCode('ABCD-EFGH-JKL0'), isNull); // no 0/O
       expect(normalizePairingCode('ABCDEFG'), isNull);
+      // Old 8-character codes (40 bits) are no longer accepted.
+      expect(normalizePairingCode('ABCD-EFGH'), isNull);
       expect(normalizePairingCode(null), isNull);
     });
 
     test('HMAC values match backend/pairing.py', () {
-      // python -c "import pairing; print(pairing.auth_token('ABCDEFGH'))"
+      // python -c "import pairing; print(pairing.auth_token('ABCDEFGHJKLM'))"
       expect(
         lanAuthToken(code),
-        '8691be3f7981d1145da02b443056a937ad20c851fc3776389afd93f215e28572',
+        '2334ac5b802fa9c1468204d36e64306080dae485c99595d26e5a320a5563f3b3',
       );
       expect(
         discoverySignature(code, 'a' * 32, 8123, 'ab' * 32),
-        'cdfb520a9a9e62f6efc06aab0c39fc882a7414b0f1b4167dc83f06a42938520b',
+        '5b66936188d3a1b27485823b6cedfd08d14ddc8d5e580e5b7ae5d3556bb28732',
       );
     });
   });
@@ -166,7 +168,7 @@ void main() {
         noTls,
         legacy,
         // Another machine on the Wi-Fi without the code signs its own pin.
-        signedReply(pin: attackerPin, signedWith: 'HJKLMNPQ'),
+        signedReply(pin: attackerPin, signedWith: 'HJKLMNPQRSTU'),
         // A signature for one certificate does not cover another.
         {...signedReply(), 'tls_sha256': attackerPin},
       ]) {

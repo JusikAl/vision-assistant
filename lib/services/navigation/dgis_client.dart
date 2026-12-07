@@ -45,10 +45,15 @@ class RouteStep {
     required this.location,
     required this.instruction,
     required this.distanceAfter,
+    this.pathIndex,
   });
 
   /// Where the maneuver happens (start of its outgoing path).
   final LatLng location;
+
+  /// Index of [location] in [WalkingRoute.path], so guidance can tell how
+  /// far along the route the maneuver is (not just how far in a line).
+  final int? pathIndex;
 
   /// 2GIS `comment`, e.g. "Поворот направо на ул. Абая".
   final String instruction;
@@ -212,14 +217,13 @@ class DgisClient implements PlaceSearch, WalkingRouter {
       for (final segment in segments) {
         addLine(segment);
       }
-      final location = path.length > startIndex
-          ? path[startIndex]
-          : (path.isNotEmpty ? path.last : null);
+      final index = path.length > startIndex ? startIndex : path.length - 1;
       final comment = '${raw['comment'] ?? ''}'.trim();
-      if (location == null) continue;
+      if (index < 0) continue;
       steps.add(
         RouteStep(
-          location: location,
+          location: path[index],
+          pathIndex: index,
           instruction: comment,
           distanceAfter: outgoing is Map && outgoing['distance'] is num
               ? (outgoing['distance'] as num).toDouble()

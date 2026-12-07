@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import demo, views
 
 app_name = "donations"
 urlpatterns = [
@@ -9,4 +9,8 @@ urlpatterns = [
     path("freedompay/result", views.freedompay_result, name="freedompay_result"),
     path("<uuid:pk>/return/<str:outcome>/", views.freedompay_return, name="freedompay_return"),
     path("<uuid:pk>/", views.donation_status, name="status"),
+    # Demonstration only (DONATION_DEMO_MODE): no money, no card data, no records.
+    path("demo/start/", demo.start, name="demo_start"),
+    path("demo/pay/<str:token>/", demo.pay, name="demo_pay"),
+    path("demo/result/<str:token>/", demo.result, name="demo_result"),
 ]

@@ -233,3 +233,11 @@ def test_worker_passes_the_signature_through():
     assert current[0]["distance_m"] is None
     worker.attach(current, now=100.1, signature=sig)
     assert current[0]["distance_m"] == 3.0
+
+
+def test_depth_times_are_bounded_for_long_connections():
+    stats = DepthStats()
+    for i in range(5000):
+        stats.depth_ms.append(float(i))
+    assert len(stats.depth_ms) == 1000
+    assert stats.snapshot()["depth_ms_median"] == 4500.0

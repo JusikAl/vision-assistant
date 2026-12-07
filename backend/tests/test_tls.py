@@ -37,7 +37,7 @@ class FakeTransport:
         self.sent.append((json.loads(data), address))
 
 
-def replies(monkeypatch, tls_value, code="ABCDEFGH"):
+def replies(monkeypatch, tls_value, code="ABCDEFGHJKLM"):
     if tls_value is None:
         monkeypatch.delenv("VLM_TLS_SHA256", raising=False)
     else:
@@ -56,7 +56,7 @@ def test_discovery_announces_the_pin_signed_with_the_pairing_code(monkeypatch):
     for value in (pin, pin.upper()):
         [data] = replies(monkeypatch, value)
         assert data["tls_sha256"] == pin
-        assert data["auth"] == discovery_signature("ABCDEFGH", "a" * 32, 8000, pin)
+        assert data["auth"] == discovery_signature("ABCDEFGHJKLM", "a" * 32, 8000, pin)
 
 
 def test_discovery_is_silent_without_tls_or_pairing_code(monkeypatch):

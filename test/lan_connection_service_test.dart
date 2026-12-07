@@ -12,7 +12,7 @@ import 'package:navisense/services/tls_pinning.dart';
 import 'package:navisense/services/vlm_service.dart';
 
 class MemoryStore implements LanAddressStore {
-  MemoryStore({this.value, this.code = 'ABCDEFGH'});
+  MemoryStore({this.value, this.code = 'ABCDEFGHJKLM'});
   String? value, code;
   final writes = <String>[];
   @override
@@ -141,8 +141,8 @@ void main() {
           return bound.future;
         },
       );
-      final first = discovery.find('ABCDEFGH');
-      final second = discovery.find('ABCDEFGH');
+      final first = discovery.find('ABCDEFGHJKLM');
+      final second = discovery.find('ABCDEFGHJKLM');
       expect(identical(first, second), isTrue);
       discovery.cancel();
       final socket = await RawDatagramSocket.bind(
@@ -365,9 +365,9 @@ void main() {
     await service.start();
     await expectLater(service.configure(code: 'ABC'), throwsFormatException);
     expect(store.code, isNull);
-    await service.configure(code: 'hjkl-mnpq');
-    expect(store.code, 'HJKLMNPQ');
-    expect(codes, ['HJKLMNPQ']);
+    await service.configure(code: 'hjkl-mnpq-rstu');
+    expect(store.code, 'HJKLMNPQRSTU');
+    expect(codes, ['HJKLMNPQRSTU']);
     expect(service.available, isTrue);
     service.dispose();
   });
