@@ -115,9 +115,13 @@ class FakeMaps implements PlaceSearch, WalkingRouter {
   List<Place> places = [];
   int routes = 0;
   NavigationException? routeError;
+  PlaceQuery? lastQuery;
   @override
-  Future<List<Place>> nearest(PlaceCategory category, LatLng from) async =>
-      places;
+  Future<List<Place>> nearest(PlaceQuery place, LatLng from) async {
+    lastQuery = place;
+    return places;
+  }
+
   @override
   Future<WalkingRoute> route(LatLng from, LatLng to) async {
     routes++;
@@ -437,8 +441,7 @@ void main() {
       maps.places = [
         Place(name: 'Аптека', address: '', location: goal, distance: 220),
       ];
-      await assistant.findNearest(PlaceCategory.pharmacy);
-      await assistant.startRoute();
+      await assistant.findNearest(PlaceCategory.pharmacy); // Guides at once.
     }
 
     test('guidance start and end are reported (screen stays on)', () async {
@@ -527,12 +530,12 @@ void main() {
       ];
       final found = await assistant.findNearest(PlaceCategory.magnum);
       expect(spoken, ['Ищу, подождите.']);
+      // Found and guided in one answer; no "веди" needed.
       expect(found, startsWith('Ближайший Магнум в 200 метрах по прямой.'));
-      expect(found, contains('Адрес: Абая, 12.'));
-      expect(found, contains('«веди»'));
-      final started = await assistant.startRoute();
-      expect(started, startsWith('Маршрут до цели: 300 метров.'));
-      expect(started, contains('только подсказка'));
+      expect(found, contains('Адрес: Абая, 12. Маршрут до цели: 300 метров.'));
+      expect(found, contains('только подсказка'));
+      expect(found, isNot(contains('«веди»')));
+      expect(maps.routes, 1);
       expect(assistant.guiding, isTrue);
       location.controller.add(LocationFix(north(195)));
       location.controller.add(LocationFix(east(90, corner)));
@@ -553,7 +556,7 @@ void main() {
       final found = await assistant.findNearest(PlaceCategory.magnum);
       expect(found, contains('по прямой, впереди справа.'));
       expect(found, isNot(contains('держите телефон')));
-      expect(compass.running, isFalse); // Sensor off after the answer.
+      expect(compass.running, isTrue); // Kept on while guiding.
 
       compass.value = 270; // Facing west: the route starts to the north.
       final started = await assistant.startRoute();
@@ -588,6 +591,60 @@ void main() {
       expect(compass.running, isFalse);
     });
 
+    test('any place by name: found, named and guided to', () async {
+      maps.places = [
+        Place(
+          name: 'Coffee Boom',
+          address: 'Абая, 3',
+          location: goal,
+          distance: distanceMeters(home, goal),
+        ),
+      ];
+      final found = await assistant.findNearest(const SpokenPlace('кафе'));
+      expect(maps.lastQuery, const SpokenPlace('кафе'));
+      expect(
+        found,
+        startsWith(
+          'Ближайшее по запросу «кафе»: «Coffee Boom», в 200 метрах по прямой.',
+        ),
+      );
+      expect(found, contains('Маршрут до цели: 300 метров.'));
+      expect(assistant.guiding, isTrue);
+      location.controller.add(LocationFix(north(195)));
+      location.controller.add(LocationFix(east(90, corner)));
+      await pumpEventQueue();
+      expect(spoken.last, contains('Вы рядом с целью: Coffee Boom'));
+    });
+
+    test('a category names the place when 2GIS has a name', () async {
+      maps.places = [
+        Place(name: 'Small', address: '', location: goal, distance: 224),
+      ];
+      expect(
+        await assistant.findNearest(PlaceCategory.store),
+        startsWith('Ближайший магазин «Small» в 224 метрах по прямой'),
+      );
+      await assistant.stopRoute();
+    });
+
+    test('a route error still reports the place; "веди" retries', () async {
+      maps.places = [
+        Place(name: 'Аптека', address: '', location: goal, distance: 224),
+      ];
+      maps.routeError = const NavigationException(
+        'Пешеходный маршрут не найден.',
+      );
+      final found = await assistant.findNearest(PlaceCategory.pharmacy);
+      expect(found, startsWith('Ближайшая аптека в 224 метрах по прямой.'));
+      expect(found, contains('Пешеходный маршрут не найден. Скажите «веди»'));
+      expect(assistant.guiding, isFalse);
+      expect(compass.running, isFalse);
+      maps.routeError = null;
+      expect(await assistant.startRoute(), startsWith('Маршрут до цели'));
+      expect(assistant.guiding, isTrue);
+      await assistant.stopRoute();
+    });
+
     test('route needs a target; errors are spoken, nothing found', () async {
       expect(await assistant.startRoute(), contains('Сначала найдите место'));
       expect(
@@ -606,7 +663,6 @@ void main() {
         Place(name: 'Аптека', address: '', location: goal, distance: 220),
       ];
       await assistant.findNearest(PlaceCategory.pharmacy);
-      await assistant.startRoute();
       final away = LocationFix(east(150, north(100)));
       for (var i = 0; i < 4; i++) {
         location.controller.add(away);
@@ -650,7 +706,6 @@ void main() {
       Place(name: 'Аптека', address: '', location: goal, distance: 220),
     ];
     await assistant.findNearest(PlaceCategory.pharmacy);
-    await assistant.startRoute();
     final away = LocationFix(east(150, north(100)));
     for (var i = 0; i < 4; i++) {
       location.controller.add(away);
@@ -720,6 +775,82 @@ void main() {
       expect(router.lastRejection, 'alternatives_conflict');
     });
 
+    test('any place can be named in free speech', () {
+      PlaceQuery? place(String text) => VoiceCommandParser.spokenPlace(text);
+      expect(place('найди кафе'), const SpokenPlace('кафе'));
+      expect(
+        place('эй нави найди мне пожалуйста ближайший банкомат'),
+        const SpokenPlace('банкомат'),
+      );
+      expect(
+        place('найди магазин одежды рядом'),
+        const SpokenPlace('магазин одежды'),
+      );
+      expect(place('где находится ближайшая аптека'), PlaceCategory.pharmacy);
+      expect(place('где найти магазин'), PlaceCategory.store);
+      expect(place('веди в магнум'), PlaceCategory.magnum);
+      expect(place('отведи меня до остановки'), PlaceCategory.busStop);
+      for (final text in [
+        'веди',
+        'стоп',
+        'найди',
+        'найди [unk]',
+        'не найди кафе',
+        'где я',
+        'что впереди',
+        'найди очень длинное название места из шести слов',
+      ]) {
+        expect(place(text), isNull, reason: text);
+      }
+    });
+
+    test('free speech names a place but never overrides a command', () {
+      final router = VoiceCommandRouter();
+      VoiceCommand route(
+        String raw,
+        String? free, {
+        List<String> alternatives = const [],
+      }) {
+        router.begin(router.hashCode);
+        return router.route(
+          raw,
+          session: router.hashCode,
+          isFinal: true,
+          alternatives: alternatives,
+          freeText: free,
+        );
+      }
+
+      // The grammar did not know the word; the free decode did.
+      expect(route('найди', 'найди кафе'), VoiceCommand.findPlace);
+      expect(router.lastPlace, const SpokenPlace('кафе'));
+      // A grammar place forced onto other speech: the free text wins.
+      expect(
+        route('найди ближайший магазин', 'найди банкомат'),
+        VoiceCommand.findPlace,
+      );
+      expect(router.lastPlace, const SpokenPlace('банкомат'));
+      // Conflicting grammar alternatives are settled by the free text.
+      expect(
+        route(
+          'найди ближайший магнум',
+          'найди магнум',
+          alternatives: ['найди ближайший магазин'],
+        ),
+        VoiceCommand.findPlace,
+      );
+      expect(router.lastPlace, PlaceCategory.magnum);
+      expect(route('веди', 'веди в аптеку'), VoiceCommand.findPlace);
+      expect(router.lastPlace, PlaceCategory.pharmacy);
+      expect(route('веди', 'веди'), VoiceCommand.startRoute);
+      expect(router.lastPlace, isNull);
+      // Safety and camera commands are never replaced.
+      expect(route('стоп', 'найди кафе'), VoiceCommand.stop);
+      expect(router.lastPlace, isNull);
+      expect(route('привет', 'привет как дела'), VoiceCommand.unknown);
+      expect(router.lastRejection, 'primary_unknown');
+    });
+
     test('no navigation phrase starts with another command phrase', () {
       final all = VoiceCommandRouter.phrases.keys.toList();
       for (final a in all) {
@@ -744,7 +875,15 @@ void main() {
         expect(await handler.handle('где ближайший магазин'), 'find store');
         expect(await handler.handle('веди'), 'start');
         expect(await handler.handle('закончи маршрут'), 'stop');
-        expect(calls, ['find store', 'start', 'stop']);
+        expect(await handler.handle('найди кафе'), 'find кафе');
+        expect(await handler.handle('веди в аптеку'), 'find pharmacy');
+        expect(calls, [
+          'find store',
+          'start',
+          'stop',
+          'find кафе',
+          'find pharmacy',
+        ]);
         final bare = VoiceCommandHandler(
           start: () async => true,
           stop: () async {},
@@ -762,8 +901,8 @@ class _RecordingNavigation implements NavigationActions {
   _RecordingNavigation(this.calls);
   final List<String> calls;
   @override
-  Future<String> findNearest(PlaceCategory category) async =>
-      _log('find ${category.name}');
+  Future<String> findNearest(PlaceQuery place) async =>
+      _log('find ${place is PlaceCategory ? place.name : place.query}');
   @override
   Future<String> startRoute() async => _log('start');
   @override

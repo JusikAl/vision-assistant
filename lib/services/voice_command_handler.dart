@@ -35,14 +35,24 @@ class VoiceCommandHandler {
   final Future<String> Function()? measureDistance;
   bool _busy = false;
 
-  Future<String> handle(String transcript) => handleCommand(
-    VoiceCommandParser.parse(transcript),
-    place: VoiceCommandParser.place(transcript),
-  );
+  Future<String> handle(String transcript) {
+    final command = VoiceCommandParser.parse(transcript);
+    final free =
+        const {
+          VoiceCommand.unknown,
+          VoiceCommand.findPlace,
+          VoiceCommand.startRoute,
+        }.contains(command)
+        ? VoiceCommandParser.spokenPlace(transcript)
+        : null;
+    return free != null
+        ? handleCommand(VoiceCommand.findPlace, place: free)
+        : handleCommand(command, place: VoiceCommandParser.place(transcript));
+  }
 
   Future<String> handleCommand(
     VoiceCommand command, {
-    PlaceCategory? place,
+    PlaceQuery? place,
   }) async {
     if (_busy) return 'Предыдущая команда ещё выполняется';
     _busy = true;
@@ -76,8 +86,8 @@ class VoiceCommandHandler {
           setWarnings(false);
           return 'Автоматические предупреждения выключены';
         case VoiceCommand.help:
-          return 'Нажмите микрофон и скажите: начать, остановить, что впереди, повтори '
-              'или найди ближайший Магнум, аптеку, остановку или магазин, '
+          return 'Нажмите микрофон и скажите: начать, остановить, что впереди, повтори, '
+              'найди и название места, например найди кафе, отмени маршрут, '
               'сколько до препятствия, прочитай или какой автобус';
         case VoiceCommand.findPlace:
           final nav = navigation;

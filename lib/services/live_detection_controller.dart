@@ -1399,7 +1399,7 @@ class LiveDetectionController extends ChangeNotifier {
 
   Future<void> _executeVoiceCommand(
     VoiceCommand command, {
-    PlaceCategory? place,
+    PlaceQuery? place,
   }) async {
     try {
       final reply = await _commandHandler.handleCommand(command, place: place);
@@ -1667,6 +1667,7 @@ class LiveDetectionController extends ChangeNotifier {
         session: id,
         isFinal: true,
         alternatives: _vosk.alternatives,
+        freeText: _vosk.freeText,
       );
       diagnosticLog(
         'VOSK ROUTE session=$id command=${command.name} camera_active=$running',
@@ -1688,7 +1689,13 @@ class LiveDetectionController extends ChangeNotifier {
           'VOSK REJECT reason=${_voiceRouter.lastRejection} candidate=${_voiceRouter.primaryCandidate.name}',
         );
       }
-      _update(() => recognizedVoiceText = betaCommandLabels[command]!);
+      final place = _voiceRouter.lastPlace;
+      _update(
+        () => recognizedVoiceText =
+            command == VoiceCommand.findPlace && place != null
+            ? 'Найти: ${place.spoken}'
+            : betaCommandLabels[command]!,
+      );
       final actionsEnabled =
           (_voiceActionsAccepted ||
           (fromWake &&
@@ -1719,6 +1726,8 @@ class LiveDetectionController extends ChangeNotifier {
         'session': id,
         'command': command.name,
         'raw_text': text,
+        'free_text': _vosk.freeText,
+        'place': place?.query,
         'running_after': running,
         'reply': lastVoiceReply,
         'actions_enabled': actionsEnabled,

@@ -55,7 +55,8 @@ class NativeVoskBackend implements VoskBackend {
 class VoskService {
   VoskService({
     VoskBackend? backend,
-    this.timeout = const Duration(seconds: 10),
+    // 6 s of audio at most, plus the free-speech decode of a place request.
+    this.timeout = const Duration(seconds: 12),
   }) : _backend = backend ?? NativeVoskBackend() {
     _subscription = _backend.events.listen(
       _event,
@@ -79,6 +80,10 @@ class VoskService {
   Map<String, dynamic>? lastMeasurement;
   String rawText = '';
   List<String> alternatives = const [];
+
+  /// The same audio decoded without the command grammar, when the native
+  /// side decided it may name a place (see VoskBridge.wantsFreeText).
+  String? freeText;
   String? lastError;
   bool get isSpeaking => _speaking;
   bool get isListening => state == VoskState.listening;
@@ -125,6 +130,7 @@ class VoskService {
     final id = ++_session;
     rawText = '';
     alternatives = const [];
+    freeText = null;
     lastMeasurement = null;
     lastError = null;
     unawaited(_begin(id));
@@ -176,6 +182,8 @@ class VoskService {
         try {
           final data = jsonDecode(event['raw'] as String) as Map;
           rawText = data['text'] as String? ?? '';
+          final free = event['free_text'];
+          freeText = free is String && free.trim().isNotEmpty ? free : null;
           // Keep the primary final text. Never promote a lower-ranked command.
           alternatives = List<String>.unmodifiable(
             (data['alternatives'] as List? ?? const []).map(

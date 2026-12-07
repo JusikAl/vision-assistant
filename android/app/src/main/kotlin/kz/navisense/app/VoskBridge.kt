@@ -380,11 +380,14 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             val segments = mutableListOf<String>()
             val endpoints = mutableListOf<Map<String, Any?>>()
             val captured = if (capture) ByteArrayOutputStream(MAX_BYTES) else null
+            // Kept for a second, grammar-free decode of a place request (<= 6 s + pre-roll).
+            val heard = ByteArrayOutputStream(MAX_BYTES + preRoll.size)
             var stopReason = "audio_limit"
             var lastPartial = ""
             fun accept(count: Int): Boolean {
                 captured?.write(buffer, 0, count)
                 check(count >= 0 && count % 2 == 0) { "AudioRecord error: $count" }
+                heard.write(buffer, 0, count)
                 bytes += count
                 var energy = 0.0
                 for (i in 0 until count step 2) {
@@ -457,6 +460,16 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             val raw = VoskFinals.merge(segments, preRoll.size / 32.0, COMMAND_PHRASES)
             computeNs += SystemClock.elapsedRealtimeNanos()-flush
             val finished = SystemClock.elapsedRealtimeNanos()
+            // The grammar knows only a few places. When the result may be a place
+            // request, decode the same audio without it so any place name comes out.
+            var freeText: String? = null
+            var freeMs: Double? = null
+            if (FreeSpeech.wanted(VoskFinals.text(raw), voicedFrames, COMMAND_PHRASES, NAVIGATION_PHRASES)
+                && epoch.get() == token && !closed) {
+                val began = SystemClock.elapsedRealtimeNanos()
+                freeText = runCatching { decodeFree(heard.toByteArray()) }.getOrNull()
+                freeMs = (SystemClock.elapsedRealtimeNanos() - began) / 1e6
+            }
             val words = JSONObject(raw).optJSONArray("result")
             var alignedEndMs: Double? = null
             if (words != null) for (i in 0 until words.length()) {
@@ -478,7 +491,8 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 "speech_end_model_ms" to alignedEndMs,
                 "energy_after_speech_ms" to speechEndWall?.let { (finished-it)/1e6 },
                 "latency_method" to "Vosk final word alignment relative to recording start; endpoint included; estimate, not external acoustic ground truth",
-                "native_compute_ms" to computeNs/1e6, "total_ms" to (finished-started)/1e6)
+                "native_compute_ms" to computeNs/1e6, "total_ms" to (finished-started)/1e6,
+                "free_text" to freeText, "free_ms" to freeMs)
             recognizer.close(); recognizer = null
             // Clear admission before delivering final; no new audio starts until this worker returns.
             main.post { if (epoch.get() == token) active = false }
@@ -495,6 +509,21 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             recognizer?.close()
             main.post { if (epoch.get() == token) active = false }
         }
+    }
+
+    /** [pcm] (PCM16/16 kHz/mono) decoded without a grammar: the full model vocabulary. */
+    private fun decodeFree(pcm: ByteArray): String = Recognizer(model!!, 16000f).use { decoder ->
+        val parts = mutableListOf<String>()
+        var offset = 0
+        while (offset < pcm.size) {
+            val count = minOf(6400, pcm.size - offset)
+            if (decoder.acceptWaveForm(pcm.copyOfRange(offset, offset + count), count)) {
+                parts.add(VoskFinals.text(decoder.result))
+            }
+            offset += count
+        }
+        parts.add(VoskFinals.text(decoder.finalResult))
+        parts.filter { it.isNotBlank() }.joinToString(" ")
     }
 
     fun cancel(): Boolean {
@@ -640,6 +669,10 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             "сколько до препятствия", "как далеко", "какое расстояние",
             "прочитай", "прочти", "что написано", "какой автобус", "номер автобуса", "[unk]")
         val COMMAND_PHRASES = PHRASES.filter { it != "[unk]" }.toSet()
+        /** Results that may name a place: free speech can replace these (FreeSpeech). */
+        val NAVIGATION_PHRASES = COMMAND_PHRASES.filter {
+            it.startsWith("найди ") || it.startsWith("где ") || it == "веди"
+        }.toSet()
         // Preserve negation/question context instead of projecting it onto a command.
         // These phrases are recognisable but NEVER routable actions.
         val REJECTIONS = listOf("не", "нет", "как", "почему", "когда", "надо", "нужно", "можно",

@@ -30,6 +30,102 @@ class VoiceCommandParser {
   /// Place requested by a [VoiceCommand.findPlace] phrase, if any.
   static PlaceCategory? place(String text) => placePhrases[_strip(text)];
 
+  /// A place named in free speech (Vosk without grammar): "найди кафе",
+  /// "где ближайшая аптека", "веди в магазин". Null when the text does not
+  /// ask for a place. Words before the request (wake-word residue) are ignored.
+  static PlaceQuery? spokenPlace(String text) {
+    final words = normalize(text.replaceAll('[unk]', ' '))
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final start = words.indexWhere(
+      (w) => _searchWords.contains(w) || _leadWords.contains(w),
+    );
+    if (start < 0 || (start > 0 && words[start - 1] == 'не')) return null;
+    var i = start + 1;
+    if (_leadWords.contains(words[start])) {
+      // "веди в аптеку", "отведи меня до остановки"; a bare "веди" is
+      // the start-route command.
+      if (i < words.length && const {'меня', 'нас'}.contains(words[i])) i++;
+      if (i >= words.length || !_towards.contains(words[i])) return null;
+      i++;
+    }
+    var end = words.length;
+    while (i < end && _isFiller(words[i])) {
+      i++;
+    }
+    while (end > i && _trailing.contains(words[end - 1])) {
+      end--;
+    }
+    final rest = words.sublist(i, end);
+    if (rest.isEmpty ||
+        rest.length > 5 ||
+        rest.every(_notAPlace.contains) ||
+        rest.join().length < 2) {
+      return null;
+    }
+    final query = rest.join(' ');
+    if (query.length > 64) return null; // The website accepts up to 64.
+    return _known[query] ?? SpokenPlace(query);
+  }
+
+  static const _searchWords = {'найди', 'найти', 'поищи', 'ищи', 'где'};
+  static const _leadWords = {'веди', 'отведи', 'проведи', 'доведи'};
+  static const _towards = {'в', 'во', 'до', 'к', 'ко'};
+  static bool _isFiller(String w) =>
+      w.startsWith('ближайш') ||
+      w.startsWith('самы') ||
+      const {
+        'мне',
+        'нам',
+        'пожалуйста',
+        'находится',
+        'есть',
+        'тут',
+        'здесь',
+        'какой',
+        'какая',
+        'какое',
+        'какую',
+        'нибудь',
+        'найти',
+        'найди',
+      }.contains(w);
+  static const _trailing = {
+    'пожалуйста',
+    'рядом',
+    'поблизости',
+    'недалеко',
+    'здесь',
+    'тут',
+  };
+  static const _notAPlace = {
+    'я',
+    'мы',
+    'ты',
+    'вы',
+    'он',
+    'она',
+    'они',
+    'это',
+    'сейчас',
+    'выход',
+  };
+
+  /// Free-speech forms of the categories with grammar phrases.
+  static const _known = <String, PlaceCategory>{
+    'магнум': PlaceCategory.magnum,
+    'magnum': PlaceCategory.magnum,
+    'аптека': PlaceCategory.pharmacy,
+    'аптеку': PlaceCategory.pharmacy,
+    'аптеки': PlaceCategory.pharmacy,
+    'остановка': PlaceCategory.busStop,
+    'остановку': PlaceCategory.busStop,
+    'остановки': PlaceCategory.busStop,
+    'магазин': PlaceCategory.store,
+    'магазина': PlaceCategory.store,
+  };
+
   static String _strip(String text) =>
       normalize(text)
           .replaceFirst(RegExp(r'^(?:пожалуйста|джарвис) '), '')
