@@ -11,12 +11,14 @@ import 'route_guide.dart';
 
 /// Voice-facing navigation actions used by VoiceCommandHandler.
 abstract interface class NavigationActions {
-  Future<String> findNearest(PlaceCategory category);
+  /// Finds the nearest [place] and starts guiding to it at once.
+  Future<String> findNearest(PlaceQuery place);
   Future<String> startRoute();
   Future<String> stopRoute();
 }
 
-/// "Найди ближайший Магнум" → "веди" → spoken turn-by-turn guidance.
+/// "Найди кафе" → the nearest one → spoken turn-by-turn guidance to it.
+/// "Веди" builds the route again to the last place found.
 /// Every reply is a short Russian sentence for TTS. Guidance is a hint only:
 /// it never replaces the cane, and safety warnings keep audio priority.
 class NavigationAssistant implements NavigationActions {
@@ -58,7 +60,7 @@ class NavigationAssistant implements NavigationActions {
   final Duration gpsRetryDelay;
   final DateTime Function() _clock;
 
-  PlaceCategory? _category;
+  PlaceQuery? _request;
   Place? _target;
   RouteGuide? _guide;
   StreamSubscription<LocationFix>? _subscription;
@@ -76,34 +78,85 @@ class NavigationAssistant implements NavigationActions {
   Place? get target => _target;
 
   @override
-  Future<String> findNearest(PlaceCategory category) async {
+  Future<String> findNearest(PlaceQuery request) async {
     unawaited(speak('Ищу, подождите.'));
     _compass.start();
     try {
       final fix = await _withCompass(await _location.current());
-      final places = await _search.nearest(category, fix.position);
+      final places = await _search.nearest(request, fix.position);
       if (places.isEmpty) {
-        return 'Поблизости не найдено: ${category.nominative}.';
+        return 'Поблизости не найдено: ${request.spoken}.';
       }
       final place = places.first;
-      _category = category;
+      _request = request;
       _target = place;
-      final heading = fix.bestHeading;
-      final direction = heading == null
-          ? ''
-          : ', ${relativeDirection(heading, bearingDegrees(fix.position, place.location))}';
-      final address = place.address.isEmpty ? '' : ' Адрес: ${place.address}.';
-      final hint = heading == null
-          ? ' Чтобы узнать направление, держите телефон камерой вперёд.'
-          : '';
-      return '${category.nearest} в ${prepositional(place.distance)} по прямой$direction.$address$hint '
-          'Скажите «веди», чтобы построить маршрут.';
+      final found = _found(request, place, fix);
+      try {
+        return '$found ${await _guideTo(fix, place)}';
+      } on NavigationException catch (e) {
+        return '$found ${e.spokenMessage} '
+            'Скажите «веди», чтобы попробовать ещё раз.';
+      }
     } on NavigationException catch (e) {
       return e.spokenMessage;
     } finally {
       if (!guiding) _compass.stop();
     }
   }
+
+  /// "Ближайшая аптека «Европа» в 350 метрах по прямой, впереди справа."
+  String _found(PlaceQuery request, Place place, LocationFix fix) {
+    final name = place.name.trim();
+    final redundant =
+        name.isEmpty ||
+        {
+          request.query.toLowerCase(),
+          request.spoken.toLowerCase(),
+        }.contains(name.toLowerCase());
+    final lead = switch (request) {
+      PlaceCategory(:final nearest) => nearest,
+      _ => 'Ближайшее по запросу «${request.spoken}»',
+    };
+    final what = redundant
+        ? lead
+        : request is PlaceCategory
+        ? '$lead «$name»'
+        : '$lead: «$name»,';
+    final heading = fix.bestHeading;
+    final direction = heading == null
+        ? ''
+        : ', ${relativeDirection(heading, bearingDegrees(fix.position, place.location))}';
+    final address = place.address.isEmpty ? '' : ' Адрес: ${place.address}.';
+    final hint = heading == null
+        ? ' Чтобы узнать направление, держите телефон камерой вперёд.'
+        : '';
+    return '$what в ${prepositional(place.distance)} по прямой$direction.$address$hint';
+  }
+
+  /// Builds the walking route from [fix] to [target] and starts guidance.
+  Future<String> _guideTo(LocationFix fix, Place target) async {
+    final route = await _router.route(fix.position, target.location);
+    await _cancelSubscription();
+    _guide = RouteGuide(
+      route: route,
+      destination: target.location,
+      destinationName: _destinationName(target),
+    );
+    _listen();
+    _notifyGuiding();
+    final notice = _safetyNoticeGiven
+        ? ''
+        : ' Маршрут — только подсказка. Ориентируйтесь тростью и будьте внимательны на переходах.';
+    _safetyNoticeGiven = true;
+    final start = _startDirection(fix, route, target.location);
+    return '${_guide!.introduction}$start$notice';
+  }
+
+  /// "Вы рядом с целью: аптека" for a category, the place name otherwise.
+  String _destinationName(Place target) => switch (_request) {
+    PlaceCategory(:final nominative) => nominative,
+    _ => target.name.isEmpty ? (_request?.spoken ?? 'цель') : target.name,
+  };
 
   /// The sensor needs a moment after start; GPS may answer from cache at once.
   Future<double?> _freshHeading() async {
@@ -155,21 +208,7 @@ class NavigationAssistant implements NavigationActions {
     _compass.start();
     try {
       final fix = await _withCompass(await _location.current());
-      final route = await _router.route(fix.position, target.location);
-      await _cancelSubscription();
-      _guide = RouteGuide(
-        route: route,
-        destination: target.location,
-        destinationName: _category?.nominative ?? target.name,
-      );
-      _listen();
-      _notifyGuiding();
-      final notice = _safetyNoticeGiven
-          ? ''
-          : ' Маршрут — только подсказка. Ориентируйтесь тростью и будьте внимательны на переходах.';
-      _safetyNoticeGiven = true;
-      final start = _startDirection(fix, route, target.location);
-      return '${_guide!.introduction}$start$notice';
+      return await _guideTo(fix, target);
     } on NavigationException catch (e) {
       if (!guiding) _compass.stop();
       return e.spokenMessage;
@@ -283,7 +322,7 @@ class NavigationAssistant implements NavigationActions {
       _guide = RouteGuide(
         route: route,
         destination: target.location,
-        destinationName: _category?.nominative ?? target.name,
+        destinationName: _destinationName(target),
       );
       await speak(_guide!.introduction);
     } on NavigationException catch (e) {

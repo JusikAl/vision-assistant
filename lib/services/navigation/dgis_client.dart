@@ -72,7 +72,7 @@ class WalkingRoute {
 }
 
 abstract interface class PlaceSearch {
-  Future<List<Place>> nearest(PlaceCategory category, LatLng from);
+  Future<List<Place>> nearest(PlaceQuery place, LatLng from);
 }
 
 abstract interface class WalkingRouter {
@@ -146,9 +146,9 @@ class DgisClient implements PlaceSearch, WalkingRouter {
   }
 
   @override
-  Future<List<Place>> nearest(PlaceCategory category, LatLng from) async {
+  Future<List<Place>> nearest(PlaceQuery place, LatLng from) async {
     final body = await _post('places/', {
-      'q': category.query,
+      'q': place.query,
       'lat': from.lat,
       'lon': from.lon,
       'radius': config.searchRadiusMeters,
@@ -172,7 +172,7 @@ class DgisClient implements PlaceSearch, WalkingRouter {
       final name = '${raw['name'] ?? ''}'.trim();
       places.add(
         Place(
-          name: name.isEmpty ? category.nominative : name,
+          name: name.isEmpty ? place.spoken : name,
           address: '${raw['address_name'] ?? ''}'.trim(),
           location: location,
           distance: distanceMeters(from, location),

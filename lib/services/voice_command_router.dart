@@ -8,7 +8,7 @@ class VoiceCommandRouter {
   VoiceCommand primaryCandidate = VoiceCommand.unknown;
 
   /// Place of the last routed [VoiceCommand.findPlace].
-  PlaceCategory? lastPlace;
+  PlaceQuery? lastPlace;
   void begin(int session) {
     _session = session;
     _consumed = null;
@@ -43,6 +43,7 @@ class VoiceCommandRouter {
     required int session,
     required bool isFinal,
     Iterable<String> alternatives = const [],
+    String? freeText,
   }) {
     lastRejection = null;
     primaryCandidate = VoiceCommand.unknown;
@@ -55,6 +56,20 @@ class VoiceCommandRouter {
     final normalized = VoiceCommandParser.normalize(raw);
     final command = phrases[normalized];
     primaryCandidate = command ?? VoiceCommand.unknown;
+    // The grammar knows only a few places; the same audio decoded without it
+    // ([freeText]) can name any place. It never overrides another command:
+    // only an unknown result or a navigation phrase may become a search.
+    if (freeText != null &&
+        (command == null ||
+            command == VoiceCommand.findPlace ||
+            command == VoiceCommand.startRoute)) {
+      final spoken = VoiceCommandParser.spokenPlace(freeText);
+      if (spoken != null) {
+        primaryCandidate = VoiceCommand.findPlace;
+        lastPlace = spoken;
+        return VoiceCommand.findPlace;
+      }
+    }
     if (command == null) {
       lastRejection = 'primary_unknown';
       return VoiceCommand.unknown;
