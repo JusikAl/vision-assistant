@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-demo",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:DONATION_DEMO_MODE='true'; $env:KASPI_TRANSFER_PHONE='+7 707 000 00 00'; $env:KASPI_TRANSFER_NAME='Тестовый П.'; Set-Location web; .\\.venv\\Scripts\\python.exe manage.py runserver 127.0.0.1:8011 --noreload"
+      ],
+      "port": 8011
+    }
+  ]
+}

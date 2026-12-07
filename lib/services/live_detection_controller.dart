@@ -41,6 +41,7 @@ import 'navigation/compass.dart';
 import 'navigation/navigation_assistant.dart';
 import 'offline_ocr_backend.dart';
 import 'navigation/place_category.dart';
+import 'screen_awake.dart';
 import 'voice_command_handler.dart';
 import 'voice_command_parser.dart';
 import 'voice_command_router.dart';
@@ -60,8 +61,15 @@ class LiveDetectionController extends ChangeNotifier {
   /// Applies [fn] and notifies the page. Safe after dispose (no-op notify).
   void _update([VoidCallback? fn]) {
     fn?.call();
+    _syncScreenAwake();
     if (!_disposed) notifyListeners();
   }
+
+  final ScreenAwake _screenAwake = ScreenAwake();
+
+  /// The screen stays on while detection or route guidance runs.
+  void _syncScreenAwake() =>
+      _screenAwake.set(!_disposed && (running || _navigation.guiding));
 
   CameraController? cameraController;
   Future<void>? _cameraInitialization;
@@ -70,6 +78,15 @@ class LiveDetectionController extends ChangeNotifier {
   StreamSubscription<dynamic>? subscription;
 
   Timer? responseTimeout;
+
+  /// A server reply older than SafetyService.maxFrameGap (1.5 s) is dropped
+  /// as stale anyway, so a server this late gives no warnings while local
+  /// detection would: switch to it instead of waiting 10 s.
+  static const serverReplyTimeout = Duration(seconds: 3);
+
+  /// The first reply on a connection may include the server's model warm-up.
+  static const firstServerReplyTimeout = Duration(seconds: 10);
+  bool _serverAnswered = false;
 
   final _encoder = FrameEncoder();
   final DetectionModeManager _modeManager = DetectionModeManager();
@@ -369,8 +386,10 @@ class LiveDetectionController extends ChangeNotifier {
         ),
         primaryEnabled: () => cloudDescription,
         secondaryAvailable: () => !_offlineOnly && _lan.available,
-        // The website gives Claude 25 s; past that the LAN model answers.
+        // The website gives Claude 25 s. Qwen answers a warm request in about
+        // 2.5 s, so after 5 s of silence it races Claude; the first wins.
         primaryTimeout: const Duration(seconds: 30),
+        hedgeAfter: const Duration(seconds: 5),
       ),
       secondary: OfflineOcrBackend(),
       primaryEnabled: () => _vlmReachable,
@@ -396,6 +415,7 @@ class LiveDetectionController extends ChangeNotifier {
         cameraController?.description.sensorOrientation ?? 90,
     activeTask: () => _vlm.activeTask,
     busBox: () => _freshBox('Bus'),
+    objects: () => ObjectHint.summarize(_safetyTts.confirmedObjects()),
   );
   String _vlmCameraMessage = '';
 
@@ -460,6 +480,7 @@ class LiveDetectionController extends ChangeNotifier {
         imageHeight: imageHeight,
         tilt: _compass.tilt,
         verticalFov: _verticalFov ?? 66,
+        serverModel: _detectionsFromServer,
       );
     } finally {
       _compass.release(owner);
@@ -469,6 +490,7 @@ class LiveDetectionController extends ChangeNotifier {
   /// Nearest-place search and spoken walking guidance (2GIS + GPS).
   late final NavigationAssistant _navigation = NavigationAssistant(
     compass: _compass,
+    onGuidingChanged: (_) => _syncScreenAwake(),
     speak: (text) async {
       if (!_alive) return;
       lastVoiceReply = text;
@@ -501,6 +523,9 @@ class LiveDetectionController extends ChangeNotifier {
   String lastSafetyWarning = '';
 
   List<Detection> detections = const [];
+
+  /// [detections] came from the LAN server model, not the on-device one.
+  bool _detectionsFromServer = false;
 
   int imageWidth = 0;
   int imageHeight = 0;
@@ -932,6 +957,7 @@ class LiveDetectionController extends ChangeNotifier {
     _localYolo.cancelPending();
     waitingForResponse = false;
     lastResult = null;
+    _serverAnswered = false;
     _modeManager.setConnected();
     socket = channel;
     subscription = channel.stream.listen(
@@ -1184,6 +1210,7 @@ class LiveDetectionController extends ChangeNotifier {
       lastResult = now;
       _update(() {
         detections = Detection.parseAll(result.detections);
+        _detectionsFromServer = false;
         imageWidth = result.imageWidth;
         imageHeight = result.imageHeight;
         processingMs = result.processingMs;
@@ -1244,11 +1271,14 @@ class LiveDetectionController extends ChangeNotifier {
 
       responseTimeout?.cancel();
 
-      responseTimeout = Timer(const Duration(seconds: 10), () {
-        if (running) {
-          unawaited(_switchToOffline('Сервер не ответил вовремя'));
-        }
-      });
+      responseTimeout = Timer(
+        _serverAnswered ? serverReplyTimeout : firstServerReplyTimeout,
+        () {
+          if (running) {
+            unawaited(_switchToOffline('Сервер не ответил вовремя'));
+          }
+        },
+      );
     } catch (error) {
       if (session != _session) return;
       debugPrint('Frame processing error: $error');
@@ -1275,6 +1305,7 @@ class LiveDetectionController extends ChangeNotifier {
           // release the reply timeout; finally lets the next frame go.
           responseTimeout?.cancel();
           responseTimeout = null;
+          _serverAnswered = true;
           _serverFrameErrors++;
           debugPrint('Server frame error: ${data['error']}');
           _beta.metric('server_frame_errors', _serverFrameErrors.toDouble());
@@ -1285,6 +1316,7 @@ class LiveDetectionController extends ChangeNotifier {
 
       responseTimeout?.cancel();
       responseTimeout = null;
+      _serverAnswered = true;
 
       final frameDetections = data['detections'] as List<dynamic>? ?? [];
       final frameWidth = (data['image_width'] as num?)?.toInt() ?? 0;
@@ -1297,6 +1329,7 @@ class LiveDetectionController extends ChangeNotifier {
         imageHeight: frameHeight,
         allowReliableDepth: data['depth_enabled'] == true,
         frameAgeMs: _frameRoundTrip.elapsedMicroseconds / 1000,
+        serverModel: true,
       );
       _performance.yoloResult();
       _onDetectionResult(alerts);
@@ -1335,6 +1368,7 @@ class LiveDetectionController extends ChangeNotifier {
 
       _update(() {
         detections = Detection.parseAll(frameDetections);
+        _detectionsFromServer = true;
 
         lastSafetyWarning = currentWarning;
 
@@ -1830,6 +1864,7 @@ class LiveDetectionController extends ChangeNotifier {
     unawaited(_navigation.dispose());
     ++_session;
     running = false;
+    _screenAwake.set(false);
 
     responseTimeout?.cancel();
 

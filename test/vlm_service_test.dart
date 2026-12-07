@@ -67,6 +67,32 @@ void main() {
   });
   tearDown(() => service.dispose());
 
+  test('the safe part of a partly unsafe answer is spoken', () async {
+    final unsafe = _UnsafeBackend(
+      'На снимке слева виден стул. Путь впереди свободен. До стула 2 метра.',
+    );
+    final other = VlmService(
+      backend: unsafe,
+      capture: () async => frame,
+      clock: () => now,
+      speak: (text, owner, isCurrent) async => spoken.add(text),
+      cancelSpeech: cancelled.add,
+    );
+    expect(await other.describe(), 'На снимке слева виден стул.');
+    expect(spoken, ['На снимке слева виден стул.']);
+    expect(other.lastMeasurement!['filtered_sentences'], 2);
+    final refused = VlmService(
+      backend: _UnsafeBackend('Идите прямо. Путь свободен.'),
+      capture: () async => frame,
+      clock: () => now,
+      speak: (text, owner, isCurrent) async => spoken.add(text),
+      cancelSpeech: cancelled.add,
+    );
+    expect(await refused.describe(), isNull);
+    expect(spoken.last, 'Подробное описание сейчас недоступно');
+    other.dispose();
+    refused.dispose();
+  });
   test('dispose closes backend exactly once', () {
     service.dispose();
     service.dispose();
@@ -290,4 +316,11 @@ void main() {
       tracked.dispose();
     },
   );
+}
+
+class _UnsafeBackend extends FakeVlmBackend {
+  _UnsafeBackend(this.text);
+  final String text;
+  @override
+  Map<String, dynamic> response() => {...super.response(), 'description': text};
 }

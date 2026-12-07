@@ -41,7 +41,7 @@ void main() {
         find.text('Введите код, который показывает сервер'),
         findsOneWidget,
       );
-      await tester.enterText(code, 'abcd-efgh');
+      await tester.enterText(code, 'abcd-efgh-jklm');
       await tester.enterText(address, '8.8.8.8:8000');
       await tester.tap(find.text('Подключить'));
       await tester.pump();
@@ -49,7 +49,7 @@ void main() {
       await tester.enterText(address, '192.168.1.6:8000');
       await tester.tap(find.text('Подключить'));
       await tester.pumpAndSettle();
-      expect(result, (code: 'abcd-efgh', address: '192.168.1.6:8000'));
+      expect(result, (code: 'abcd-efgh-jklm', address: '192.168.1.6:8000'));
       expect(tester.takeException(), isNull);
     },
   );

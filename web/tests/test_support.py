@@ -2,7 +2,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from core.context_processors import project
+from core.context_processors import kaspi_transfer, project
 
 
 class DonationURLTests(SimpleTestCase):
@@ -43,7 +43,7 @@ class SupportBlockTests(TestCase):
         self.assertContains(response, 'href="/#project-support"')
         self.assertContains(response, "Поддержать AI Navigation Assistant")
         self.assertContains(response, "Все функции AI Navigation Assistant остаются бесплатными.")
-        self.assertContains(response, "добровольное пожертвование через DonationAlerts")
+        self.assertContains(response, "добровольное пожертвование удобным способом ниже")
         self.assertContains(response, '<button class="btn btn-primary" type="button" disabled '
                             'aria-describedby="donation-details">Поддержать проект</button>', html=True)
         self.assertNotContains(response, 'href="https://www.donationalerts.com')
@@ -64,3 +64,51 @@ class SupportBlockTests(TestCase):
         response = self.client.get(reverse("landing"))
         self.assertContains(response, "Ссылка для поддержки через DonationAlerts скоро появится.")
         self.assertNotContains(response, "https://example.com")
+
+
+KASPI = dict(KASPI_TRANSFER_PHONE="8 (707) 123-45-67", KASPI_TRANSFER_NAME="  Айгерим   Б. ")
+
+
+class KaspiTransferTests(TestCase):
+    def transfer(self, phone, name="Айгерим Б."):
+        with override_settings(KASPI_TRANSFER_PHONE=phone, KASPI_TRANSFER_NAME=name):
+            return kaspi_transfer()
+
+    def test_kazakhstan_numbers_are_normalized(self):
+        for phone in ("+7 707 123 45 67", "+77071234567", "87071234567", "8 (707) 123-45-67",
+                      "7071234567", "77071234567"):
+            with self.subTest(phone=phone):
+                self.assertEqual(self.transfer(phone),
+                                 {"phone": "+7 707 123 45 67", "copy": "+77071234567", "name": "Айгерим Б."})
+
+    def test_other_numbers_or_a_missing_name_disable_the_block(self):
+        for phone in ("", "+1 707 123 4567", "+7 607 123 45 67", "8 707 123 45 6", "+77071234567 ext 1",
+                      "javascript:alert(1)"):
+            with self.subTest(phone=phone):
+                self.assertIsNone(self.transfer(phone))
+        self.assertIsNone(self.transfer("+77071234567", name="   "))
+
+    @override_settings(**KASPI)
+    def test_support_page_shows_number_name_and_copy_button(self):
+        for name in ("landing", "support"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, "Kaspi · перевод по номеру")
+                self.assertContains(response, "+7 707 123 45 67")
+                self.assertContains(response, "<strong>Айгерим Б.</strong>", html=True)
+                self.assertContains(response, 'data-copy="+77071234567"')
+                # Honest about what the site can and cannot see.
+                self.assertContains(response, "сайт его не видит и не подтверждает")
+
+    @override_settings(KASPI_TRANSFER_PHONE="", KASPI_TRANSFER_NAME="")
+    def test_block_is_absent_until_configured(self):
+        response = self.client.get(reverse("support"))
+        self.assertNotContains(response, "Kaspi")
+        self.assertNotContains(response, "data-copy")
+
+    @override_settings(KASPI_TRANSFER_PHONE="+77071234567", KASPI_TRANSFER_NAME='<script>x</script>"')
+    def test_recipient_name_is_escaped(self):
+        response = self.client.get(reverse("support"))
+        self.assertNotContains(response, "<script>x</script>")
+        self.assertContains(response, "&lt;script&gt;x&lt;/script&gt;&quot;")
+

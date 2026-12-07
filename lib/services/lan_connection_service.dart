@@ -309,7 +309,7 @@ class LanConnectionService extends ChangeNotifier {
     final normalized = code == null ? null : normalizePairingCode(code);
     if (code != null && normalized == null) {
       throw const FormatException(
-        'Код сопряжения — 8 букв и цифр, например ABCD-EFGH',
+        'Код сопряжения — 12 букв и цифр, например ABCD-EFGH-JKLM',
       );
     }
     final manual = address == null || address.trim().isEmpty

@@ -38,7 +38,7 @@ class _LanSettingsDialogState extends State<LanSettingsDialog> {
     if (code.isEmpty && !widget.paired) {
       codeError = 'Введите код, который показывает сервер';
     } else if (code.isNotEmpty && normalizePairingCode(code) == null) {
-      codeError = '8 букв и цифр, например ABCD-EFGH';
+      codeError = '12 букв и цифр, например ABCD-EFGH-JKLM';
     }
     if (address.isNotEmpty) {
       try {
@@ -83,7 +83,7 @@ class _LanSettingsDialogState extends State<LanSettingsDialog> {
               labelText: 'Код сопряжения',
               hintText: widget.paired
                   ? 'Сохранён. Введите новый, чтобы заменить'
-                  : 'ABCD-EFGH',
+                  : 'ABCD-EFGH-JKLM',
               errorText: _codeError,
             ),
           ),

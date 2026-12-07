@@ -5,8 +5,9 @@ enum WatchdogEvent { stalled, stillStalled, recovered }
 /// Says out loud when detection silently stops producing results
 /// (hung inference, camera stream stopped, thermal throttling).
 ///
-/// The WebSocket path already falls back to offline after 10 s without a
-/// reply; this covers every mode, including a hung on-device model.
+/// The WebSocket path already falls back to offline after 3 s without a
+/// reply (10 s for a connection's first frame) and a hung on-device model is
+/// restarted after 30 s; this says so out loud in every mode meanwhile.
 class DetectionWatchdog {
   DetectionWatchdog({
     required this.onEvent,

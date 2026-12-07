@@ -67,7 +67,9 @@ class NotConfiguredTests(TestCase):
         for name in ("landing", "support"):
             response = self.client.get(reverse(name))
             self.assertContains(response, 'href="https://www.donationalerts.com/r/project_owner"')
-            self.assertContains(response, "Оплата картой через FreedomPay скоро появится.")
+            # No card block and no promise of one until a provider is configured.
+            self.assertNotContains(response, "FreedomPay")
+            self.assertNotContains(response, "Пожертвовать картой")
             self.assertNotContains(response, 'name="amount"')
         response = self.client.post(reverse("donations:freedompay_start"), {"amount": "1000"})
         self.assertRedirects(response, reverse("support") + "#project-support", fetch_redirect_response=False)
