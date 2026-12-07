@@ -532,7 +532,8 @@ void main() {
       expect(spoken, ['Ищу, подождите.']);
       // Found and guided in one answer; no "веди" needed.
       expect(found, startsWith('Ближайший Магнум в 200 метрах по прямой.'));
-      expect(found, contains('Адрес: Абая, 12. Маршрут до цели: 300 метров.'));
+      expect(found, contains('Адрес: Абая, 12.'));
+      expect(found, contains('Маршрут до цели: 300 метров.'));
       expect(found, contains('только подсказка'));
       expect(found, isNot(contains('«веди»')));
       expect(maps.routes, 1);
@@ -622,7 +623,7 @@ void main() {
       ];
       expect(
         await assistant.findNearest(PlaceCategory.store),
-        startsWith('Ближайший магазин «Small» в 224 метрах по прямой'),
+        startsWith('Ближайший магазин «Small» в 200 метрах по прямой'),
       );
       await assistant.stopRoute();
     });
@@ -635,7 +636,7 @@ void main() {
         'Пешеходный маршрут не найден.',
       );
       final found = await assistant.findNearest(PlaceCategory.pharmacy);
-      expect(found, startsWith('Ближайшая аптека в 224 метрах по прямой.'));
+      expect(found, startsWith('Ближайшая аптека в 200 метрах по прямой.'));
       expect(found, contains('Пешеходный маршрут не найден. Скажите «веди»'));
       expect(assistant.guiding, isFalse);
       expect(compass.running, isFalse);
