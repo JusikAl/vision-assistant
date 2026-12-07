@@ -20,6 +20,8 @@ os.environ["DEPTH_ENABLED"] = "false"  # never load the real depth model here
 import server  # noqa: E402
 from depth_stabilizer import DepthStabilizer  # noqa: E402
 
+server.load_models()  # the app lifespan does this on a real start
+
 
 class FakeDepth:
     device = "cpu"
@@ -65,6 +67,20 @@ def test_cuda_error_keeps_yolo_and_safety(frame, depth):
     assert all(d["distance_m"] is None for d in result["detections"])
     assert result["depth_ms"] is None
     assert result["safety_alerts"]  # visual-only safety still works
+
+
+def test_live_stream_skips_server_safety_alerts(frame, depth):
+    # The app builds warnings itself; the WebSocket path does not compute them.
+    result = run(server.analyze(frame, with_safety=False))
+    assert result["detections"]
+    assert result["safety_alerts"] == []
+
+
+def test_warm_up_runs_yolo_and_depth(depth):
+    server.warm_up_models()
+    assert depth.calls == 1
+    depth.fail = True
+    server.warm_up_models()  # a failing depth model only logs
 
 
 def test_missing_depth_model_gives_no_distances(frame, monkeypatch):

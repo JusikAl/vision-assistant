@@ -4,10 +4,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
-import 'package:yolo_live_detection/services/yolo_postprocessor.dart';
-import 'package:yolo_live_detection/services/yolo_preprocessor.dart';
+import 'package:navisense/services/safety_tts_service.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
+import 'package:navisense/services/yolo_postprocessor.dart';
+import 'package:navisense/services/yolo_preprocessor.dart';
 
 import 'safety_tts_service_test.dart' show FakeTts;
 
@@ -103,6 +103,44 @@ void main() {
     expect(speech.state, SafetyTtsState.idle);
     expect(events.where((e) => e['event'] == 'TTS_COMPLETED'), hasLength(1));
     expect(engine.stops, 0);
+  });
+
+  scenario('approaching person is announced again within its cooldown', (
+    tester,
+  ) async {
+    Map<String, Object> grown(double size) => {
+      'class_id': 3,
+      'class_name': 'Person',
+      'confidence': .9,
+      'bbox': [50 - size / 2, 90 - size * 2, 50 + size / 2, 90],
+    };
+    confirm([grown(10)]);
+    await tester.pump();
+    expect(engine.spoken, ['Впереди человек']);
+    engine.complete();
+    await tester.pump();
+    // Same size: cooldown holds, nothing is repeated.
+    for (var i = 0; i < 3; i++) {
+      advance(300);
+      frame([grown(10)]);
+    }
+    await tester.pump();
+    expect(engine.spoken, ['Впереди человек']);
+    // The box grows steadily: one more, short announcement.
+    for (final size in const <double>[11, 12.5, 14, 15.5, 17]) {
+      advance(300);
+      frame([grown(size)]);
+      await tester.pump();
+    }
+    expect(engine.spoken, ['Впереди человек', 'Впереди человек, приближается']);
+    engine.complete();
+    await tester.pump();
+    for (final size in const <double>[18, 19, 20]) {
+      advance(300);
+      frame([grown(size)]);
+      await tester.pump();
+    }
+    expect(engine.spoken, hasLength(2));
   });
 
   scenario('2 and 15 new central track bypasses another person cooldown', (
@@ -390,7 +428,7 @@ void main() {
   scenario('17 low confidence and untrusted depth cannot issue P0', (
     tester,
   ) async {
-    expect(confirm([metric(person(confidence: .3))], depth: true), isEmpty);
+    expect(confirm([metric(person(confidence: .2))], depth: true), isEmpty);
     expect(confirm([person()]).single.priority, 3);
     expect(events.any((e) => e['reason'] == 'LOW_CONFIDENCE'), isTrue);
     await tester.pump();

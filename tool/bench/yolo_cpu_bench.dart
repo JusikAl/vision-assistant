@@ -9,15 +9,19 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:yolo_live_detection/services/yolo_postprocessor.dart';
-import 'package:yolo_live_detection/services/yolo_preprocessor.dart';
+import 'package:navisense/services/yolo_postprocessor.dart';
+import 'package:navisense/services/yolo_preprocessor.dart';
 
 import 'yolo_reference.dart';
 
 double median(List<double> v) => (List.of(v)..sort())[v.length ~/ 2];
 double p95(List<double> v) => (List.of(v)..sort())[(v.length * .95).floor()];
 
-Map<String, double> time(void Function() body, {int warmup = 30, int runs = 300}) {
+Map<String, double> time(
+  void Function() body, {
+  int warmup = 30,
+  int runs = 300,
+}) {
   for (var i = 0; i < warmup; i++) {
     body();
   }
@@ -48,24 +52,55 @@ void main() {
     output[i] = i < 4 * n ? rng.nextDouble() : rng.nextDouble() * .3;
   }
   for (var k = 0; k < 60; k++) {
-    output[(4 + rng.nextInt(25)) * n + rng.nextInt(n)] = .3 + rng.nextDouble() * .6;
+    output[(4 + rng.nextInt(25)) * n + rng.nextInt(n)] =
+        .3 + rng.nextDouble() * .6;
   }
   const shape = [1, YoloPostprocessor.channels, n];
-  final geometry = prepareYoloInputFromNv21(nv21: nv21, width: w, height: h,
-      rowStride: w, rotation: 90, nhwc: true);
-  final detections = YoloPostprocessor.decodeFromFloat32(output, shape, geometry).length;
+  final geometry = prepareYoloInputFromNv21(
+    nv21: nv21,
+    width: w,
+    height: h,
+    rowStride: w,
+    rotation: 90,
+    nhwc: true,
+  );
+  final detections = YoloPostprocessor.decodeFromFloat32(
+    output,
+    shape,
+    geometry,
+  ).length;
 
   final report = <String, Object>{
     'frame': '${w}x$h NV21, rotation 90, NHWC 320x320 (offline camera path)',
     'detections_in_synthetic_output': detections,
-    'preprocess_reference': time(() => referencePrepareNv21(nv21: nv21, width: w,
-        height: h, rowStride: w, rotation: 90, nhwc: true, outputBuffer: buffer)),
-    'preprocess_optimised': time(() => prepareYoloInputFromNv21(nv21: nv21, width: w,
-        height: h, rowStride: w, rotation: 90, nhwc: true, outputBuffer: buffer)),
-    'postprocess_reference': time(() =>
-        ReferencePostprocessor.decodeFromFloat32(output, shape, geometry)),
-    'postprocess_optimised': time(() =>
-        YoloPostprocessor.decodeFromFloat32(output, shape, geometry)),
+    'preprocess_reference': time(
+      () => referencePrepareNv21(
+        nv21: nv21,
+        width: w,
+        height: h,
+        rowStride: w,
+        rotation: 90,
+        nhwc: true,
+        outputBuffer: buffer,
+      ),
+    ),
+    'preprocess_optimised': time(
+      () => prepareYoloInputFromNv21(
+        nv21: nv21,
+        width: w,
+        height: h,
+        rowStride: w,
+        rotation: 90,
+        nhwc: true,
+        outputBuffer: buffer,
+      ),
+    ),
+    'postprocess_reference': time(
+      () => ReferencePostprocessor.decodeFromFloat32(output, shape, geometry),
+    ),
+    'postprocess_optimised': time(
+      () => YoloPostprocessor.decodeFromFloat32(output, shape, geometry),
+    ),
   };
   final text = const JsonEncoder.withIndent(' ').convert(report);
   stdout.writeln(text);

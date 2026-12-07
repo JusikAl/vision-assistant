@@ -1,8 +1,21 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/detection_watchdog.dart';
+import 'package:navisense/services/detection_watchdog.dart';
+import 'package:navisense/services/live_detection_controller.dart';
+import 'package:navisense/services/safety_service.dart';
 
 void main() {
+  test('server timeout falls back before the stall warning', () {
+    // Late replies are already stale for SafetyService; offline detection
+    // should take over before the user hears that detection stopped.
+    final stallAfter = DetectionWatchdog(onEvent: (_) {}).stallAfter;
+    expect(
+      LiveDetectionController.serverReplyTimeout,
+      greaterThan(SafetyService.maxFrameGap),
+    );
+    expect(LiveDetectionController.serverReplyTimeout, lessThan(stallAfter));
+  });
+
   test('reports a stall once, reminds, and reports recovery', () {
     fakeAsync((async) {
       final events = <WatchdogEvent>[];

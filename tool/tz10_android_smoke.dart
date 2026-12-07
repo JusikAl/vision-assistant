@@ -7,13 +7,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:yolo_live_detection/pages/live_camera_page.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
-import 'package:yolo_live_detection/services/vlm_service.dart';
+import 'package:navisense/pages/live_camera_page.dart';
+import 'package:navisense/services/safety_tts_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final key = GlobalKey();
+  final key = GlobalKey<LiveCameraPageState>();
   runApp(
     MaterialApp(
       locale: const Locale('ru'),
@@ -45,7 +44,7 @@ Map<String, dynamic> stats(List<double> samples) {
   };
 }
 
-Future<void> run(GlobalKey key) async {
+Future<void> run(GlobalKey<LiveCameraPageState> key) async {
   final report = <String, dynamic>{
     'synthetic_speech_evidence': true,
     'camera_metrics_source':
@@ -55,7 +54,7 @@ Future<void> run(GlobalKey key) async {
   const root = '/storage/emulated/0/Android/data/kz.navisense.app/files/tz10';
   try {
     await until(() => key.currentState != null);
-    final dynamic page = key.currentState;
+    final page = key.currentState!;
     await until(() => page.controller?.value.isInitialized == true);
     await until(() => page.diagnosticWake.isListening == true);
     final SafetyTtsService speech = page.diagnosticSpeech;
@@ -71,8 +70,8 @@ Future<void> run(GlobalKey key) async {
         final DateTime? result = page.lastResult;
         if (result != null && result != previous) {
           previous = result;
-          camera.add(page.cameraToResultMs as double);
-          inference.add(page.yoloMs as double);
+          camera.add(page.cameraToResultMs);
+          inference.add(page.yoloMs);
         }
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
@@ -146,17 +145,17 @@ Future<void> run(GlobalKey key) async {
     DateTime? lastFrame;
     while (!finished) {
       final DateTime? frame = page.lastResult;
-      final stage = (page.diagnosticVlm as VlmService).state.name;
+      final stage = page.diagnosticVlm.state.name;
       if (frame != null && frame != lastFrame) {
         lastFrame = frame;
-        duringVlm.putIfAbsent(stage, () => []).add(page.yoloMs as double);
+        duringVlm.putIfAbsent(stage, () => []).add(page.yoloMs);
         vlmWindows.putIfAbsent(stage, () => []).add(frame);
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     await pending;
     report['vlm'] = {
-      'state': (page.diagnosticVlm as VlmService).state.name,
+      'state': page.diagnosticVlm.state.name,
       'duplicate_rejected': duplicate == null,
       'camera_continued': page.running == true && page.lastResult != before,
       'camera_during_vlm': {

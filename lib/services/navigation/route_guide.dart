@@ -47,6 +47,11 @@ class GuideUpdate {
 
 /// Turn-by-turn voice guidance over a walking route. Pure logic: positions in,
 /// phrases out. GPS error is 5–15 m, so the last meters are left to the camera.
+///
+/// Progress is measured along the route line, not by straight-line distance
+/// to the maneuver points: on a route that doubles back (around a fence, to
+/// an underpass) a later turn can be nearer in a straight line than the next
+/// one, and must not be announced first.
 class RouteGuide {
   RouteGuide({
     required this.route,
@@ -57,7 +62,21 @@ class RouteGuide {
     this.offRouteMeters = 40,
     this.arrivalRadius = 20,
     this.maxAccuracy = 50,
-  });
+  }) : _cumulative = cumulativeDistances(route.path) {
+    _stepAlong = [
+      for (final step in route.steps)
+        step.pathIndex != null &&
+                step.pathIndex! >= 0 &&
+                step.pathIndex! < _cumulative.length
+            ? _cumulative[step.pathIndex!]
+            : projectOntoPolyline(
+                    step.location,
+                    route.path,
+                    _cumulative,
+                  )?.along ??
+                  0,
+    ];
+  }
 
   final WalkingRoute route;
   final LatLng destination;
@@ -67,6 +86,18 @@ class RouteGuide {
       offRouteMeters,
       arrivalRadius,
       maxAccuracy;
+
+  /// Meters along [WalkingRoute.path] at each point, and at each step.
+  final List<double> _cumulative;
+  late final List<double> _stepAlong;
+
+  /// How far along the route the user is, meters.
+  double _progress = 0;
+
+  /// The match window around [_progress]: a little back (GPS jitter, a step
+  /// back) and far enough ahead for a GPS gap, but not onto a leg that
+  /// passes nearby much later.
+  static const _windowBack = 40.0, _windowAhead = 120.0;
 
   /// Step 0 is the departure; it is spoken when the route starts.
   int _next = 1;
@@ -112,17 +143,17 @@ class RouteGuide {
       return const GuideUpdate(GuideEvent.none);
     }
     _offRouteFixes = 0;
+    _progress = _alongRoute(here, fix);
 
-    // Skip maneuvers the user has already passed (closer to a later one).
-    while (_next + 1 < route.steps.length &&
-        distanceMeters(here, route.steps[_next + 1].location) <
-            distanceMeters(here, route.steps[_next].location) &&
-        distanceMeters(here, route.steps[_next].location) > preAnnounceRadius) {
+    // A maneuver passed long ago (a GPS gap) is skipped silently; one passed
+    // just now is still spoken: the user may need to turn back to it.
+    while (_next < route.steps.length &&
+        _stepAlong[_next] < _progress - preAnnounceRadius) {
       _next++;
     }
     if (_next >= route.steps.length) return const GuideUpdate(GuideEvent.none);
     final step = route.steps[_next];
-    final toStep = distanceMeters(here, step.location);
+    final toStep = _stepAlong[_next] - _progress;
     if (toStep <= maneuverRadius) {
       _next++;
       if (_usable(step.instruction)) {
@@ -140,6 +171,30 @@ class RouteGuide {
   }
 
   double _slack(LocationFix fix) => fix.accuracy.clamp(0, 20).toDouble();
+
+  /// Whether [fix] is near the route line (inaccurate fixes count as near:
+  /// they cannot show that the user left it).
+  bool isOnRoute(LocationFix fix) =>
+      fix.accuracy > maxAccuracy ||
+      distanceToPolyline(fix.position, route.path) <=
+          offRouteMeters + _slack(fix);
+
+  /// Progress of [here]: the nearest route point near the last progress, or,
+  /// when the user is not near that part (a long GPS gap), anywhere.
+  double _alongRoute(LatLng here, LocationFix fix) {
+    final near = projectOntoPolyline(
+      here,
+      route.path,
+      _cumulative,
+      minAlong: _progress - _windowBack,
+      maxAlong: _progress + _windowAhead,
+    );
+    if (near != null && near.distance <= offRouteMeters + _slack(fix)) {
+      return near.along;
+    }
+    return projectOntoPolyline(here, route.path, _cumulative)?.along ??
+        _progress;
+  }
 
   static bool _usable(String instruction) {
     final text = instruction.trim().toLowerCase();

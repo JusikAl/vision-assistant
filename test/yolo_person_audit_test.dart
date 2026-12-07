@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/yolo_postprocessor.dart';
-import 'package:yolo_live_detection/services/yolo_preprocessor.dart';
+import 'package:navisense/services/yolo_postprocessor.dart';
+import 'package:navisense/services/yolo_preprocessor.dart';
 
 void main() {
   final geometry = PreparedYoloInput(

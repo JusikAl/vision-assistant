@@ -1,4 +1,9 @@
-"""Bounded LAN discovery: one UDP query, no subnet scan, no external service."""
+"""Bounded LAN discovery: one UDP query, no subnet scan, no external service.
+
+Replies are signed with the pairing code (pairing.py), so a phone accepts the
+address and TLS pin only from the server the user paired with. Without a
+pairing code or a TLS certificate the server stays silent.
+"""
 import asyncio
 import ipaddress
 import json
@@ -7,6 +12,8 @@ import os
 import re
 import time
 
+import pairing
+
 TLS_FINGERPRINT = re.compile(r"[a-f0-9]{64}")
 
 
@@ -14,6 +21,7 @@ class DiscoveryProtocol(asyncio.DatagramProtocol):
     def __init__(self, settings, port):
         self.networks = [ipaddress.ip_network(n.strip(), strict=False) for n in settings.allowed_networks.split(",")]
         self.port = port
+        self.code = getattr(settings, "pairing_code", "")
         self.last_reply = {}  # bounded per-source rate limit
 
     def connection_made(self, transport):
@@ -21,6 +29,9 @@ class DiscoveryProtocol(asyncio.DatagramProtocol):
 
     def datagram_received(self, data, address):
         if len(data) > 100 or not re.fullmatch(rb"NAVI_VLM_DISCOVER [a-f0-9]{32}", data):
+            return
+        tls = os.getenv("VLM_TLS_SHA256", "").strip().lower()
+        if not self.code or not TLS_FINGERPRINT.fullmatch(tls):
             return
         host = ipaddress.ip_address(address[0])
         if not any(host in network for network in self.networks):
@@ -31,11 +42,10 @@ class DiscoveryProtocol(asyncio.DatagramProtocol):
         if len(self.last_reply) >= 256:
             self.last_reply.clear()
         self.last_reply[address[0]] = now
-        reply = {"service": "navi-vlm-v1", "port": self.port, "nonce": data.decode().split()[1]}
-        # Pin for the phone: it then accepts only this certificate (see tls_cert.py).
-        tls = os.getenv("VLM_TLS_SHA256", "").strip().lower()
-        if TLS_FINGERPRINT.fullmatch(tls):
-            reply["tls_sha256"] = tls
+        nonce = data.decode().split()[1]
+        # The phone pins tls_sha256 (tls_cert.py) only if auth matches its code.
+        reply = {"service": "navi-vlm-v2", "port": self.port, "nonce": nonce, "tls_sha256": tls,
+                 "auth": pairing.discovery_signature(self.code, nonce, self.port, tls)}
         self.transport.sendto(json.dumps(reply).encode(), address)
 
 

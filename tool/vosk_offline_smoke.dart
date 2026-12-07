@@ -8,10 +8,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/pages/live_camera_page.dart';
-import 'package:yolo_live_detection/services/vosk_service.dart';
-import 'package:yolo_live_detection/services/voice_command_router.dart';
-import 'package:yolo_live_detection/services/voice_command_parser.dart';
+import 'package:navisense/pages/live_camera_page.dart';
+import 'package:navisense/services/vosk_service.dart';
+import 'package:navisense/services/voice_command_router.dart';
+import 'package:navisense/services/voice_command_parser.dart';
 
 void emit(String type, Object data) =>
     debugPrint('VOSK TEST $type ${jsonEncode(data)}');
@@ -40,7 +40,7 @@ class AcceptanceRunner extends StatefulWidget {
 }
 
 class _AcceptanceRunnerState extends State<AcceptanceRunner> {
-  final cameraKey = GlobalKey();
+  final cameraKey = GlobalKey<LiveCameraPageState>();
   final rows = <Map<String, dynamic>>[];
   int trial = 0;
   bool busy = false, silenceBatch = false, prepared = false;
@@ -79,16 +79,15 @@ class _AcceptanceRunnerState extends State<AcceptanceRunner> {
       : trial < 60
       ? negatives[trial - 40]
       : '(тишина)';
-  dynamic get camera => cameraKey.currentState;
-  VoskService get voice => camera.diagnosticVosk as VoskService;
+  LiveCameraPageState? get cameraState => cameraKey.currentState;
+  LiveCameraPageState get camera => cameraKey.currentState!;
+  VoskService get voice => camera.diagnosticVosk;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await waitFor(
-        () => camera != null && camera.controller?.value.isInitialized == true,
-      );
+      await waitFor(() => cameraState?.controller?.value.isInitialized == true);
       await voice.initialize();
       final previous = voice.onStateChanged;
       voice.onStateChanged = (value) {
@@ -135,7 +134,7 @@ class _AcceptanceRunnerState extends State<AcceptanceRunner> {
       final raw = identical(before, measurement) ? null : measurement;
       final action = identical(beforeAction, camera.lastVoiceAction)
           ? null
-          : camera.lastVoiceAction as Map<String, dynamic>?;
+          : camera.lastVoiceAction;
       final expectedCommand =
           VoiceCommandRouter.phrases[VoiceCommandParser.normalize(phrase)] ??
           VoiceCommand.unknown;
@@ -277,13 +276,13 @@ class _AcceptanceRunnerState extends State<AcceptanceRunner> {
             .invokeMapMethod<String, dynamic>('snapshot');
         final job = active ? microphoneLoad() : Future<void>.value();
         final latencies = <double>[];
-        DateTime? previous = camera.lastResult as DateTime?;
+        DateTime? previous = camera.lastResult;
         final watch = Stopwatch()..start();
         while (watch.elapsed < const Duration(seconds: 20)) {
-          final current = camera.lastResult as DateTime?;
+          final current = camera.lastResult;
           if (current != null && current != previous) {
             previous = current;
-            latencies.add(camera.cameraToResultMs as double);
+            latencies.add(camera.cameraToResultMs);
           }
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }

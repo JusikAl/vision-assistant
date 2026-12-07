@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/haptic_alert_service.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
-import 'package:yolo_live_detection/services/safety_service.dart';
+import 'package:navisense/services/haptic_alert_service.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
+import 'package:navisense/services/safety_service.dart';
 
 SafetyAlert alert(String key, WarningPriority priority) => SafetyAlert(
   key: key,

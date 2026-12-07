@@ -117,18 +117,35 @@ def freedompay_result(request):
     return HttpResponse(freedompay.reply_xml(script, status, description), content_type="application/xml")
 
 
-def refresh_status(donation):
-    """Ask get_status3 for still-open payments. Only a signed 'success' for exactly
-    this order confirms it; other statuses are recorded but never trusted as success."""
-    if (donation.status == Status.SUCCEEDED or not donation.provider_payment_id
-            or not freedompay.is_configured()
-            or (donation.status_checked_at and timezone.now() - donation.status_checked_at < STATUS_CHECK_INTERVAL)):
-        return
-    donation.status_checked_at = timezone.now()
+def _status_check_due(donation):
+    return not (donation.status == Status.SUCCEEDED or not donation.provider_payment_id
+                or not freedompay.is_configured()
+                or (donation.status_checked_at
+                    and timezone.now() - donation.status_checked_at < STATUS_CHECK_INTERVAL))
+
+
+def fetch_status(donation):
+    """Ask get_status3 about a still-open payment. Runs WITHOUT a row lock: the
+    HTTP call can take up to FREEDOMPAY_TIMEOUT_SECONDS and must not block the
+    Result URL notification for the same order. Returns the reply pairs, []
+    when the check failed, or None when no check is due."""
+    if not _status_check_due(donation):
+        return None
     try:
-        pairs = FreedomPayClient().get_status(donation.provider_payment_id)
+        return FreedomPayClient().get_status(donation.provider_payment_id)
     except FreedomPayError as exc:
         log.info("FreedomPay status check failed for %s: %s", donation.pk, exc)
+        return []
+
+
+def apply_status(donation, pairs):
+    """Record a fetch_status reply on the row locked by the caller. Only a signed
+    'success' for exactly this order confirms it; other statuses are recorded
+    but never trusted as success."""
+    if pairs is None or donation.status == Status.SUCCEEDED:
+        return
+    donation.status_checked_at = timezone.now()
+    if not pairs:
         donation.save(update_fields=["status_checked_at", "updated_at"])
         return
     payment_status = freedompay.first(pairs, "pg_payment_status")
@@ -139,26 +156,39 @@ def refresh_status(donation):
     donation.save()
 
 
+OPEN = {Status.CREATED, Status.PENDING}
+
+
+def _refresh(pk, update=None, open_only=False):
+    """fetch_status outside the transaction, then lock the row and apply it."""
+    snapshot = get_object_or_404(Donation, pk=pk)
+    pairs = None if open_only and snapshot.status not in OPEN else fetch_status(snapshot)
+    with transaction.atomic():
+        donation = get_object_or_404(Donation.objects.select_for_update(), pk=pk)
+        if not open_only or donation.status in OPEN:
+            apply_status(donation, pairs)
+        if update is not None:
+            update(donation)
+    return donation
+
+
 @require_GET
 def freedompay_return(request, pk, outcome):
     """Browser return from FreedomPay. It is not proof of payment: the status is
     taken from the signed notification or confirmed with get_status3."""
     if outcome not in {"success", "failure"}:
         raise Http404
-    with transaction.atomic():
-        donation = get_object_or_404(Donation.objects.select_for_update(), pk=pk)
-        refresh_status(donation)
-        if outcome == "failure" and donation.status in {Status.CREATED, Status.PENDING}:
+
+    def cancel_if_unpaid(donation):
+        if outcome == "failure" and donation.status in OPEN:
             donation.mark_unsuccessful(Status.CANCELED, "returned_without_payment")
             donation.save()
+
+    donation = _refresh(pk, cancel_if_unpaid)
     return redirect("donations:status", pk=donation.pk)
 
 
 @never_cache
 @require_GET
 def donation_status(request, pk):
-    with transaction.atomic():
-        donation = get_object_or_404(Donation.objects.select_for_update(), pk=pk)
-        if donation.status in {Status.CREATED, Status.PENDING}:
-            refresh_status(donation)
-    return render(request, "donations/status.html", {"donation": donation})
+    return render(request, "donations/status.html", {"donation": _refresh(pk, open_only=True)})

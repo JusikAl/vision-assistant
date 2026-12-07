@@ -28,6 +28,7 @@ not speak them or raise priority from them in either mode.
 import asyncio
 import logging
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -36,6 +37,8 @@ logger = logging.getLogger("uvicorn.error")
 
 DISTANCE_FIELDS = ("raw_distance_m", "calibrated_distance_m", "distance_m")
 MAX_SCENE_CHANGE = 0.35
+# How many recent depth times DepthStats keeps for its median.
+DEPTH_MS_KEPT = 1000
 
 
 def frame_signature(image):
@@ -70,7 +73,8 @@ class DepthStats:
     scene_changed: int = 0
     unmatched: int = 0
     max_pending: int = 0
-    depth_ms: list = field(default_factory=list)
+    # Recent depth times only: a connection can last for hours.
+    depth_ms: deque = field(default_factory=lambda: deque(maxlen=DEPTH_MS_KEPT))
 
     def snapshot(self):
         ms = sorted(self.depth_ms)

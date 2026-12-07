@@ -14,17 +14,14 @@ class AppConfig {
     return lanServer?.port ?? 8000;
   }
 
-  // HTTP
-  /// `https` when the server announced a pinned TLS certificate.
-  static bool get tls => lanServer?.scheme == 'https';
-
+  // The LAN server always uses pinned TLS (see TlsPins).
   static String get httpBaseUrl {
-    return '${tls ? 'https' : 'http'}://$serverHost:$serverPort';
+    return 'https://$serverHost:$serverPort';
   }
 
   // WebSocket
   static String get wsBaseUrl {
-    return '${tls ? 'wss' : 'ws'}://$serverHost:$serverPort';
+    return 'wss://$serverHost:$serverPort';
   }
 
   // YOLO + Depth

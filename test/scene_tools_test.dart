@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -5,22 +6,21 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:yolo_live_detection/services/cloud_vlm_backend.dart';
+import 'package:navisense/core/detection.dart';
+import 'package:navisense/services/cloud_access.dart';
+import 'package:navisense/services/cloud_vlm_backend.dart';
 import 'package:image/image.dart' as img;
-import 'package:yolo_live_detection/services/distance_estimator.dart';
-import 'package:yolo_live_detection/services/jpeg_crop.dart';
-import 'package:yolo_live_detection/services/offline_ocr_backend.dart';
-import 'package:yolo_live_detection/services/navigation/compass.dart';
-import 'package:yolo_live_detection/services/voice_command_handler.dart';
-import 'package:yolo_live_detection/services/voice_command_parser.dart';
-import 'package:yolo_live_detection/services/voice_command_router.dart';
-import 'package:yolo_live_detection/services/vlm_service.dart';
+import 'package:navisense/services/distance_estimator.dart';
+import 'package:navisense/services/jpeg_crop.dart';
+import 'package:navisense/services/offline_ocr_backend.dart';
+import 'package:navisense/services/navigation/compass.dart';
+import 'package:navisense/services/voice_command_handler.dart';
+import 'package:navisense/services/voice_command_parser.dart';
+import 'package:navisense/services/voice_command_router.dart';
+import 'package:navisense/services/vlm_service.dart';
 
-Map<String, dynamic> det(
-  String name,
-  List<double> box, {
-  double confidence = 0.9,
-}) => {'class_name': name, 'confidence': confidence, 'bbox': box};
+Detection det(String name, List<double> box, {double confidence = 0.9}) =>
+    Detection(className: name, confidence: confidence, box: box);
 
 const level = CameraTilt(pitch: 0, roll: 0);
 
@@ -79,7 +79,7 @@ void main() {
     });
 
     test('refuses without tilt, with roll or without objects', () {
-      String run(CameraTilt? tilt, List<dynamic> detections) =>
+      String run(CameraTilt? tilt, List<Detection> detections) =>
           estimator.describe(
             detections: detections,
             imageWidth: 1000,
@@ -98,8 +98,24 @@ void main() {
       expect(run(level, const []), contains('нет объектов'));
       expect(
         run(level, [
-          det('Person', [400, 100, 600, 750], confidence: 0.3),
+          det('Person', [400, 100, 600, 750], confidence: 0.2),
         ]),
+        contains('нет объектов'),
+      );
+      // A 0.4 person is enough on device, not from the untuned server model.
+      final unsure = [
+        det('Person', [400, 100, 600, 750], confidence: 0.4),
+      ];
+      expect(run(level, unsure), contains('Человек'));
+      expect(
+        estimator.describe(
+          detections: unsure,
+          imageWidth: 1000,
+          imageHeight: 1000,
+          tilt: level,
+          verticalFov: 66,
+          serverModel: true,
+        ),
         contains('нет объектов'),
       );
     });
@@ -143,30 +159,36 @@ void main() {
     });
   });
 
-  group('ClaudeVlmBackend', () {
+  group('CloudVlmBackend', () {
     final frame = VlmFrame(
       Uint8List.fromList([0xff, 0xd8, 1, 2, 0xff, 0xd9]),
       DateTime.utc(2026, 12, 2, 10),
     );
+    const key = 'navi_abcdefghijklmnopqrstuvwxyz012345';
+
+    Future<CloudAccess> cloud([String? saved = key]) async {
+      final access = CloudAccess(
+        baseUrl: 'https://navi.example/site',
+        store: MemoryCloudTokenStore(saved),
+      );
+      await access.load();
+      return access;
+    }
 
     http.Response reply(Map<String, dynamic> body, [int status = 200]) =>
         http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
-    test('sends the image and returns the description', () async {
-      late Map<String, dynamic> sent;
-      late Map<String, String> headers;
-      final backend = ClaudeVlmBackend(
-        const CloudVlmConfig(apiKey: 'test-key'),
+    test('sends the image to the website, never to Anthropic', () async {
+      late http.Request sent;
+      final backend = CloudVlmBackend(
+        await cloud(),
         client: MockClient((request) async {
-          sent = jsonDecode(request.body) as Map<String, dynamic>;
-          headers = request.headers;
+          sent = request;
           return reply({
+            'status': 'success',
+            'description': 'На снимке **тротуар**, слева дерево.',
             'model': 'claude-opus-5-5',
             'stop_reason': 'end_turn',
-            'content': [
-              {'type': 'thinking', 'thinking': ''},
-              {'type': 'text', 'text': 'На снимке **тротуар**, слева дерево.'},
-            ],
           });
         }),
       );
@@ -175,20 +197,23 @@ void main() {
       expect(result['request_id'], 'id-1');
       expect(result['status'], 'success');
       expect(result['captured_at'], frame.capturedAt.toIso8601String());
-      expect(headers['x-api-key'], 'test-key');
-      expect(headers['anthropic-version'], '2026-10-21');
-      expect(sent['model'], 'claude-opus-5-5');
-      expect(sent['fallbacks'], 'default');
-      expect(sent.containsKey('thinking'), isFalse);
-      final image = (sent['messages'][0]['content'] as List).first as Map;
-      expect(image['source']['media_type'], 'image/jpeg');
-      expect(base64Decode(image['source']['data'] as String), frame.jpeg);
+      expect(
+        sent.url.toString(),
+        'https://navi.example/site/api/mobile/v1/describe/',
+      );
+      expect(sent.headers['Authorization'], 'Bearer $key');
+      expect(sent.headers.keys, isNot(contains('x-api-key')));
+      expect(sent.headers['content-type'], startsWith('multipart/form-data'));
+      final body = latin1.decode(sent.bodyBytes);
+      expect(body, contains('name="task"\r\n\r\ndescribe'));
+      expect(body, contains('filename="frame.jpg"'));
+      expect(body, contains('content-type: image/jpeg'));
     });
 
     test('errors carry a spoken explanation', () async {
       Future<Object?> fail(http.Response response) async {
-        final backend = ClaudeVlmBackend(
-          const CloudVlmConfig(apiKey: 'k'),
+        final backend = CloudVlmBackend(
+          await cloud(),
           client: MockClient((_) async => response),
         );
         try {
@@ -199,31 +224,37 @@ void main() {
         return null;
       }
 
-      final denied = await fail(
-        reply({
-          'error': {'type': 'authentication_error'},
-        }, 401),
+      String spoken(Object? error) => (error as SpokenVlmError).spokenMessage;
+      expect(
+        spoken(await fail(reply({'error': 'invalid_token'}, 401))),
+        contains('Ключ устройства'),
       );
-      expect((denied as SpokenVlmError).spokenMessage, contains('Ключ'));
-      final refused = await fail(
-        reply({'stop_reason': 'refusal', 'content': []}),
+      expect(
+        spoken(await fail(reply({'error': 'refusal'}, 422))),
+        contains('отказалась'),
       );
-      expect((refused as SpokenVlmError).spokenMessage, contains('отказалась'));
-      final offline = await fail(http.Response('', 200));
-      expect(offline, isNotNull);
+      expect(
+        spoken(await fail(reply({'error': 'rate_limited'}, 429))),
+        contains('через минуту'),
+      );
+      expect(
+        spoken(await fail(reply({'error': 'not_configured'}, 503))),
+        contains('не настроено'),
+      );
+      expect(await fail(http.Response('', 200)), isA<CloudVlmException>());
     });
 
     test('long answers keep whole sentences', () {
       final long = List.filled(40, 'На снимке длинная улица.').join(' ');
-      final short = ClaudeVlmBackend.shorten(long);
-      expect(short.length, lessThanOrEqualTo(ClaudeVlmBackend.maxDescription));
+      final short = CloudVlmBackend.shorten(long);
+      expect(short.length, lessThanOrEqualTo(CloudVlmBackend.maxDescription));
       expect(short.endsWith('.'), isTrue);
     });
 
-    test('without a key nothing is sent', () async {
+    test('without a device key nothing is sent', () async {
       var calls = 0;
-      final backend = ClaudeVlmBackend(
-        const CloudVlmConfig(apiKey: ''),
+      final backend = CloudVlmBackend(
+        await cloud(null),
         client: MockClient((_) async {
           calls++;
           return http.Response('', 200);
@@ -237,8 +268,42 @@ void main() {
     });
   });
 
+  group('CloudAccess', () {
+    test('only https website addresses are used', () {
+      expect(parseCloudUrl(''), isNull);
+      expect(parseCloudUrl('http://navi.example/'), isNull);
+      expect(parseCloudUrl('https://user@navi.example/'), isNull);
+      expect(
+        parseCloudUrl('https://navi.example')!.resolve('api/mobile/v1/x'),
+        Uri.parse('https://navi.example/api/mobile/v1/x'),
+      );
+    });
+
+    test('device keys are checked, saved and removed', () async {
+      final store = MemoryCloudTokenStore();
+      final access = CloudAccess(
+        baseUrl: 'https://navi.example/',
+        store: store,
+      );
+      await access.load();
+      expect(access.configured, isFalse);
+      expect(() => access.setKey('sk-ant-123'), throwsFormatException);
+      await access.setKey(' navi_abcdefghijklmnopqrstuvwxyz012345 ');
+      expect(store.value, 'navi_abcdefghijklmnopqrstuvwxyz012345');
+      expect(access.configured, isTrue);
+      expect(access.keyHint, 'navi_abcd…');
+      await access.setKey('');
+      expect(store.value, isNull);
+      expect(access.configured, isFalse);
+      final noSite = CloudAccess(baseUrl: '', store: MemoryCloudTokenStore());
+      expect(noSite.available, isFalse);
+    });
+  });
+
   group('FallbackVlmBackend', () {
     final frame = VlmFrame(Uint8List.fromList([1]), DateTime.utc(2026, 12, 2));
+    // A request that nobody cancels.
+    final open = Completer<void>().future;
 
     test('Claude first, Qwen on failure, Qwen alone without a key', () async {
       final claude = _FakeBackend('claude');
@@ -250,61 +315,153 @@ void main() {
         primaryEnabled: () => keyed,
         secondaryAvailable: () => lan,
       );
-      expect(
-        (await backend.describe(frame, 'a', Future.value()))['by'],
-        'claude',
-      );
+      expect((await backend.describe(frame, 'a', open))['by'], 'claude');
       claude.fail = true;
-      final fallback = await backend.describe(frame, 'b', Future.value());
+      final fallback = await backend.describe(frame, 'b', open);
       expect(fallback['by'], 'qwen');
       expect(fallback['fallback_from'], 'claude');
       expect(backend.lastProvider, 'qwen');
       lan = false;
       await expectLater(
-        backend.describe(frame, 'c', Future.value()),
+        backend.describe(frame, 'c', open),
         throwsA(isA<CloudVlmException>()),
       );
       keyed = false;
       lan = true;
       claude.fail = false;
-      expect(
-        (await backend.describe(frame, 'd', Future.value()))['by'],
-        'qwen',
-      );
+      expect((await backend.describe(frame, 'd', open))['by'], 'qwen');
       expect(claude.calls, 3);
     });
 
-    test('a slow cloud gives way to the LAN model', () async {
+    test('a slow cloud is aborted and gives way to the LAN model', () async {
+      final claude = _FakeBackend('claude')..delay = const Duration(seconds: 5);
       final backend = FallbackVlmBackend(
-        primary: _FakeBackend('claude')..delay = const Duration(seconds: 5),
+        primary: claude,
         secondary: _FakeBackend('qwen'),
         primaryEnabled: () => true,
         secondaryAvailable: () => true,
         primaryTimeout: const Duration(milliseconds: 50),
       );
-      expect(
-        (await backend.describe(frame, 'x', Future.value()))['by'],
-        'qwen',
+      expect((await backend.describe(frame, 'x', open))['by'], 'qwen');
+      expect(claude.aborted, isTrue, reason: 'the cloud request is closed');
+    });
+
+    group('hedged', () {
+      FallbackVlmBackend hedged(_FakeBackend claude, _FakeBackend qwen) =>
+          FallbackVlmBackend(
+            primary: claude,
+            secondary: qwen,
+            primaryEnabled: () => true,
+            secondaryAvailable: () => true,
+            hedgeAfter: const Duration(milliseconds: 20),
+          );
+
+      test('a fast primary never starts the secondary', () async {
+        final qwen = _FakeBackend('qwen');
+        final backend = hedged(_FakeBackend('claude'), qwen);
+        expect((await backend.describe(frame, 'a', open))['by'], 'claude');
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(qwen.calls, 0);
+      });
+
+      test(
+        'a slow primary races the secondary; the first answer wins',
+        () async {
+          final claude = _FakeBackend('claude')
+            ..delay = const Duration(seconds: 5);
+          final qwen = _FakeBackend('qwen')
+            ..delay = const Duration(milliseconds: 10);
+          final backend = hedged(claude, qwen);
+          final answer = await backend.describe(frame, 'b', open);
+          expect(answer['by'], 'qwen');
+          expect(answer['fallback_from'], 'claude');
+          expect(backend.lastProvider, 'qwen');
+          await Future<void>.delayed(Duration.zero);
+          expect(claude.aborted, isTrue, reason: 'the loser is closed');
+        },
       );
+
+      test(
+        'the primary still wins if it answers first after the hedge',
+        () async {
+          final claude = _FakeBackend('claude')
+            ..delay = const Duration(milliseconds: 60);
+          final qwen = _FakeBackend('qwen')..delay = const Duration(seconds: 5);
+          final backend = hedged(claude, qwen);
+          expect((await backend.describe(frame, 'c', open))['by'], 'claude');
+          await Future<void>.delayed(Duration.zero);
+          expect(qwen.calls, 1);
+          expect(qwen.aborted, isTrue);
+        },
+      );
+
+      test(
+        'a failed primary falls back at once, not after the hedge',
+        () async {
+          final qwen = _FakeBackend('qwen');
+          final backend = hedged(_FakeBackend('claude')..fail = true, qwen);
+          final watch = Stopwatch()..start();
+          expect((await backend.describe(frame, 'd', open))['by'], 'qwen');
+          expect(watch.elapsedMilliseconds, lessThan(20));
+        },
+      );
+
+      test('both failing is an error; a user cancel stops both', () async {
+        final backend = hedged(
+          _FakeBackend('claude')..fail = true,
+          _FakeBackend('qwen')..fail = true,
+        );
+        await expectLater(
+          backend.describe(frame, 'e', open),
+          throwsA(isA<CloudVlmException>()),
+        );
+        final claude = _FakeBackend('claude')
+          ..delay = const Duration(seconds: 5);
+        final qwen = _FakeBackend('qwen')..delay = const Duration(seconds: 5);
+        final cancel = Completer<void>();
+        final answer = hedged(claude, qwen).describe(frame, 'f', cancel.future);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        cancel.complete();
+        await expectLater(answer, throwsA(isA<http.RequestAbortedException>()));
+        expect([claude.aborted, qwen.aborted], [true, true]);
+      });
+    });
+
+    test('a cancel by the user is not answered by the fallback', () async {
+      final cancel = Completer<void>();
+      final qwen = _FakeBackend('qwen');
+      final backend = FallbackVlmBackend(
+        primary: _FakeBackend('claude')..delay = const Duration(seconds: 5),
+        secondary: qwen,
+        primaryEnabled: () => true,
+        secondaryAvailable: () => true,
+      );
+      final answer = backend.describe(frame, 'x', cancel.future);
+      cancel.complete();
+      await expectLater(answer, throwsA(isA<http.RequestAbortedException>()));
+      expect(qwen.calls, 0);
     });
   });
 
   group('reading tasks', () {
     test(
-      'Claude gets the task prompt and the read answer has no prefix',
+      'the website gets the task and the read answer has no prefix',
       () async {
-        late Map<String, dynamic> sent;
-        final backend = ClaudeVlmBackend(
-          const CloudVlmConfig(apiKey: 'k'),
+        late String sent;
+        final access = CloudAccess(
+          baseUrl: 'https://navi.example/',
+          store: MemoryCloudTokenStore('navi_abcdefghijklmnopqrstuvwxyz012345'),
+        );
+        await access.load();
+        final backend = CloudVlmBackend(
+          access,
           client: MockClient((request) async {
-            sent = jsonDecode(request.body) as Map<String, dynamic>;
+            sent = latin1.decode(request.bodyBytes);
             return http.Response.bytes(
               utf8.encode(
                 jsonEncode({
-                  'stop_reason': 'end_turn',
-                  'content': [
-                    {'type': 'text', 'text': 'Над дверью вывеска «Аптека 24».'},
-                  ],
+                  'status': 'success',
+                  'description': 'Над дверью вывеска «Аптека 24».',
                 }),
               ),
               200,
@@ -324,8 +481,7 @@ void main() {
           await service.describe(task: VlmTask.read),
           'Над дверью вывеска «Аптека 24».',
         );
-        expect(sent['system'], cloudReadPrompt);
-        expect(cloudPrompt(VlmTask.bus), contains('номер маршрута'));
+        expect(sent, contains('name="task"\r\n\r\nread'));
         expect(VlmTask.read.question, contains('Прочитай'));
       },
     );
@@ -428,6 +584,7 @@ void main() {
     });
 
     test('chain: Claude, then Qwen, then OCR only for reading', () async {
+      final open = Completer<void>().future; // Nobody cancels.
       final claude = _FakeBackend('claude')..fail = true;
       final qwen = _FakeBackend('qwen')..fail = true;
       final ocr = _FakeBackend('ocr');
@@ -445,24 +602,24 @@ void main() {
         secondaryAccepts: (f) => OfflineOcrBackend.supports(f.task),
       );
       expect(
-        (await chain.describe(frame(VlmTask.read), 'a', Future.value()))['by'],
+        (await chain.describe(frame(VlmTask.read), 'a', open))['by'],
         'ocr',
       );
       lan = true;
       qwen.fail = false;
       expect(
-        (await chain.describe(frame(VlmTask.read), 'b', Future.value()))['by'],
+        (await chain.describe(frame(VlmTask.read), 'b', open))['by'],
         'qwen',
       );
       claude.fail = false;
       expect(
-        (await chain.describe(frame(VlmTask.bus), 'c', Future.value()))['by'],
+        (await chain.describe(frame(VlmTask.bus), 'c', open))['by'],
         'claude',
       );
       claude.fail = true;
       lan = false;
       await expectLater(
-        chain.describe(frame(VlmTask.describe), 'd', Future.value()),
+        chain.describe(frame(VlmTask.describe), 'd', open),
         throwsA(isA<CloudVlmException>()),
       );
       expect(ocr.calls, 1);
@@ -509,6 +666,7 @@ class _FakeBackend implements VlmBackend {
   _FakeBackend(this.name);
   final String name;
   bool fail = false;
+  bool aborted = false;
   int calls = 0;
   Duration delay = Duration.zero;
 
@@ -519,7 +677,16 @@ class _FakeBackend implements VlmBackend {
     Future<void> abort,
   ) async {
     calls++;
-    await Future<void>.delayed(delay);
+    if (delay > Duration.zero) {
+      final stopped = await Future.any([
+        Future<bool>.delayed(delay, () => false),
+        abort.then((_) => true),
+      ]);
+      if (stopped) {
+        aborted = true;
+        throw http.RequestAbortedException(Uri.parse('https://navi.example'));
+      }
+    }
     if (fail) throw const CloudVlmException(0, 'network');
     return {'by': name, 'request_id': requestId};
   }

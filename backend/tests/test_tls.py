@@ -37,25 +37,29 @@ class FakeTransport:
         self.sent.append((json.loads(data), address))
 
 
-def reply(monkeypatch, tls_value):
+def replies(monkeypatch, tls_value, code="ABCDEFGHJKLM"):
     if tls_value is None:
         monkeypatch.delenv("VLM_TLS_SHA256", raising=False)
     else:
         monkeypatch.setenv("VLM_TLS_SHA256", tls_value)
-    protocol = DiscoveryProtocol(SimpleNamespace(allowed_networks="192.168.0.0/16"), 8000)
+    protocol = DiscoveryProtocol(SimpleNamespace(allowed_networks="192.168.0.0/16", pairing_code=code), 8000)
     transport = FakeTransport()
     protocol.connection_made(transport)
     protocol.datagram_received(b"NAVI_VLM_DISCOVER " + b"a" * 32, ("192.168.1.20", 5000))
-    assert len(transport.sent) == 1
-    return transport.sent[0][0]
+    return [data for data, _ in transport.sent]
 
 
-def test_discovery_announces_the_pin(monkeypatch):
+def test_discovery_announces_the_pin_signed_with_the_pairing_code(monkeypatch):
+    from pairing import discovery_signature
+
     pin = "ab" * 32
-    assert reply(monkeypatch, pin)["tls_sha256"] == pin
-    assert reply(monkeypatch, pin.upper())["tls_sha256"] == pin
+    for value in (pin, pin.upper()):
+        [data] = replies(monkeypatch, value)
+        assert data["tls_sha256"] == pin
+        assert data["auth"] == discovery_signature("ABCDEFGHJKLM", "a" * 32, 8000, pin)
 
 
-def test_discovery_without_tls_stays_legacy(monkeypatch):
-    assert "tls_sha256" not in reply(monkeypatch, None)
-    assert "tls_sha256" not in reply(monkeypatch, "not-a-fingerprint")
+def test_discovery_is_silent_without_tls_or_pairing_code(monkeypatch):
+    assert replies(monkeypatch, None) == []
+    assert replies(monkeypatch, "not-a-fingerprint") == []
+    assert replies(monkeypatch, "ab" * 32, code="") == []

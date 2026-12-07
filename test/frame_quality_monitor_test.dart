@@ -2,7 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/frame_quality_monitor.dart';
+import 'package:navisense/services/frame_quality_monitor.dart';
 
 const w = 640, h = 480, stride = 704; // padded rows like real NV21 buffers
 
