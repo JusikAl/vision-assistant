@@ -30,3 +30,54 @@ html[data-text-size="150"] .donation-options,html[data-text-size="200"] .donatio
 
 /* A device key shown once after it is issued (mobile_api). */
 .secret-key { word-break: break-all; }
+/* 3D scene on the home page (static/js/scene3d.js). Hidden until WebGL starts. */
+.hero-visual.has-scene{display:block;padding:0;overflow:hidden;min-height:420px}
+.scene3d{margin:0;display:flex;flex-direction:column;height:100%;min-height:420px}
+.scene3d-stage{position:relative;flex:1 1 auto;min-height:340px;cursor:grab;touch-action:pan-y;user-select:none}
+.scene3d-stage:active{cursor:grabbing}
+.scene3d-canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.scene3d-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.scene3d-label{position:absolute;left:0;top:-.4rem;padding:.2rem .55rem;border-radius:7px;background:var(--primary);color:var(--on-primary);font-size:.75rem;font-weight:650;line-height:1.4;white-space:nowrap;opacity:0;transition:opacity .25s ease}
+.scene3d-label.is-visible{opacity:1}
+.scene3d-speech{position:absolute;left:1rem;bottom:1rem;max-width:calc(100% - 2rem);margin:0;padding:.45rem .8rem;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:.85rem;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:opacity .3s ease,transform .3s ease;pointer-events:none}
+.scene3d-speech.is-visible{opacity:1;transform:none}
+.scene3d-caption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;padding:.7rem 1rem;border-top:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:.8rem}
+.scene3d-controls{display:flex;gap:.4rem}.scene3d-controls .btn{min-width:44px}
+@media(max-width:767px){.hero-visual.has-scene,.scene3d{min-height:380px}.scene3d-stage{min-height:300px}}
+@media(forced-colors:active){.scene3d-label,.scene3d-speech{forced-color-adjust:none;background:Canvas;color:CanvasText;border:1px solid CanvasText}}
+
+/* Hero entrance, the "что рядом" underline and the fallback phone's voice bars. */
+@keyframes navi-rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes navi-underline{from{background-size:0 .09em}}
+@keyframes navi-voice{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.hero>div:first-child>*{animation:navi-rise .7s cubic-bezier(.2,.7,.2,1) backwards}
+.hero>div:first-child>:nth-child(2){animation-delay:.08s}.hero>div:first-child>:nth-child(3){animation-delay:.16s}.hero>div:first-child>:nth-child(4){animation-delay:.24s}.hero>div:first-child>:nth-child(5){animation-delay:.32s}
+.hero-visual{animation:navi-rise .9s .15s cubic-bezier(.2,.7,.2,1) backwards}
+.hero h1 span{background:linear-gradient(var(--primary),var(--primary)) left 98%/100% .09em no-repeat;animation:navi-underline .9s .7s cubic-bezier(.2,.7,.2,1) backwards}
+.voice-bars span{transform-origin:center;animation:navi-voice 1.1s ease-in-out infinite}
+.voice-bars span:nth-child(2){animation-delay:-.15s}.voice-bars span:nth-child(3){animation-delay:-.45s}.voice-bars span:nth-child(4){animation-delay:-.75s}.voice-bars span:nth-child(5){animation-delay:-.3s}.voice-bars span:nth-child(6){animation-delay:-.6s}.voice-bars span:nth-child(7){animation-delay:-.9s}
+
+/* Sections appear on scroll (static/js/motion.js adds .reveal-ready). The offset uses
+   `translate`, so it never fights the 3D tilt, which uses `transform`. */
+.reveal-ready [data-reveal]{opacity:0;translate:0 26px;transition:opacity .7s cubic-bezier(.2,.7,.2,1) var(--reveal-delay,0ms),translate .7s cubic-bezier(.2,.7,.2,1) var(--reveal-delay,0ms)}
+.reveal-ready [data-reveal].is-revealed{opacity:1;translate:none}
+.reveal-ready .step-card[data-reveal]{position:relative;border-top-color:transparent}
+.reveal-ready .step-card[data-reveal]::before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;background:var(--primary);transform:scaleX(0);transform-origin:left;transition:transform .8s cubic-bezier(.2,.7,.2,1) calc(var(--reveal-delay,0ms) + .2s)}
+.reveal-ready .step-card[data-reveal].is-revealed::before{transform:scaleX(1)}
+
+/* Cards tilt in 3D under the mouse; the icon floats above the card. */
+[data-tilt]{position:relative;transform:perspective(900px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transform-style:preserve-3d;transition:transform .4s cubic-bezier(.2,.7,.2,1),box-shadow .4s ease}
+[data-tilt].is-tilting{transition:transform .08s linear,box-shadow .3s ease;box-shadow:0 22px 44px #18283f24}
+.reveal-ready [data-reveal][data-tilt]{transition:opacity .7s cubic-bezier(.2,.7,.2,1) var(--reveal-delay,0ms),translate .7s cubic-bezier(.2,.7,.2,1) var(--reveal-delay,0ms),transform .4s cubic-bezier(.2,.7,.2,1),box-shadow .4s ease}
+.reveal-ready [data-reveal][data-tilt].is-tilting{transition:opacity .7s ease,translate .7s ease,transform .08s linear,box-shadow .3s ease}
+[data-tilt] .feature-symbol{transform:translateZ(30px)}
+[data-tilt]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--glare-x,50%) var(--glare-y,50%),#ffffff59,transparent 58%);opacity:0;transition:opacity .3s ease}
+[data-bs-theme=dark] [data-tilt]::after{background:radial-gradient(circle at var(--glare-x,50%) var(--glare-y,50%),#ffffff1c,transparent 58%)}
+[data-tilt].is-tilting::after{opacity:1}
+
+/* Reduced motion (system or site setting), print and no-script: everything shown, nothing moves. */
+[data-motion=reduce] [data-reveal],[data-motion=reduce] .step-card[data-reveal]::before{opacity:1!important;translate:none!important;transform:none!important}
+[data-motion=reduce] [data-tilt],[data-motion=reduce] [data-tilt] .feature-symbol{transform:none!important}
+[data-motion=reduce] [data-tilt]::after,[data-motion=reduce] .scene3d-speech{display:none}
+@media(prefers-reduced-motion:reduce){[data-reveal],.step-card[data-reveal]::before,[data-tilt],[data-tilt] .feature-symbol{opacity:1!important;translate:none!important;transform:none!important}}
+@media print{[data-reveal],.step-card[data-reveal]::before{opacity:1!important;translate:none!important;transform:none!important}}
