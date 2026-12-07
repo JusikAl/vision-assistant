@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navisense/core/detection.dart';
@@ -44,12 +46,89 @@ void main() {
     },
   ]);
 
+  // The pixels are platform-specific: the golden was recorded on Windows,
+  // and the test font has no Cyrillic, so the labels' missing-glyph boxes
+  // (and anti-aliasing) come out differently on Linux CI. The layout tests
+  // below check the same picture on every platform. To re-record on
+  // Windows: flutter test --update-goldens test/live_detection_painter_test.dart
   testWidgets('boxes and Russian labels match the golden', (tester) async {
     await tester.pumpWidget(frame(detections));
     await expectLater(
       find.byType(RepaintBoundary).first,
       matchesGoldenFile('goldens/live_detection_painter.png'),
     );
+  }, skip: !Platform.isWindows);
+
+  group('layout on any platform', () {
+    // A 640x480 frame in a 320x400 canvas: scale 0.5, letterboxed 80 px down.
+    const canvasSize = Size(320, 400);
+    late List<Invocation> calls;
+
+    setUp(() {
+      final canvas = TestRecordingCanvas();
+      LiveDetectionPainter(
+        detections: detections,
+        imageWidth: 640,
+        imageHeight: 480,
+      ).paint(canvas, canvasSize);
+      calls = [for (final call in canvas.invocations) call.invocation];
+    });
+
+    List<List<dynamic>> argsOf(Symbol method) => [
+      for (final call in calls)
+        if (call.memberName == method) call.positionalArguments,
+    ];
+
+    List<Rect> boxes() => [for (final a in argsOf(#drawRect)) a[0] as Rect];
+    List<Rect> labels() => [
+      for (final a in argsOf(#drawRRect)) (a[0] as RRect).outerRect,
+    ];
+
+    test('boxes are scaled and letterboxed into the canvas', () {
+      expect(boxes(), [
+        const Rect.fromLTRB(20, 110, 100, 310), // Person
+        const Rect.fromLTRB(150, 180, 310, 290), // Car
+        const Rect.fromLTRB(0, 80, 60, 100), // Stairs
+      ]);
+    });
+
+    test('each label sits on its box and stays inside the canvas', () {
+      final box = boxes(), label = labels();
+      expect(label, hasLength(3));
+      for (var i = 0; i < 3; i++) {
+        final l = label[i];
+        expect(l.bottom, moreOrLessEquals(box[i].top), reason: 'label $i');
+        expect(
+          l.left,
+          moreOrLessEquals(
+            box[i].left.clamp(0.0, canvasSize.width - l.width).toDouble(),
+          ),
+          reason: 'label $i',
+        );
+        expect(l.top, greaterThanOrEqualTo(0), reason: 'label $i');
+        expect(
+          l.right,
+          lessThanOrEqualTo(canvasSize.width + 1e-9),
+          reason: 'label $i',
+        );
+      }
+      // The long car label is pulled left so it is not cut off.
+      expect(label[1].left, lessThan(box[1].left));
+    });
+
+    test('text is drawn inside its label', () {
+      final label = labels();
+      final offsets = [for (final a in argsOf(#drawParagraph)) a[1] as Offset];
+      expect(offsets, [for (final l in label) l.topLeft + const Offset(6, 4)]);
+    });
+
+    test('labels are Russian; distance only within 0.5-5 m', () {
+      expect(detections.map(LiveDetectionPainter.labelFor).toList(), [
+        'Человек 91%',
+        'Автомобиль 66% · оценка ≈3,4 м',
+        'Лестница 50%',
+      ]);
+    });
   });
 
   test('malformed detections are dropped before painting', () {
