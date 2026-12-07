@@ -69,7 +69,7 @@ void main() {
     () {
       expect(
         confirm([
-          object('Person', confidence: .59),
+          object('Person', confidence: .24),
           object('Car', confidence: double.nan),
           object('Dog', confidence: 1.2),
           {
@@ -89,13 +89,100 @@ void main() {
       );
     },
   );
-  test('unstable or missing boxes cannot accumulate confirmation', () {
+  test('per-class thresholds tuned by F2 on the ROD validation split', () {
+    // Common obstacles are warned from the decoder floor up; guard rails need
+    // more; rare classes keep the default.
+    expect(SafetyService.minConfidence('Person'), .25);
+    expect(SafetyService.minConfidence('stairs'), .25);
+    expect(SafetyService.minConfidence('guard rail'), .35);
+    expect(SafetyService.minConfidence('dog'), .60);
+    expect(SafetyService.minConfidence('fire hydrant'), .55);
+    expect(
+      confirm([object('Person', confidence: .3)]).single.key,
+      'person:center',
+    );
+    now = now.add(const Duration(seconds: 5));
+    expect(confirm([object('Guard rail', confidence: .3)]), isEmpty);
+  });
+  test('LAN server detections keep the untuned thresholds', () {
+    // The tuning covered only the on-device TFLite model.
+    expect(SafetyService.minConfidence('Person', serverModel: true), .60);
+    expect(SafetyService.minConfidence('car', serverModel: true), .55);
+    expect(SafetyService.minConfidence('dog', serverModel: true), .60);
+    expect(SafetyService.minConfidence('road', serverModel: true), isNull);
+    List<SafetyAlert> server(List<dynamic> objects) => service.evaluate(
+      detections: objects,
+      imageWidth: 100,
+      imageHeight: 100,
+      serverModel: true,
+    );
+    server([object('Person', confidence: .4)]);
+    now = now.add(const Duration(milliseconds: 300));
+    expect(server([object('Person', confidence: .4)]), isEmpty);
+    now = now.add(const Duration(milliseconds: 300));
+    server([object('Person', confidence: .7)]);
+    now = now.add(const Duration(milliseconds: 300));
+    expect(
+      server([object('Person', confidence: .7)]).single.key,
+      'person:center',
+    );
+  });
+  test('experimental depth orders same-priority alerts, nothing more', () {
+    List<SafetyAlert> scene({required bool depth}) {
+      service.reset();
+      final objects = [
+        {...object('Car', x: 5), 'distance_m': 4.0},
+        {...object('Bike', x: 75, confidence: .6), 'distance_m': 1.0},
+      ];
+      frame(objects, depth: depth);
+      now = now.add(const Duration(milliseconds: 300));
+      return frame(objects, depth: depth);
+    }
+
+    final plain = scene(depth: false);
+    expect(plain.map((a) => a.key), ['car:left', 'bike:right']);
+    final ranked = scene(depth: true);
+    // The nearer bike first; text and priority are unchanged.
+    expect(ranked.map((a) => a.key), ['bike:right', 'car:left']);
+    expect(ranked.map((a) => a.text), ['Справа велосипед', 'Слева автомобиль']);
+    expect(ranked.map((a) => a.priority), [2, 2]);
+    expect(SafetyService.rankingDistance({'distance_m': 0.1}), isNull);
+    expect(
+      SafetyService.rankingDistance({
+        'distance_m': 2.0,
+        'distance_age_ms': 900,
+      }, frameAgeMs: 200),
+      isNull,
+    );
+  });
+  test('teleporting box cannot confirm; two hits in three results do', () {
     frame([object('Person', x: 1)]);
     now = now.add(const Duration(milliseconds: 300));
     expect(frame([object('Person', x: 75)]), isEmpty);
-    frame([]);
     now = now.add(const Duration(milliseconds: 300));
-    expect(frame([object('Person', x: 75)]), isEmpty);
+    expect(frame([]), isEmpty); // one missed result keeps the track
+    now = now.add(const Duration(milliseconds: 300));
+    expect(frame([object('Person', x: 75)]).single.key, 'person:right');
+  });
+  test('two missed results in a row reset an unconfirmed track', () {
+    frame([object('Car')]);
+    for (var i = 0; i < 2; i++) {
+      now = now.add(const Duration(milliseconds: 300));
+      expect(frame([]), isEmpty);
+    }
+    now = now.add(const Duration(milliseconds: 300));
+    expect(frame([object('Car')]), isEmpty);
+    now = now.add(const Duration(milliseconds: 300));
+    expect(frame([object('Car')]), hasLength(1));
+  });
+  test('confirmed track keeps its identity through two missed results', () {
+    final first = confirm([object('Car')]).single.cooldownKey;
+    for (var i = 0; i < 2; i++) {
+      now = now.add(const Duration(milliseconds: 300));
+      expect(frame([]), isEmpty); // never a warning without a box
+    }
+    now = now.add(const Duration(milliseconds: 300));
+    expect(frame([object('Car')]).single.cooldownKey, first);
   });
   test('same timestamp and a long frame gap cannot confirm', () {
     frame([object('Car')]);
@@ -235,4 +322,48 @@ void main() {
     now = now.add(const Duration(milliseconds: 300));
     expect(frame([object('Car')]), hasLength(1));
   });
+  // Centered box of linear [size] (percent of the frame), bottom at 90 %.
+  Map<String, dynamic> sized(String name, double size) => {
+    'class_name': name,
+    'confidence': .9,
+    'bbox': [50 - size / 2, 90 - size * 1.5, 50 + size / 2, 90.0],
+  };
+  List<SafetyAlert> track(String name, List<double> sizes) {
+    var alerts = <SafetyAlert>[];
+    for (final size in sizes) {
+      alerts = frame([sized(name, size)]);
+      now = now.add(const Duration(milliseconds: 300));
+    }
+    return alerts;
+  }
+
+  test('steadily growing box is approaching, with a new identity', () {
+    final steady = track('Person', [20, 20, 20]).single;
+    expect(steady.approaching, isFalse);
+    expect(steady.text, 'Впереди человек');
+    final closer = track('Person', [22, 24.5, 27]).single;
+    expect(closer.approaching, isTrue);
+    expect(closer.text, 'Впереди человек, приближается');
+    expect(closer.cooldownKey, '${steady.cooldownKey}:approaching');
+    expect(closer.key, steady.key);
+  });
+  test('box jitter and receding objects are not approaching', () {
+    final jitter = track('Car', [20, 21.6, 20, 21.6, 19, 21.6, 20]);
+    expect(jitter.single.approaching, isFalse);
+    service.reset();
+    expect(track('Car', [30, 27, 24, 21, 19]).single.approaching, isFalse);
+  });
+  test('approach clears after the box stops growing', () {
+    expect(track('Person', [20, 22, 24.5, 27]).single.approaching, isTrue);
+    expect(
+      track('Person', [27, 27, 27, 27, 27, 27]).single.approaching,
+      isFalse,
+    );
+  });
+  test(
+    'approach needs several results; a short track is never approaching',
+    () {
+      expect(track('Person', [20, 30]).single.approaching, isFalse);
+    },
+  );
 }

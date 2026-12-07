@@ -81,7 +81,7 @@ class HapticAlertService {
     SafetyAlert? best;
     for (final alert in alerts) {
       if (patternFor(alert) == null) continue;
-      final last = _lastByKey[alert.key];
+      final last = _lastByKey[_keyOf(alert)];
       if (last != null && now.difference(last) < cooldownFor(alert.priority)) {
         continue;
       }
@@ -92,12 +92,17 @@ class HapticAlertService {
     if (!urgent && _lastAny != null && now.difference(_lastAny!) < minGap) {
       return;
     }
-    _lastByKey[best.key] = now;
+    _lastByKey[_keyOf(best)] = now;
     _lastByKey.removeWhere(
       (_, time) => now.difference(time) > const Duration(minutes: 2),
     );
     _play(patternFor(best)!, now);
   }
+
+  /// An approaching object may vibrate once more within its cooldown, like
+  /// its spoken warning.
+  static String _keyOf(SafetyAlert alert) =>
+      alert.approaching ? '${alert.key}:approaching' : alert.key;
 
   /// System-level warnings (blind camera, stalled detection, recovery).
   void signal(HapticPattern pattern) {

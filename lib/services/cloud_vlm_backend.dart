@@ -36,6 +36,11 @@ class CloudVlmBackend implements VlmBackend {
           ..followRedirects = false
           ..headers.addAll(access.headers)
           ..fields['task'] = frame.task.name
+          ..fields.addAll({
+            // The website checks these against its own allow-list.
+            if (frame.task == VlmTask.describe && frame.objects.isNotEmpty)
+              'objects': frame.objects.map((o) => o.wire).join(','),
+          })
           ..files.add(
             http.MultipartFile.fromBytes(
               'image',
@@ -136,6 +141,10 @@ class CloudVlmException implements Exception, SpokenVlmError {
 
 /// Claude (through the website) first; when it fails or is too slow and the
 /// LAN server is reachable, the local Qwen3-VL 2B answers instead.
+///
+/// With [hedgeAfter], a primary that is still silent after that time does not
+/// lose its work: the secondary starts alongside it and the first good answer
+/// is spoken, the other request is aborted.
 class FallbackVlmBackend implements VlmBackend {
   FallbackVlmBackend({
     required this.primary,
@@ -143,6 +152,7 @@ class FallbackVlmBackend implements VlmBackend {
     required this.primaryEnabled,
     required this.secondaryAvailable,
     this.primaryTimeout = const Duration(seconds: 20),
+    this.hedgeAfter,
     this.secondaryAccepts = _any,
     this.primaryName = 'claude',
     this.secondaryName = 'qwen',
@@ -153,6 +163,10 @@ class FallbackVlmBackend implements VlmBackend {
   final VlmBackend primary, secondary;
   final bool Function() primaryEnabled, secondaryAvailable;
   final Duration primaryTimeout;
+
+  /// Start the secondary in parallel once the primary is this slow; null
+  /// keeps the plain sequential fallback.
+  final Duration? hedgeAfter;
 
   /// Tasks the secondary can serve (offline OCR cannot describe a scene).
   final bool Function(VlmFrame frame) secondaryAccepts;
@@ -171,6 +185,9 @@ class FallbackVlmBackend implements VlmBackend {
     if (!primaryEnabled()) {
       if (secondaryOk) return _secondary(frame, requestId, abort);
       throw StateError('No description backend is available');
+    }
+    if (hedgeAfter != null && secondaryOk) {
+      return _hedged(frame, requestId, abort, hedgeAfter!);
     }
     // The primary gets its own abort signal: the caller's abort, or the
     // timeout. A plain Future.timeout would leave the request running (and
@@ -212,6 +229,90 @@ class FallbackVlmBackend implements VlmBackend {
     } finally {
       stop();
     }
+  }
+
+  Future<Map<String, dynamic>> _hedged(
+    VlmFrame frame,
+    String requestId,
+    Future<void> abort,
+    Duration hedge,
+  ) {
+    final done = Completer<Map<String, dynamic>>();
+    final cutPrimary = Completer<void>(), cutSecondary = Completer<void>();
+    void stop(Completer<void> cut) {
+      if (!cut.isCompleted) cut.complete();
+    }
+
+    var callerAborted = false, primaryFailed = false, secondaryFailed = false;
+    Timer? timer;
+    var secondaryStarted = false;
+    void fail(Object error, StackTrace stack) {
+      if (done.isCompleted) return;
+      timer?.cancel();
+      stop(cutPrimary);
+      stop(cutSecondary);
+      done.completeError(error, stack);
+    }
+
+    void startSecondary() {
+      if (secondaryStarted || callerAborted || done.isCompleted) return;
+      secondaryStarted = true;
+      timer?.cancel();
+      secondary
+          .describe(frame, requestId, cutSecondary.future)
+          .then(
+            (result) {
+              if (done.isCompleted) return;
+              lastProvider = secondaryName;
+              stop(cutPrimary);
+              done.complete({...result, 'fallback_from': primaryName});
+            },
+            onError: (Object error, StackTrace stack) {
+              secondaryFailed = true;
+              if (primaryFailed || callerAborted) fail(error, stack);
+            },
+          );
+    }
+
+    void abortAll() {
+      callerAborted = true;
+      timer?.cancel();
+      stop(cutPrimary);
+      stop(cutSecondary);
+    }
+
+    unawaited(abort.then((_) => abortAll(), onError: (Object _) => abortAll()));
+    timer = Timer(hedge, startSecondary);
+    primary
+        .describe(frame, requestId, cutPrimary.future)
+        .timeout(
+          primaryTimeout,
+          onTimeout: () {
+            stop(cutPrimary);
+            throw TimeoutException('primary', primaryTimeout);
+          },
+        )
+        .then(
+          (result) {
+            if (done.isCompleted) return;
+            timer?.cancel();
+            lastProvider = primaryName;
+            if (secondaryStarted) {
+              stop(cutSecondary);
+              unawaited(secondary.cancel(requestId));
+            }
+            done.complete(result);
+          },
+          onError: (Object error, StackTrace stack) {
+            primaryFailed = true;
+            if (callerAborted || secondaryFailed) {
+              fail(error, stack);
+            } else {
+              startSecondary(); // no-op when it already runs
+            }
+          },
+        );
+    return done.future;
   }
 
   Future<Map<String, dynamic>> _fallback(

@@ -43,14 +43,29 @@ from lan_discovery import start_discovery
 vlm_service = VlmService()
 
 
+async def warm_up_vlm():
+    """Preload Qwen in the background; the server is usable meanwhile."""
+    health = await vlm_service.health()
+    if not health["vlm_available"]:
+        logger.info("VLM warm-up skipped: %s is not installed in Ollama", health["model"])
+        return
+    result = await vlm_service.warm_up()
+    logger.info("VLM warm-up: %s", result)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await asyncio.to_thread(load_models)
     discovery = await start_discovery(vlm_service.settings)
     app.state.lan_discovery = discovery
+    warmup = None
+    if os.getenv("VLM_WARMUP", "true").strip().lower() not in ("0", "false", "no", "off"):
+        warmup = asyncio.create_task(warm_up_vlm())
     try:
         yield
     finally:
+        if warmup is not None:
+            warmup.cancel()
         if discovery is not None:
             discovery.close()
 
@@ -325,6 +340,34 @@ def load_models():
         from depth_service import DepthService, DEPTH_MODEL_ID as depth_model_id
         depth_service = DepthService()
         DEPTH_MODEL_ID = depth_model_id
+    if os.getenv("YOLO_WARMUP", "true").strip().lower() not in (
+        "0", "false", "no", "off"
+    ):
+        warm_up_models()
+
+
+def warm_up_models():
+    """One blank frame through YOLO (and depth) at startup.
+
+    The first inference pays for CUDA kernels, cuDNN autotuning and model
+    fusing - seconds, not milliseconds. Without this the phone's first frame
+    waits for it, close to the app's first-reply timeout. Failures only log:
+    the server works without the warm-up, just slower once.
+    """
+    image = Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE))
+    for name, run in (
+        ("yolo", lambda: run_yolo(image)),
+        ("depth", lambda: depth_service.predict(image) if depth_service else None),
+    ):
+        started = time.perf_counter()
+        try:
+            run()
+        except Exception:
+            logger.exception("Warm-up of %s failed", name)
+            continue
+        logger.info(
+            "Warm-up %s: %.0f ms", name, (time.perf_counter() - started) * 1000
+        )
 
 
 safety_service = SafetyService(
@@ -520,6 +563,7 @@ async def analyze(
     stabilizer=None,
     depth_worker=None,
     frame_id=0,
+    with_safety=True,
 ) -> dict:
     started = time.perf_counter()
     received_at = time.monotonic()
@@ -567,7 +611,9 @@ async def analyze(
     # Uses YOLO classes, bounding boxes
     # and confidence ONLY.
 
-    if SAFETY_ENABLED:
+    # The app builds its own warnings from the detections (one policy in
+    # both modes) and ignores these, so the live WebSocket skips them.
+    if SAFETY_ENABLED and with_safety:
         result["safety_alerts"] = (
             safety_service.evaluate(
                 detections=result["detections"],
@@ -748,6 +794,7 @@ async def live_detect(
                     stabilizer=stabilizer,
                     depth_worker=depth_worker,
                     frame_id=frame_id,
+                    with_safety=False,
                 )
                 failures = 0
             except (

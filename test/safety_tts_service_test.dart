@@ -731,6 +731,52 @@ void main() {
     await tester.pump();
     expect(native.spoken, ['Впереди автомобиль']);
   });
+  speechTest('approaching P0 downgraded to P1 cools down under its P1 key', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    service.onSpeakingChanged = (speaking) async {
+      if (speaking) await gate.future;
+    };
+    service.onFrame([
+      SafetyAlert(
+        key: 'car:center',
+        text: 'Впереди автомобиль, примерно 2,5 метра',
+        qualitativeText: 'Впереди автомобиль',
+        distanceValidUntil: now.add(const Duration(milliseconds: 400)),
+        priority: 4,
+        observedAt: now,
+        riskScore: 0.9,
+        identities: const ['автомобиль:track:7:center:4:approaching'],
+        approaching: true,
+      ),
+    ]);
+    await tester.pump();
+    now = now.add(const Duration(milliseconds: 300));
+    gate.complete();
+    await tester.pump();
+    expect(native.spoken, ['Впереди автомобиль']);
+    native.complete();
+    await tester.pump();
+    // The P0 alert is still visible and fresh: no immediate repeat.
+    await tester.pump();
+    expect(native.spoken, ['Впереди автомобиль']);
+    // The next result has no metric depth, so the same track is P1 now: it
+    // was just announced and must wait for its cooldown.
+    now = now.add(const Duration(seconds: 1));
+    service.onFrame([
+      SafetyAlert(
+        key: 'car:center',
+        text: 'Впереди автомобиль',
+        priority: 3,
+        observedAt: now,
+        identities: const ['автомобиль:track:7:center:3:approaching'],
+        approaching: true,
+      ),
+    ]);
+    await tester.pump();
+    expect(native.spoken, ['Впереди автомобиль']);
+  });
   speechTest('disappeared warning is discarded after microphone handoff', (
     tester,
   ) async {

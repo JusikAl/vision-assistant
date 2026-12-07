@@ -8,9 +8,12 @@ CSS draws a few icons from data: SVGs, and the upload preview shows a blob:.
 The donation form posts to our own view, which answers with a redirect to the
 FreedomPay payment page. Browsers check that redirect against form-action, and
 its host comes from FreedomPay's reply, so the two pages that show the form
-allow any https target with @allow_payment_redirect.
+allow any https target with @allow_payment_redirect, and only while FreedomPay
+is configured (otherwise the form is not on the page).
 """
 from functools import wraps
+
+from donations import freedompay
 
 POLICY = {
     "default-src": "'self'",
@@ -40,6 +43,8 @@ def allow_payment_redirect(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         response = view(request, *args, **kwargs)
+        if not freedompay.is_configured():
+            return response
         response.csp_overrides = {**getattr(response, "csp_overrides", {}), **PAYMENT_OVERRIDES}
         return response
     return wrapped

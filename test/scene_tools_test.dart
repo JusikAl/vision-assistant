@@ -98,8 +98,24 @@ void main() {
       expect(run(level, const []), contains('нет объектов'));
       expect(
         run(level, [
-          det('Person', [400, 100, 600, 750], confidence: 0.3),
+          det('Person', [400, 100, 600, 750], confidence: 0.2),
         ]),
+        contains('нет объектов'),
+      );
+      // A 0.4 person is enough on device, not from the untuned server model.
+      final unsure = [
+        det('Person', [400, 100, 600, 750], confidence: 0.4),
+      ];
+      expect(run(level, unsure), contains('Человек'));
+      expect(
+        estimator.describe(
+          detections: unsure,
+          imageWidth: 1000,
+          imageHeight: 1000,
+          tilt: level,
+          verticalFov: 66,
+          serverModel: true,
+        ),
         contains('нет объектов'),
       );
     });
@@ -328,6 +344,87 @@ void main() {
       );
       expect((await backend.describe(frame, 'x', open))['by'], 'qwen');
       expect(claude.aborted, isTrue, reason: 'the cloud request is closed');
+    });
+
+    group('hedged', () {
+      FallbackVlmBackend hedged(_FakeBackend claude, _FakeBackend qwen) =>
+          FallbackVlmBackend(
+            primary: claude,
+            secondary: qwen,
+            primaryEnabled: () => true,
+            secondaryAvailable: () => true,
+            hedgeAfter: const Duration(milliseconds: 20),
+          );
+
+      test('a fast primary never starts the secondary', () async {
+        final qwen = _FakeBackend('qwen');
+        final backend = hedged(_FakeBackend('claude'), qwen);
+        expect((await backend.describe(frame, 'a', open))['by'], 'claude');
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(qwen.calls, 0);
+      });
+
+      test(
+        'a slow primary races the secondary; the first answer wins',
+        () async {
+          final claude = _FakeBackend('claude')
+            ..delay = const Duration(seconds: 5);
+          final qwen = _FakeBackend('qwen')
+            ..delay = const Duration(milliseconds: 10);
+          final backend = hedged(claude, qwen);
+          final answer = await backend.describe(frame, 'b', open);
+          expect(answer['by'], 'qwen');
+          expect(answer['fallback_from'], 'claude');
+          expect(backend.lastProvider, 'qwen');
+          await Future<void>.delayed(Duration.zero);
+          expect(claude.aborted, isTrue, reason: 'the loser is closed');
+        },
+      );
+
+      test(
+        'the primary still wins if it answers first after the hedge',
+        () async {
+          final claude = _FakeBackend('claude')
+            ..delay = const Duration(milliseconds: 60);
+          final qwen = _FakeBackend('qwen')..delay = const Duration(seconds: 5);
+          final backend = hedged(claude, qwen);
+          expect((await backend.describe(frame, 'c', open))['by'], 'claude');
+          await Future<void>.delayed(Duration.zero);
+          expect(qwen.calls, 1);
+          expect(qwen.aborted, isTrue);
+        },
+      );
+
+      test(
+        'a failed primary falls back at once, not after the hedge',
+        () async {
+          final qwen = _FakeBackend('qwen');
+          final backend = hedged(_FakeBackend('claude')..fail = true, qwen);
+          final watch = Stopwatch()..start();
+          expect((await backend.describe(frame, 'd', open))['by'], 'qwen');
+          expect(watch.elapsedMilliseconds, lessThan(20));
+        },
+      );
+
+      test('both failing is an error; a user cancel stops both', () async {
+        final backend = hedged(
+          _FakeBackend('claude')..fail = true,
+          _FakeBackend('qwen')..fail = true,
+        );
+        await expectLater(
+          backend.describe(frame, 'e', open),
+          throwsA(isA<CloudVlmException>()),
+        );
+        final claude = _FakeBackend('claude')
+          ..delay = const Duration(seconds: 5);
+        final qwen = _FakeBackend('qwen')..delay = const Duration(seconds: 5);
+        final cancel = Completer<void>();
+        final answer = hedged(claude, qwen).describe(frame, 'f', cancel.future);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        cancel.complete();
+        await expectLater(answer, throwsA(isA<http.RequestAbortedException>()));
+        expect([claude.aborted, qwen.aborted], [true, true]);
+      });
     });
 
     test('a cancel by the user is not answered by the fallback', () async {

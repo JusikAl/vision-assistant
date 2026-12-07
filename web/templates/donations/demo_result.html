@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block title %}Демонстрация оплаты: итог{% endblock %}{% block content %}
+<section class="panel donation-status donation-demo" aria-labelledby="demo-title">
+  {% include 'donations/partials/demo_banner.html' %}
+  <div class="eyebrow">ПОДДЕРЖКА ПРОЕКТА · ДЕМОНСТРАЦИЯ</div>
+  {% if succeeded %}
+    <h1 id="demo-title">Шаг 3 из 3: банк подтвердил бы оплату</h1>
+    <p role="status">При настоящей оплате сайт получил бы от банка подписанное подтверждение на <strong>{{ amount }} ₸</strong> и только после этого показал бы «Спасибо за поддержку!».</p>
+  {% else %}
+    <h1 id="demo-title">Шаг 3 из 3: банк отклонил бы оплату</h1>
+    <p role="status">При настоящей оплате банк сообщил бы сайту об отказе, деньги ({{ amount }} ₸) не списались бы, и сайт предложил бы попробовать ещё раз.</p>
+  {% endif %}
+  <p>Сейчас ничего не произошло: деньги не списаны, в базе ничего не записано.</p>
+  {% include 'donations/partials/demo_steps.html' with step=3 %}
+  <p class="mt-3 mb-0"><a href="{% url 'support' %}#project-support">Вернуться к разделу поддержки</a></p>
+</section>
+{% endblock %}

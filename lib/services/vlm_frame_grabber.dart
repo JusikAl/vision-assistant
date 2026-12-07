@@ -19,6 +19,7 @@ class VlmFrameGrabber {
     required this.sensorOrientation,
     required this.activeTask,
     required this.busBox,
+    this.objects,
   });
 
   final FrameEncoder encoder;
@@ -31,6 +32,9 @@ class VlmFrameGrabber {
 
   /// Largest fresh YOLO box of a bus, or null.
   final NormalizedBox? Function() busBox;
+
+  /// Confirmed detector objects at capture time, sent with a description.
+  final List<ObjectHint> Function()? objects;
 
   static const _maxAge = Duration(milliseconds: 250);
 
@@ -102,6 +106,9 @@ class VlmFrameGrabber {
     // Text and bus numbers need detail; a scene description does not.
     final maxDimension = task == VlmTask.describe ? 640 : 1280;
     final crop = task == VlmTask.bus ? busBox() : null;
+    final hints = task == VlmTask.describe
+        ? objects?.call() ?? const <ObjectHint>[]
+        : const <ObjectHint>[];
     unawaited(
       encoder
           .encode(frame, rotation, maxDimension: maxDimension)
@@ -123,6 +130,7 @@ class VlmFrameGrabber {
                     acquisitionMs: acquisitionMs,
                     preprocessingMs: watch.elapsedMicroseconds / 1000,
                     task: task,
+                    objects: hints,
                   ),
                 );
               }

@@ -19,9 +19,16 @@ connection negotiation and Start/Stop paths remain in place.
 
 ## Observation policy
 
-- Confidence >= 0.55; stairs, manholes, people, dogs and trees require >= 0.60.
-- Two consecutive matching observations, at least 120 ms apart. Gaps over
-  1500 ms, missing detections, stale results and mode/geometry changes reset
+- Per-class confidence thresholds chosen by F2 on the ROD validation split and
+  confirmed on test (`tool/model_quality_gate.py --tune-thresholds`): people,
+  cars, buses, trucks, motorcycles, stairs, manholes, poles, trees and chairs
+  from 0.25 (the decoder floor); guard rails 0.35; dogs 0.60; the rarer classes
+  keep the 0.55 default. The sweep covered the on-device TFLite model only, so
+  LAN-server detections keep the untuned thresholds (0.55; 0.60 for people,
+  stairs, manholes, dogs and trees).
+- Two matching observations within three consecutive results, at least
+  120 ms apart (one missed result keeps an unconfirmed track; two in a row
+  reset it). Gaps over 1500 ms, stale results and mode/geometry changes reset
   confirmation. Multiple same-class detections in one frame cannot confirm
   each other. Matching is one-to-one, based on IoU or bounded relative movement.
 - The box center determines left/center/right, with boundary hysteresis.
@@ -52,7 +59,10 @@ passes the explicit metric-quality contract:
 
 The current server provides experimental distance_m without these reliability
 fields. It therefore continues displaying Depth values but automatic warnings
-remain visual-only. Reliability metadata must come from a validated provider;
+remain visual-only. The one use of the experimental value: among alerts of the
+same priority the nearer object is spoken first
+(`SafetyService.rankingDistance`, 0.3–20 m, at most 1000 ms old). It never
+changes a priority or the spoken text. Reliability metadata must come from a validated provider;
 setting flags on experimental monocular estimates would not validate them.
 
 ## Speaker lifecycle

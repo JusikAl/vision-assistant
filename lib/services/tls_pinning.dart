@@ -91,9 +91,12 @@ class _PairedClient extends http.BaseClient {
 
 /// No 0/O and 1/I: the code is read from the laptop and typed on the phone.
 const pairingAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-final _pairingCode = RegExp('^[$pairingAlphabet]{8}\$');
 
-/// "abcd-efgh " -> "ABCDEFGH"; null when it is not a pairing code.
+/// 12 characters (60 bits): see backend/pairing.py.
+const pairingCodeLength = 12;
+final _pairingCode = RegExp('^[$pairingAlphabet]{$pairingCodeLength}\$');
+
+/// "abcd-efgh-jklm " -> "ABCDEFGHJKLM"; null when it is not a pairing code.
 String? normalizePairingCode(String? input) {
   if (input == null) return null;
   final code = input.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();

@@ -49,6 +49,7 @@ class DistanceEstimator {
     required int imageHeight,
     required CameraTilt? tilt,
     required double verticalFov,
+    bool serverModel = false,
   }) {
     if (tilt == null) {
       return 'Не удалось определить наклон телефона. '
@@ -57,7 +58,7 @@ class DistanceEstimator {
     if (tilt.roll.abs() > maxRoll) {
       return 'Держите телефон ровно, без наклона вбок, и спросите снова.';
     }
-    final target = _target(detections, imageWidth, imageHeight);
+    final target = _target(detections, imageWidth, imageHeight, serverModel);
     if (target == null) {
       return 'Перед камерой нет объектов, до которых можно оценить расстояние.';
     }
@@ -102,7 +103,12 @@ class DistanceEstimator {
   }
 
   /// Nearest known obstacle in the central band, else the nearest anywhere.
-  _Target? _target(List<Detection> detections, int width, int height) {
+  _Target? _target(
+    List<Detection> detections,
+    int width,
+    int height,
+    bool serverModel,
+  ) {
     if (width <= 0 || height <= 0) return null;
     final candidates = <_Target>[];
     for (final detection in detections) {
@@ -113,6 +119,7 @@ class DistanceEstimator {
             className.trim().toLowerCase() == 'teraffic barrel'
                 ? 'traffic barrel'
                 : className,
+            serverModel: serverModel,
           ) ??
           1;
       if (name == null || detection.confidence < threshold) continue;

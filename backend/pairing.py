@@ -25,14 +25,18 @@ from pathlib import Path
 
 # No 0/O and 1/I: the code is read aloud and typed on a phone.
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-CODE = re.compile(f"[{ALPHABET}]{{8}}")
+# 12 characters = 60 bits. One discovery reply overheard on the Wi-Fi lets
+# anyone test guesses offline (the HMAC is fast); 8 characters (40 bits)
+# fall to a single GPU, 60 bits do not in practice.
+LENGTH = 12
+CODE = re.compile(f"[{ALPHABET}]{{{LENGTH}}}")
 DEFAULT_DIR = Path(__file__).resolve().parent / "certs"
 CODE_NAME = "pairing_code.txt"
 TOKEN_HEADER = b"x-navi-token"
 
 
 def normalize(value: str | None) -> str | None:
-    """'abcd-efgh ' -> 'ABCDEFGH'; None when it is not a valid code."""
+    """'abcd-efgh-jklm ' -> 'ABCDEFGHJKLM'; None when it is not a valid code."""
     if not value:
         return None
     code = re.sub(r"[\s-]", "", value).upper()
@@ -40,11 +44,11 @@ def normalize(value: str | None) -> str | None:
 
 
 def generate() -> str:
-    return "".join(secrets.choice(ALPHABET) for _ in range(8))
+    return "".join(secrets.choice(ALPHABET) for _ in range(LENGTH))
 
 
 def display(code: str) -> str:
-    return f"{code[:4]}-{code[4:]}"
+    return "-".join(code[i:i + 4] for i in range(0, len(code), 4))
 
 
 def ensure_code(directory: Path = DEFAULT_DIR) -> str:
@@ -55,6 +59,9 @@ def ensure_code(directory: Path = DEFAULT_DIR) -> str:
         code = normalize(path.read_text(encoding="ascii", errors="ignore"))
         if code:
             return code
+        # An old 8-character code is replaced: phones must be paired again.
+        print("Pairing code renewed (now 12 characters): enter the new code "
+              "on every phone.", file=sys.stderr)
     code = generate()
     path.write_text(code + "\n", encoding="ascii")
     try:

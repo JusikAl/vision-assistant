@@ -2,6 +2,7 @@ package kz.navisense.app
 
 import android.os.Debug
 import android.os.Process
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +22,21 @@ class MainActivity : FlutterActivity() {
         device = DeviceBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         compass = CompassBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         ocr = OcrBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Detection and route guidance keep the screen on: a screen timeout
+        // pauses the app and would silence warnings (ScreenAwake in Dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "navisense/screen")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "keepOn") {
+                    result.notImplemented()
+                } else {
+                    if (call.arguments == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "navigation/performance")
             .setMethodCallHandler { call, result ->
                 if (call.method != "snapshot") {

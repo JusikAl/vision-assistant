@@ -26,7 +26,7 @@ if ($LASTEXITCODE -ne 0 -or $fingerprint -notmatch '^[a-f0-9]{64}$') { throw 'Co
 $env:VLM_TLS_SHA256 = $fingerprint
 $tlsArgs = @('--ssl-keyfile', (Join-Path $certDir 'server.key'), '--ssl-certfile', (Join-Path $certDir 'server.crt'))
 $pairingCode = (& $pythonPath (Join-Path $repoPath 'backend/pairing.py') $certDir | Select-Object -Last 1).Trim()
-if ($LASTEXITCODE -ne 0 -or $pairingCode -notmatch '^[A-Z2-9]{8}$') { throw 'Could not create the pairing code.' }
+if ($LASTEXITCODE -ne 0 -or $pairingCode -notmatch '^[A-Z2-9]{12}$') { throw 'Could not create the pairing code.' }
 $env:NAVI_PAIRING_CODE = $pairingCode
 
 $lanAddresses = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
@@ -87,7 +87,7 @@ foreach ($lanAddress in $lanAddresses) {
 }
 Write-Output "Discovery: UDP 8001. Trusted networks: $env:VLM_ALLOWED_NETWORKS"
 Write-Output "TLS on. Certificate SHA-256 (the phone pins it): $env:VLM_TLS_SHA256"
-Write-Output "Pairing code for the phone: $($pairingCode.Substring(0, 4))-$($pairingCode.Substring(4))"
+Write-Output "Pairing code for the phone: $($pairingCode.Substring(0, 4))-$($pairingCode.Substring(4, 4))-$($pairingCode.Substring(8))"
 Write-Output '  Enter it once in the app: Wi-Fi icon -> Pairing code. To revoke all phones, delete backend/certs/pairing_code.txt and restart.'
 Write-Output 'Use a trusted Private Windows network. No router port forwarding is needed.'
 if ($CheckOnly) { return }

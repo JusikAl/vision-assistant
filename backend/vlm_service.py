@@ -164,6 +164,33 @@ class VlmService:
             finally:
                 self.jobs.pop(request_id, None)
 
+    async def warm_up(self):
+        """Load the model (with its vision encoder) right after server start,
+        so the first phone request does not pay the ~28 s cold load. One tiny
+        image, one output token. Never raises and never takes the request
+        slot: a real request arriving meanwhile simply waits in Ollama."""
+        image = io.BytesIO()
+        Image.new("RGB", (32, 32), "gray").save(image, "JPEG")
+        payload = {
+            "model": self.settings.model, "stream": False, "keep_alive": "10m",
+            "messages": [{"role": "system", "content": PROMPT},
+                         {"role": "user", "content": "Опиши снимок.",
+                          "images": [base64.b64encode(image.getvalue()).decode("ascii")]}],
+            "options": {"num_ctx": self.settings.num_ctx, "num_predict": 1},
+        }
+        limit = max(self.settings.timeout_seconds, 90)
+        started = time.perf_counter()
+        try:
+            async with asyncio.timeout(limit):
+                async with httpx.AsyncClient(transport=self.transport, timeout=limit, trust_env=False) as client:
+                    response = await client.post(self.settings.ollama_url.rstrip("/") + "/api/chat", json=payload)
+                    response.raise_for_status()
+                    load_ms = round(response.json().get("load_duration", 0) / 1e6, 2)
+        except (TimeoutError, httpx.HTTPError, ValueError, AttributeError) as error:
+            return {"status": "failed", "error": type(error).__name__}
+        return {"status": "ok", "model": self.settings.model, "load_ms": load_ms,
+                "warmup_ms": round((time.perf_counter() - started) * 1000, 2)}
+
     def cancel(self, request_id, owner):
         job = self.jobs.get(request_id)
         if job and job[0] == owner:

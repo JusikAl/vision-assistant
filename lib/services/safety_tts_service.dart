@@ -168,6 +168,11 @@ class SafetyTtsService {
   static const alertMaxAge = Duration(milliseconds: 1500);
   static const messageMaxAge = Duration(seconds: 4);
 
+  /// The P1 cooldown identity of a P0 one
+  /// (`name:track:id:side:priority[:approaching]`, see SafetyService).
+  static String _asP1Identity(String key) =>
+      key.replaceFirst(RegExp(r':4(?=(?::approaching)?$)'), ':3');
+
   /// An interrupted reply waits behind warnings at most this long.
   static const resumeMaxAge = Duration(seconds: 20);
   // The resume offset never moves backwards and every wait is capped by
@@ -217,6 +222,7 @@ class SafetyTtsService {
     'failed_until': _failedUntil.length,
   };
   String describeScene() => _safety.describeScene();
+  List<(String, String)> confirmedObjects() => _safety.confirmedObjects();
 
   bool get enabled => _enabled;
   bool get isSpeaking => _active != null;
@@ -395,6 +401,7 @@ class SafetyTtsService {
     required int imageHeight,
     bool allowReliableDepth = false,
     double frameAgeMs = 0,
+    bool serverModel = false,
   }) {
     final watch = Stopwatch()..start();
     final alerts = _safety.evaluate(
@@ -403,6 +410,7 @@ class SafetyTtsService {
       imageHeight: imageHeight,
       allowReliableDepth: allowReliableDepth,
       frameAgeMs: frameAgeMs,
+      serverModel: serverModel,
     );
     onFrame(alerts);
     lastSafetyMs = watch.elapsedMicroseconds / 1000;
@@ -714,14 +722,19 @@ class SafetyTtsService {
                 priority: WarningPriority.p1.value,
                 observedAt: old.observedAt,
                 confidence: old.confidence,
-                identities: old.identities
-                    .map((key) => key.replaceFirst(RegExp(r':4$'), ':3'))
-                    .toList(),
+                // Cools down under both keys: the same track must not be
+                // announced again at once as P1 (no depth) nor as P0.
+                identities: {
+                  ...old.identities.map(_asP1Identity),
+                  ...old.identities,
+                }.toList(),
                 firstResultAt: old.firstResultAt,
                 firstCameraAt: old.firstCameraAt,
                 confirmedAt: old.confirmedAt,
+                riskScore: old.riskScore,
                 detectedAtUs: old.detectedAtUs,
                 decisionAtUs: old.decisionAtUs,
+                approaching: old.approaching,
               );
               _event(
                 'RISK_EVALUATED',

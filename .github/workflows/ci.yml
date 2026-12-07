@@ -49,7 +49,7 @@ jobs:
       - run: pip install -c requirements.lock.txt fastapi pytest numpy "cryptography>=42" -r requirements-vlm.txt
       - run: python -m pytest
       - name: Model quality gate logic
-        run: pip install numpy && python -m pytest ../tool/test_model_quality_gate.py
+        run: pip install numpy && python -m pytest ../tool/test_model_quality_gate.py ../tool/test_compare_metrics.py
 
   android:
     name: Android (Kotlin) unit tests
