@@ -1,4 +1,5 @@
 """FreedomPay donations. All provider traffic is mocked: no real payments."""
+import contextlib
 import hashlib
 import xml.etree.ElementTree as ET
 from decimal import Decimal
@@ -7,6 +8,7 @@ from urllib.parse import parse_qsl
 
 import httpx
 from django.core.cache import cache
+from django.db import transaction
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
@@ -65,7 +67,9 @@ class NotConfiguredTests(TestCase):
         for name in ("landing", "support"):
             response = self.client.get(reverse(name))
             self.assertContains(response, 'href="https://www.donationalerts.com/r/project_owner"')
-            self.assertContains(response, "Оплата картой через FreedomPay скоро появится.")
+            # No card block and no promise of one until a provider is configured.
+            self.assertNotContains(response, "FreedomPay")
+            self.assertNotContains(response, "Пожертвовать картой")
             self.assertNotContains(response, 'name="amount"')
         response = self.client.post(reverse("donations:freedompay_start"), {"amount": "1000"})
         self.assertRedirects(response, reverse("support") + "#project-support", fetch_redirect_response=False)
@@ -192,6 +196,31 @@ class FreedomPayFlowTests(TestCase):
                                           "pg_currency": "KZT", "pg_payment_status": "success"}, "get_status3.php")
         with mock.patch("donations.views.FreedomPayClient", client_with(genuine)):
             self.client.get(reverse("donations:freedompay_return", args=[donation.pk, "success"]))
+        donation.refresh_from_db()
+        self.assertEqual(donation.status, Donation.Status.SUCCEEDED)
+
+    def test_status_is_fetched_before_the_row_is_locked(self):
+        donation = self.pending()
+        real_atomic, depth, seen = transaction.atomic, [], []
+
+        @contextlib.contextmanager
+        def tracking_atomic(*args, **kwargs):
+            with real_atomic(*args, **kwargs):
+                depth.append(1)
+                try:
+                    yield
+                finally:
+                    depth.pop()
+
+        def reply(request):
+            seen.append(len(depth))  # no transaction of the view is open
+            return xml_response({"pg_status": "ok", "pg_payment_id": "777001", "pg_amount": "1500",
+                                 "pg_currency": "KZT", "pg_payment_status": "success"}, "get_status3.php")
+
+        with (mock.patch("donations.views.transaction.atomic", tracking_atomic),
+              mock.patch("donations.views.FreedomPayClient", client_with(reply))):
+            self.client.get(reverse("donations:status", args=[donation.pk]))
+        self.assertEqual(seen, [0])
         donation.refresh_from_db()
         self.assertEqual(donation.status, Donation.Status.SUCCEEDED)
 

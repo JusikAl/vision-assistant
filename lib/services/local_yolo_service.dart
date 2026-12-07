@@ -81,6 +81,16 @@ class _PendingFrame {
   final int id;
   final Stopwatch elapsed = Stopwatch()..start();
   Timer? slowTimer;
+
+  /// Survives [LocalYoloService.cancelPending]: a cancelled frame still
+  /// holds the native slot until the worker answers.
+  Timer? hungTimer;
+
+  void stopTimers() {
+    slowTimer?.cancel();
+    hungTimer?.cancel();
+  }
+
   double transferMs = 0;
   final Completer<LocalYoloResult> completer = Completer<LocalYoloResult>();
 }
@@ -89,6 +99,14 @@ class YoloRequestCancelled implements Exception {
   const YoloRequestCancelled();
   @override
   String toString() => 'YOLO request cancelled';
+}
+
+/// The worker did not answer one frame within
+/// [LocalYoloService.hungFrameThreshold] and was stopped; the next
+/// initialize() starts a new one.
+class YoloWorkerHung extends StateError {
+  YoloWorkerHung(Duration after)
+    : super('YOLO worker did not answer for ${after.inSeconds} s');
 }
 
 // The interpreter is created, used and destroyed in the SAME isolate.
@@ -314,6 +332,7 @@ class LocalYoloService {
     this.threads = _kThreads,
     this.useXnnpack = _kXnnpack,
     this.slowFrameThreshold = const Duration(seconds: 20),
+    this.hungFrameThreshold = const Duration(seconds: 30),
     @visibleForTesting this.modelLoader,
     @visibleForTesting this.workerEntryPoint,
   }) {
@@ -325,6 +344,10 @@ class LocalYoloService {
   final int threads;
   final bool useXnnpack;
   final Duration slowFrameThreshold;
+
+  /// A frame unanswered this long means a hung native invoke: without a
+  /// restart every later frame would be dropped as "busy" for good.
+  final Duration hungFrameThreshold;
   final Future<ByteData> Function()? modelLoader;
   final void Function(dynamic)? workerEntryPoint;
   static const Duration _initTimeout = Duration(seconds: 90);
@@ -460,7 +483,7 @@ class LocalYoloService {
         final pending = _pending;
         if (pending == null || pending.id != message['id']) return;
         _pending = null;
-        pending.slowTimer?.cancel();
+        pending.stopTimers();
         if (pending.completer.isCompleted) return;
 
         if (message['ok'] == true) {
@@ -551,6 +574,16 @@ class LocalYoloService {
         'worker_retained=true frames_dropped_while_busy=true',
       );
     });
+    // Only a frame that never answers stops the worker. The killed isolate
+    // cannot leave a blocked native call, but a new worker can serve frames.
+    pending.hungTimer = Timer(hungFrameThreshold, () {
+      if (!identical(_pending, pending)) return;
+      debugPrint(
+        'OFFLINE HUNG frame_id=${pending.id} '
+        'elapsed_ms=${pending.elapsed.elapsedMilliseconds} worker_restart=true',
+      );
+      unawaited(_teardown(YoloWorkerHung(hungFrameThreshold)));
+    });
     final result = await pending.completer.future;
     _completedFrames++;
     if (appDiagnosticsEnabled &&
@@ -577,7 +610,7 @@ class LocalYoloService {
   // The old frame drains in the worker and its result is discarded.
   void cancelPending() {
     final pending = _pending;
-    pending?.slowTimer?.cancel();
+    pending?.slowTimer?.cancel(); // hungTimer stays: the slot is still held
     if (pending != null && !pending.completer.isCompleted) {
       pending.completer.completeError(const YoloRequestCancelled());
     }
@@ -591,7 +624,7 @@ class LocalYoloService {
     final errorSubscription = _errorSubscription;
     final ready = _ready;
     final pending = _pending;
-    pending?.slowTimer?.cancel();
+    pending?.stopTimers();
 
     _isolate = null;
     _workerSend = null;

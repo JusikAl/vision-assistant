@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
-import 'package:yolo_live_detection/services/wake_word_service.dart';
-import 'package:yolo_live_detection/services/vosk_service.dart';
+import 'package:navisense/services/wake_word_service.dart';
+import 'package:navisense/services/vosk_service.dart';
 
 class FakeWakeBackend implements WakeWordBackend {
   final controller = StreamController<Map<String, dynamic>>.broadcast(

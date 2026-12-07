@@ -2,7 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:yolo_live_detection/services/safety_service.dart';
+import 'package:navisense/services/safety_service.dart';
 
 void main() {
   var now = DateTime(2026);

@@ -57,6 +57,57 @@ double distanceToPolyline(LatLng p, List<LatLng> line) {
   return best;
 }
 
+/// Distance along [line] at each of its points, meters (first is 0).
+List<double> cumulativeDistances(List<LatLng> line) {
+  final result = <double>[];
+  var sum = 0.0;
+  for (var i = 0; i < line.length; i++) {
+    if (i > 0) sum += distanceMeters(line[i - 1], line[i]);
+    result.add(sum);
+  }
+  return result;
+}
+
+/// The point of [line] nearest to [p]: how far from [p] it is and how far
+/// along the line. Only segments that overlap [minAlong]..[maxAlong] (meters
+/// along the line, see [cumulativeDistances]) are considered, so a route that
+/// doubles back on itself is matched near the user's last progress.
+({double distance, double along})? projectOntoPolyline(
+  LatLng p,
+  List<LatLng> line,
+  List<double> cumulative, {
+  double minAlong = double.negativeInfinity,
+  double maxAlong = double.infinity,
+}) {
+  if (line.isEmpty || cumulative.length != line.length) return null;
+  if (line.length == 1) {
+    return (distance: distanceMeters(p, line.first), along: 0);
+  }
+  final k = math.cos(_rad(p.lat));
+  (double, double) xy(LatLng q) => (
+    _rad(q.lon - p.lon) * k * _earthRadiusM,
+    _rad(q.lat - p.lat) * _earthRadiusM,
+  );
+  ({double distance, double along})? best;
+  for (var i = 0; i + 1 < line.length; i++) {
+    if (cumulative[i + 1] < minAlong || cumulative[i] > maxAlong) continue;
+    final (ax, ay) = xy(line[i]);
+    final (bx, by) = xy(line[i + 1]);
+    final dx = bx - ax, dy = by - ay;
+    final len2 = dx * dx + dy * dy;
+    final t = len2 == 0 ? 0.0 : (-(ax * dx + ay * dy) / len2).clamp(0.0, 1.0);
+    final cx = ax + t * dx, cy = ay + t * dy;
+    final distance = math.sqrt(cx * cx + cy * cy);
+    if (best == null || distance < best.distance) {
+      best = (
+        distance: distance,
+        along: cumulative[i] + t * (cumulative[i + 1] - cumulative[i]),
+      );
+    }
+  }
+  return best;
+}
+
 /// Spoken direction of [targetBearing] relative to the walking [heading].
 String relativeDirection(double heading, double targetBearing) {
   final diff = ((targetBearing - heading + 540) % 360) - 180; // -180..180

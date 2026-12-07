@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
@@ -18,6 +17,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../core/app_config.dart';
+import '../core/detection.dart';
 import 'beta_diagnostics.dart';
 import 'detection_mode_manager.dart';
 import 'detection_watchdog.dart';
@@ -31,7 +31,9 @@ import 'lan_connection_service.dart';
 import 'local_yolo_service.dart';
 import 'performance_report.dart';
 import 'safety_tts_service.dart';
+import 'vlm_frame_grabber.dart';
 import 'vlm_service.dart';
+import 'cloud_access.dart';
 import 'cloud_vlm_backend.dart';
 import 'distance_estimator.dart';
 import 'jpeg_crop.dart';
@@ -39,6 +41,7 @@ import 'navigation/compass.dart';
 import 'navigation/navigation_assistant.dart';
 import 'offline_ocr_backend.dart';
 import 'navigation/place_category.dart';
+import 'screen_awake.dart';
 import 'voice_command_handler.dart';
 import 'voice_command_parser.dart';
 import 'voice_command_router.dart';
@@ -58,8 +61,15 @@ class LiveDetectionController extends ChangeNotifier {
   /// Applies [fn] and notifies the page. Safe after dispose (no-op notify).
   void _update([VoidCallback? fn]) {
     fn?.call();
+    _syncScreenAwake();
     if (!_disposed) notifyListeners();
   }
+
+  final ScreenAwake _screenAwake = ScreenAwake();
+
+  /// The screen stays on while detection or route guidance runs.
+  void _syncScreenAwake() =>
+      _screenAwake.set(!_disposed && (running || _navigation.guiding));
 
   CameraController? cameraController;
   Future<void>? _cameraInitialization;
@@ -68,6 +78,15 @@ class LiveDetectionController extends ChangeNotifier {
   StreamSubscription<dynamic>? subscription;
 
   Timer? responseTimeout;
+
+  /// A server reply older than SafetyService.maxFrameGap (1.5 s) is dropped
+  /// as stale anyway, so a server this late gives no warnings while local
+  /// detection would: switch to it instead of waiting 10 s.
+  static const serverReplyTimeout = Duration(seconds: 3);
+
+  /// The first reply on a connection may include the server's model warm-up.
+  static const firstServerReplyTimeout = Duration(seconds: 10);
+  bool _serverAnswered = false;
 
   final _encoder = FrameEncoder();
   final DetectionModeManager _modeManager = DetectionModeManager();
@@ -332,11 +351,25 @@ class LiveDetectionController extends ChangeNotifier {
     }
   }
 
-  /// Cloud description (Claude API) when a key is built in; it needs only
-  /// the internet, not the LAN server, so it also works in offline-only mode.
-  /// Qwen3-VL 2B on the LAN server stays as the fallback and the keyless path.
-  static const _cloudVlm = CloudVlmConfig.fromEnvironment;
-  bool get cloudDescription => _cloudVlm.configured;
+  /// Cloud description (Claude through the project website) once a device
+  /// key is entered; it needs only the internet, not the LAN server, so it
+  /// also works in offline-only mode. Qwen3-VL 2B on the LAN server stays as
+  /// the fallback and the keyless path.
+  final CloudAccess _cloud = CloudAccess.instance;
+  bool get cloudDescription => _cloud.configured;
+  bool get cloudAvailable => _cloud.available;
+  String? get cloudKeyHint => _cloud.keyHint;
+
+  void _cloudChanged() {
+    if (_alive) _update(() {});
+  }
+
+  /// Saves (or with null removes) the website device key.
+  Future<void> setCloudKey(String? key) async {
+    cancelEnvironmentDescription();
+    await _cloud.setKey(key);
+  }
+
   bool get _vlmReachable =>
       cloudDescription || (!_offlineOnly && _lan.available);
 
@@ -345,7 +378,7 @@ class LiveDetectionController extends ChangeNotifier {
     // the last one only for «прочитай» / «какой автобус».
     backend: FallbackVlmBackend(
       primary: FallbackVlmBackend(
-        primary: ClaudeVlmBackend(_cloudVlm),
+        primary: CloudVlmBackend(_cloud),
         secondary: HttpVlmBackend.configured(
           () => _lan.address!,
           canRequest: () => !_offlineOnly && _lan.available,
@@ -353,26 +386,37 @@ class LiveDetectionController extends ChangeNotifier {
         ),
         primaryEnabled: () => cloudDescription,
         secondaryAvailable: () => !_offlineOnly && _lan.available,
+        // The website gives Claude 25 s. Qwen answers a warm request in about
+        // 2.5 s, so after 5 s of silence it races Claude; the first wins.
+        primaryTimeout: const Duration(seconds: 30),
+        hedgeAfter: const Duration(seconds: 5),
       ),
       secondary: OfflineOcrBackend(),
       primaryEnabled: () => _vlmReachable,
       secondaryAvailable: () => true,
       secondaryAccepts: (frame) => OfflineOcrBackend.supports(frame.task),
-      primaryTimeout: const Duration(seconds: 40),
+      primaryTimeout: const Duration(seconds: 45),
       primaryName: 'vlm',
       secondaryName: 'offline_ocr',
     ),
     canRequest: () =>
         _vlmReachable || OfflineOcrBackend.supports(_vlm.activeTask),
-    capture: _captureVlmFrame,
+    capture: () => _vlmFrames.capture(),
     speak: (text, owner, isCurrent) =>
         _safetyTts.speakMessage(text, owner: owner, isCurrent: isCurrent),
     cancelSpeech: _safetyTts.cancelMessage,
   );
-  Completer<VlmFrame>? _vlmFrameRequest;
-  CameraImage? _latestVlmFrame;
-  DateTime? _latestVlmFrameAt, _vlmRequestedAt;
-  int _vlmCaptureEpoch = 0;
+  late final _vlmFrames = VlmFrameGrabber(
+    encoder: _encoder,
+    canCapture: () =>
+        _alive && running && cameraController?.value.isStreamingImages == true,
+    running: () => running,
+    sensorOrientation: () =>
+        cameraController?.description.sensorOrientation ?? 90,
+    activeTask: () => _vlm.activeTask,
+    busBox: () => _freshBox('Bus'),
+    objects: () => ObjectHint.summarize(_safetyTts.confirmedObjects()),
+  );
   String _vlmCameraMessage = '';
 
   // Legacy manual Vosk actions remain opt-in after earlier live false positives.
@@ -405,8 +449,7 @@ class LiveDetectionController extends ChangeNotifier {
   final NativeCompass _compass = NativeCompass();
   static final _distance = DistanceEstimator(
     cameraHeight:
-        double.tryParse(const String.fromEnvironment('CAMERA_HEIGHT_M')) ??
-        1.3,
+        double.tryParse(const String.fromEnvironment('CAMERA_HEIGHT_M')) ?? 1.3,
   );
   static const _cameraInfo = MethodChannel('navisense/camera');
   double? _verticalFov;
@@ -437,6 +480,7 @@ class LiveDetectionController extends ChangeNotifier {
         imageHeight: imageHeight,
         tilt: _compass.tilt,
         verticalFov: _verticalFov ?? 66,
+        serverModel: _detectionsFromServer,
       );
     } finally {
       _compass.release(owner);
@@ -446,6 +490,7 @@ class LiveDetectionController extends ChangeNotifier {
   /// Nearest-place search and spoken walking guidance (2GIS + GPS).
   late final NavigationAssistant _navigation = NavigationAssistant(
     compass: _compass,
+    onGuidingChanged: (_) => _syncScreenAwake(),
     speak: (text) async {
       if (!_alive) return;
       lastVoiceReply = text;
@@ -477,7 +522,10 @@ class LiveDetectionController extends ChangeNotifier {
   String status = 'Подготовка камеры';
   String lastSafetyWarning = '';
 
-  List<dynamic> detections = [];
+  List<Detection> detections = const [];
+
+  /// [detections] came from the LAN server model, not the on-device one.
+  bool _detectionsFromServer = false;
 
   int imageWidth = 0;
   int imageHeight = 0;
@@ -516,6 +564,8 @@ class LiveDetectionController extends ChangeNotifier {
     _started = true;
     _lan.addListener(_lanChanged);
     unawaited(_lan.start());
+    _cloud.addListener(_cloudChanged);
+    unawaited(_cloud.load());
     _performance.start();
     unawaited(
       BetaPlatform()
@@ -820,6 +870,7 @@ class LiveDetectionController extends ChangeNotifier {
     _vlmCameraMessage = '';
     _safetyTts.resetScene();
     final session = ++_session;
+    _offlineYoloFailures = 0;
     _detectStartup = Stopwatch()..start();
     _awaitingFirstResult = true;
     final wasPreloaded = _localYolo.isReady;
@@ -906,6 +957,7 @@ class LiveDetectionController extends ChangeNotifier {
     _localYolo.cancelPending();
     waitingForResponse = false;
     lastResult = null;
+    _serverAnswered = false;
     _modeManager.setConnected();
     socket = channel;
     subscription = channel.stream.listen(
@@ -968,7 +1020,7 @@ class LiveDetectionController extends ChangeNotifier {
       waitingForResponse = false;
       lastSent = DateTime.fromMillisecondsSinceEpoch(0);
       _update(() {
-        detections = [];
+        detections = const [];
         imageWidth = 0;
         imageHeight = 0;
         depthEnabled = false;
@@ -1012,7 +1064,7 @@ class LiveDetectionController extends ChangeNotifier {
       _localYolo.beginSession();
       _startReconnectTimer();
       _update(() {
-        detections = [];
+        detections = const [];
         imageWidth = 0;
         imageHeight = 0;
         depthEnabled = false;
@@ -1058,11 +1110,8 @@ class LiveDetectionController extends ChangeNotifier {
   }
 
   void processFrame(CameraImage frame) {
-    _latestVlmFrame = frame;
-    _latestVlmFrameAt = DateTime.now().toUtc();
-    _offerVlmFrame(
-      frame,
-    ); // One requested frame; never await VLM from the detection pipeline.
+    // One requested frame; never await VLM from the detection pipeline.
+    _vlmFrames.onFrame(frame);
     if (defaultTargetPlatform != TargetPlatform.android) {
       _performance.cameraFrame();
     }
@@ -1106,6 +1155,12 @@ class LiveDetectionController extends ChangeNotifier {
     }
   }
 
+  int _serverFrameErrors = 0;
+
+  /// Offline YOLO errors in a row that are retried before detection stops.
+  static const maxOfflineYoloRetries = 2;
+  int _offlineYoloFailures = 0;
+
   Future<void> _processOfflineFrame(CameraImage frame, int rotation) async {
     final session = _session;
     final frameWatch = Stopwatch()..start();
@@ -1113,6 +1168,7 @@ class LiveDetectionController extends ChangeNotifier {
       // Connected Mode continues using the original JPEG/WebSocket encoder.
       // Offline Mode reads NV21 directly and avoids the JPEG round-trip.
       final result = await _localYolo.detectNv21(frame, rotation);
+      _offlineYoloFailures = 0;
       if (!_alive ||
           !running ||
           session != _session ||
@@ -1153,7 +1209,8 @@ class LiveDetectionController extends ChangeNotifier {
           : now.difference(lastResult!).inMicroseconds;
       lastResult = now;
       _update(() {
-        detections = result.detections;
+        detections = Detection.parseAll(result.detections);
+        _detectionsFromServer = false;
         imageWidth = result.imageWidth;
         imageHeight = result.imageHeight;
         processingMs = result.processingMs;
@@ -1168,6 +1225,22 @@ class LiveDetectionController extends ChangeNotifier {
     } catch (error) {
       if (error is YoloRequestCancelled || session != _session) return;
       debugPrint('OFFLINE YOLO ERROR: $error');
+      // One bad frame or a crashed worker isolate should not end detection:
+      // restart the worker (initialize() is a no-op while it is alive) and
+      // keep going; stop only after repeated failures in a row.
+      if (running &&
+          _modeManager.isOffline &&
+          !stopping &&
+          ++_offlineYoloFailures <= maxOfflineYoloRetries) {
+        _beta.status('yolo', 'retry');
+        try {
+          await _localYolo.initialize();
+          if (session == _session) return;
+        } catch (retryError) {
+          debugPrint('OFFLINE YOLO RESTART FAILED: $retryError');
+        }
+      }
+      if (session != _session) return;
       if (running && _modeManager.isOffline && !stopping) {
         await stopDetection(
           errorMessage: 'Обнаружение недоступно: ошибка локальной модели',
@@ -1198,11 +1271,14 @@ class LiveDetectionController extends ChangeNotifier {
 
       responseTimeout?.cancel();
 
-      responseTimeout = Timer(const Duration(seconds: 10), () {
-        if (running) {
-          unawaited(_switchToOffline('Сервер не ответил вовремя'));
-        }
-      });
+      responseTimeout = Timer(
+        _serverAnswered ? serverReplyTimeout : firstServerReplyTimeout,
+        () {
+          if (running) {
+            unawaited(_switchToOffline('Сервер не ответил вовремя'));
+          }
+        },
+      );
     } catch (error) {
       if (session != _session) return;
       debugPrint('Frame processing error: $error');
@@ -1223,11 +1299,24 @@ class LiveDetectionController extends ChangeNotifier {
     try {
       final data = jsonDecode(message as String) as Map<String, dynamic>;
 
-      if (!data.containsKey('detections')) return;
+      if (!data.containsKey('detections')) {
+        if (data.containsKey('error')) {
+          // The server rejected this one frame but keeps the connection:
+          // release the reply timeout; finally lets the next frame go.
+          responseTimeout?.cancel();
+          responseTimeout = null;
+          _serverAnswered = true;
+          _serverFrameErrors++;
+          debugPrint('Server frame error: ${data['error']}');
+          _beta.metric('server_frame_errors', _serverFrameErrors.toDouble());
+        }
+        return;
+      }
       _logFirstDetectionResult('connected');
 
       responseTimeout?.cancel();
       responseTimeout = null;
+      _serverAnswered = true;
 
       final frameDetections = data['detections'] as List<dynamic>? ?? [];
       final frameWidth = (data['image_width'] as num?)?.toInt() ?? 0;
@@ -1240,6 +1329,7 @@ class LiveDetectionController extends ChangeNotifier {
         imageHeight: frameHeight,
         allowReliableDepth: data['depth_enabled'] == true,
         frameAgeMs: _frameRoundTrip.elapsedMicroseconds / 1000,
+        serverModel: true,
       );
       _performance.yoloResult();
       _onDetectionResult(alerts);
@@ -1277,7 +1367,8 @@ class LiveDetectionController extends ChangeNotifier {
       lastResult = now;
 
       _update(() {
-        detections = frameDetections;
+        detections = Detection.parseAll(frameDetections);
+        _detectionsFromServer = true;
 
         lastSafetyWarning = currentWarning;
 
@@ -1393,7 +1484,7 @@ class LiveDetectionController extends ChangeNotifier {
 
       if (_alive) {
         _update(() {
-          detections = [];
+          detections = const [];
           lastSafetyWarning = '';
 
           imageWidth = 0;
@@ -1418,85 +1509,6 @@ class LiveDetectionController extends ChangeNotifier {
   // PUSH-TO-TALK VOICE INPUT
   // ======================================
 
-  Future<VlmFrame> _captureVlmFrame() async {
-    _vlmRequestedAt = DateTime.now().toUtc();
-    final token = ++_vlmCaptureEpoch;
-    await _encoder.start();
-    if (!_alive ||
-        !running ||
-        token != _vlmCaptureEpoch ||
-        cameraController?.value.isStreamingImages != true) {
-      throw StateError('Camera is not streaming');
-    }
-    final request = Completer<VlmFrame>();
-    _vlmFrameRequest = request;
-    final latest = _latestVlmFrame;
-    final captured = _latestVlmFrameAt;
-    if (latest != null &&
-        captured != null &&
-        DateTime.now().toUtc().difference(captured) <
-            const Duration(milliseconds: 250)) {
-      _offerVlmFrame(latest, capturedAt: captured);
-    }
-    try {
-      return await request.future.timeout(const Duration(seconds: 2));
-    } finally {
-      if (identical(_vlmFrameRequest, request)) _vlmFrameRequest = null;
-    }
-  }
-
-  void _offerVlmFrame(CameraImage frame, {DateTime? capturedAt}) {
-    final request = _vlmFrameRequest;
-    if (request == null || request.isCompleted || !running || _encoder.isBusy) {
-      return;
-    }
-    _vlmFrameRequest = null;
-    capturedAt ??= DateTime.now().toUtc();
-    final acquisitionMs = _vlmRequestedAt == null
-        ? 0.0
-        : DateTime.now().toUtc().difference(_vlmRequestedAt!).inMicroseconds /
-              1000;
-    final sensor = cameraController?.description.sensorOrientation ?? 90;
-    final rotation = frame.width > frame.height
-        ? (sensor % 360 + 360) % 360
-        : 0;
-    final watch = Stopwatch()..start();
-    final task = _vlm.activeTask;
-    // Text and bus numbers need detail; a scene description does not.
-    final maxDimension = task == VlmTask.describe ? 640 : 1280;
-    final busBox = task == VlmTask.bus ? _freshBox('Bus') : null;
-    unawaited(
-      _encoder
-          .encode(frame, rotation, maxDimension: maxDimension)
-          .then((jpeg) async {
-            if (busBox == null) return jpeg;
-            try {
-              return await Isolate.run(() => cropJpeg(jpeg, busBox));
-            } catch (_) {
-              return jpeg; // The whole frame still shows the bus.
-            }
-          })
-          .then(
-            (jpeg) {
-              if (!request.isCompleted) {
-                request.complete(
-                  VlmFrame(
-                    jpeg,
-                    capturedAt!,
-                    acquisitionMs: acquisitionMs,
-                    preprocessingMs: watch.elapsedMicroseconds / 1000,
-                    task: task,
-                  ),
-                );
-              }
-            },
-            onError: (Object error, StackTrace stack) {
-              if (!request.isCompleted) request.completeError(error, stack);
-            },
-          ),
-    );
-  }
-
   /// Largest box of [className] on the latest fresh YOLO result.
   NormalizedBox? _freshBox(String className) {
     final resultAt = lastResult;
@@ -1513,9 +1525,7 @@ class LiveDetectionController extends ChangeNotifier {
   /// «какой автобус»: route number, the frame cropped to the bus.
   Future<String?> whichBus() => describeEnvironment(task: VlmTask.bus);
 
-  Future<String?> describeEnvironment({
-    VlmTask task = VlmTask.describe,
-  }) async {
+  Future<String?> describeEnvironment({VlmTask task = VlmTask.describe}) async {
     if (!_alive) return null;
     if (!_vlmReachable && !OfflineOcrBackend.supports(task)) {
       final message = _offlineOnly
@@ -1533,28 +1543,21 @@ class LiveDetectionController extends ChangeNotifier {
     }
     if (_vlm.isBusy) return null;
     _update(() => _vlmCameraMessage = '');
-    await _safetyTts.speakMessage(
-      switch (task) {
-        VlmTask.read => 'Читаю, подождите',
-        VlmTask.bus => 'Смотрю номер автобуса, подождите',
-        VlmTask.describe when cloudDescription => 'Смотрю, подождите',
-        VlmTask.describe => 'Запрашиваю подробное описание на сервере',
-      },
-    );
+    await _safetyTts.speakMessage(switch (task) {
+      VlmTask.read => 'Читаю, подождите',
+      VlmTask.bus => 'Смотрю номер автобуса, подождите',
+      VlmTask.describe when cloudDescription => 'Смотрю, подождите',
+      VlmTask.describe => 'Запрашиваю подробное описание на сервере',
+    });
     if (!_alive || !_foreground || !running) return null;
     return _vlm.describe(task: task);
   }
 
   void cancelEnvironmentDescription() {
-    _latestVlmFrame = null;
-    _latestVlmFrameAt = null;
-    ++_vlmCaptureEpoch;
+    // Same order as before: the service is cancelled before the pending
+    // capture fails, so the failure is not spoken.
     _vlm.cancel();
-    final pending = _vlmFrameRequest;
-    _vlmFrameRequest = null;
-    if (pending != null && !pending.isCompleted) {
-      pending.completeError(StateError('VLM cancelled'));
-    }
+    _vlmFrames.cancel();
   }
 
   VlmService get diagnosticVlm {
@@ -1805,9 +1808,12 @@ class LiveDetectionController extends ChangeNotifier {
     unawaited(_vosk.cancel());
   }
 
-  Future<void> connectLan(String address) async {
+  bool get lanPaired => _lan.paired;
+
+  /// Saves a pairing code and/or connects to a typed address.
+  Future<void> configureLan({String? code, String? address}) async {
     cancelEnvironmentDescription();
-    await _lan.connect(address);
+    await _lan.configure(code: code, address: address);
   }
 
   Future<void> refreshBetaMetadata() async {
@@ -1842,6 +1848,7 @@ class LiveDetectionController extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _lan.removeListener(_lanChanged);
+    _cloud.removeListener(_cloudChanged);
     _lanDiscovery.cancel();
     _lan.dispose();
     _wakeRetry?.cancel();
@@ -1857,6 +1864,7 @@ class LiveDetectionController extends ChangeNotifier {
     unawaited(_navigation.dispose());
     ++_session;
     running = false;
+    _screenAwake.set(false);
 
     responseTimeout?.cancel();
 

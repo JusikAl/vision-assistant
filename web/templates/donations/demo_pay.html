@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block title %}Демонстрация оплаты{% endblock %}{% block content %}
+<section class="panel donation-status donation-demo" aria-labelledby="demo-title">
+  {% include 'donations/partials/demo_banner.html' %}
+  <div class="eyebrow">ПОДДЕРЖКА ПРОЕКТА · ДЕМОНСТРАЦИЯ</div>
+  <h1 id="demo-title">Шаг 2 из 3: страница банка</h1>
+  <p>Сумма: <strong>{{ amount }} ₸</strong></p>
+  <p>При настоящей оплате здесь была бы страница платёжной системы. Сайт NaviSense не видит номер карты и не получает его. В демонстрации карта не нужна: выберите, чем закончится оплата.</p>
+  {% include 'donations/partials/demo_steps.html' with step=2 %}
+  <form method="post" class="demo-actions">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit" name="outcome" value="success">Показать успешную оплату</button>
+    <button class="btn btn-outline-secondary" type="submit" name="outcome" value="failure">Показать отказ банка</button>
+  </form>
+  <p class="mt-3 mb-0"><a href="{% url 'support' %}#project-support">Отменить демонстрацию</a></p>
+</section>
+{% endblock %}

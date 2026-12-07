@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
 
 void main() {
   test('quiet diagnostics retains errors and spoken P0/P1 only', () {

@@ -26,9 +26,9 @@ def response(text="На снимке видны зелёная стена и о�
     return httpx.Response(200, json={"done": True, "done_reason": "stop", "message": {"content": text}, "load_duration": 2_000_000})
 
 
-def run_check(check, handler=lambda request: response(), address="127.0.0.1"):
+def run_check(check, handler=lambda request: response(), address="127.0.0.1", settings=None):
     async def run():
-        service = VlmService(transport=httpx.MockTransport(handler))
+        service = VlmService(settings=settings, transport=httpx.MockTransport(handler))
         app = FastAPI()
         app.add_middleware(VlmNetworkAndBodyLimit, settings=service.settings)
         app.include_router(create_vlm_router(service))
@@ -126,6 +126,27 @@ def test_parallel_request_and_cancel_release_slot_for_reconnect():
     run_check(check, handler)
 
 
+def test_question_with_detector_hint_reaches_the_model_verbatim():
+    # The app appends confirmed YOLO objects to the describe question and keeps it within 500 characters.
+    import json
+    question = ("Опиши, что находится перед камерой. Детектор препятствий на телефоне видит: "
+                "человек впереди (2), столб слева. Описание не должно противоречить этому списку; "
+                "не добавляй объектов, которых не видно.")
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content)["messages"][1]["content"])
+        return response()
+
+    async def check(client, _):
+        fields = {**request_fields(), "question": question}
+        assert (await client.post("/vlm/describe", data=fields, files={"image": ("f.jpg", jpeg(), "image/jpeg")})).status_code == 200
+        fields = {**request_fields("too-long"), "question": "а" * 501}
+        assert (await client.post("/vlm/describe", data=fields, files={"image": ("f.jpg", jpeg(), "image/jpeg")})).status_code == 422
+    run_check(check, handler)
+    assert seen == [question]
+
+
 def test_only_one_image_and_timezone_required():
     async def check(client, _):
         fields = request_fields()
@@ -181,14 +202,17 @@ def test_untrusted_health_denied():
     run_check(check, address="8.8.8.8")
 
 
-def test_discovery_is_nonce_bound_private_and_rate_limited():
+def test_discovery_is_nonce_bound_private_signed_and_rate_limited(monkeypatch):
     import json
+    import pairing
     from lan_discovery import DiscoveryProtocol
     class Transport:
         sent = []
         def sendto(self, data, address):
             self.sent.append((json.loads(data), address))
-    protocol = DiscoveryProtocol(VlmSettings(allowed_networks="192.168.10.3/24"), 8123)
+    pin = "ab" * 32
+    monkeypatch.setenv("VLM_TLS_SHA256", pin)
+    protocol = DiscoveryProtocol(VlmSettings(allowed_networks="192.168.10.3/24", pairing_code="ABCDEFGHJKLM"), 8123)
     transport = Transport()
     protocol.connection_made(transport)
     query = b"NAVI_VLM_DISCOVER " + b"a" * 32
@@ -197,7 +221,50 @@ def test_discovery_is_nonce_bound_private_and_rate_limited():
     assert not transport.sent
     protocol.datagram_received(query, ("192.168.10.5", 1111))
     protocol.datagram_received(query, ("192.168.10.5", 1111))
-    assert transport.sent == [({"service": "navi-vlm-v1", "port": 8123, "nonce": "a" * 32}, ("192.168.10.5", 1111))]
+    auth = pairing.discovery_signature("ABCDEFGHJKLM", "a" * 32, 8123, pin)
+    assert transport.sent == [({"service": "navi-vlm-v2", "port": 8123, "nonce": "a" * 32,
+                                "tls_sha256": pin, "auth": auth}, ("192.168.10.5", 1111))]
+
+
+def test_lan_clients_need_the_pairing_token():
+    import pairing
+    settings = VlmSettings(allowed_networks="127.0.0.0/8,192.168.10.0/24", pairing_code="ABCDEFGHJKLM")
+
+    async def check(client, _):
+        assert (await client.get("/health")).status_code == 401
+        wrong = {"X-Navi-Token": pairing.auth_token("HJKLMNPQRSTU")}
+        assert (await client.get("/health", headers=wrong)).status_code == 401
+        right = {"X-Navi-Token": pairing.auth_token("ABCDEFGHJKLM")}
+        assert (await client.get("/health", headers=right)).status_code == 200
+    run_check(check, address="192.168.10.5", settings=settings)
+
+    async def local(client, _):
+        assert (await client.get("/health")).status_code == 200  # the website on this PC
+    run_check(local, settings=settings)
+
+
+def test_without_a_pairing_code_only_loopback_is_served():
+    settings = VlmSettings(allowed_networks="127.0.0.0/8,192.168.10.0/24")
+
+    async def check(client, _):
+        assert (await client.get("/health", headers={"X-Navi-Token": "0" * 64})).status_code == 401
+    run_check(check, address="192.168.10.5", settings=settings)
+
+
+def test_pairing_codes_are_normalized_and_kept(tmp_path):
+    import pairing
+    assert pairing.normalize(" abcd-efgh-jklm ") == "ABCDEFGHJKLM"
+    assert pairing.normalize("ABCD-EFGH-JKL0") is None  # 0 and O are not in the alphabet
+    assert pairing.normalize("ABCD-EFGH") is None  # old 8-character codes
+    assert pairing.display("ABCDEFGHJKLM") == "ABCD-EFGH-JKLM"
+    assert pairing.normalize("") is None
+    code = pairing.ensure_code(tmp_path)
+    assert pairing.CODE.fullmatch(code)
+    assert pairing.ensure_code(tmp_path) == code
+    assert pairing.token_ok(code, pairing.auth_token(code).upper().encode())
+    assert not pairing.token_ok(code, bytes([255]))
+    with pytest.raises(ValueError):
+        VlmSettings(pairing_code="abcdefgh")
 
 
 @pytest.mark.parametrize("kind", ["success", "failure", "cancel"])
@@ -227,3 +294,66 @@ def test_vlm_lifecycle_joins_disconnect_watcher_and_inference(kind):
         assert not service.jobs
         assert not (asyncio.all_tasks() - before)
     run_check(check, handler)
+
+
+def test_detect_body_is_capped_before_multipart_parsing():
+    from fastapi import Request
+
+    async def run():
+        app = FastAPI()
+        app.add_middleware(VlmNetworkAndBodyLimit, settings=VlmSettings(), extra_limits={"/detect": 1000})
+
+        @app.post("/detect")
+        async def detect(request: Request):
+            return {"size": len(await request.body())}
+
+        async def chunks():
+            for _ in range(3):
+                yield b"x" * 600
+
+        transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1234))
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            assert (await client.post("/detect", content=b"x" * 2000)).status_code == 413
+            assert (await client.post("/detect", content=chunks())).status_code == 413
+            assert (await client.post("/detect", content=b"x" * 500)).json() == {"size": 500}
+    asyncio.run(run())
+
+
+def test_warm_up_loads_model_with_one_token_and_image():
+    import json
+    seen = []
+
+    def handler(request):
+        data = json.loads(request.content)
+        seen.append(data)
+        return httpx.Response(200, json={"done": True, "message": {"content": "Н"}, "load_duration": 27_000_000_000})
+
+    service = VlmService(transport=httpx.MockTransport(handler))
+    result = asyncio.run(service.warm_up())
+    assert result["status"] == "ok" and result["load_ms"] == 27000
+    (payload,) = seen
+    assert payload["model"] == "qwen3-vl:2b-instruct" and payload["keep_alive"] == "10m"
+    assert payload["options"]["num_predict"] == 1
+    assert len(payload["messages"][1]["images"]) == 1
+    assert not service._lock.locked() and service._completed_requests == 0
+
+
+@pytest.mark.parametrize("failure", ["connect", "status", "json"])
+def test_warm_up_never_raises(failure):
+    def handler(request):
+        if failure == "connect":
+            raise httpx.ConnectError("Ollama is not running", request=request)
+        if failure == "status":
+            return httpx.Response(404, json={"error": "model not found"})
+        return httpx.Response(200, content=b"not json")
+
+    result = asyncio.run(VlmService(transport=httpx.MockTransport(handler)).warm_up())
+    assert result["status"] == "failed"
+
+
+def test_an_old_8_character_code_is_renewed(tmp_path):
+    import pairing
+    (tmp_path / pairing.CODE_NAME).write_text("ABCDEFGH" + chr(10), encoding="ascii")
+    code = pairing.ensure_code(tmp_path)
+    assert len(code) == 12 and pairing.CODE.fullmatch(code)
+    assert pairing.ensure_code(tmp_path) == code

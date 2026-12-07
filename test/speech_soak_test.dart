@@ -16,8 +16,8 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
+import 'package:navisense/services/safety_tts_service.dart';
 
 import '../tool/bench/legacy_safety_tts_service.dart';
 
@@ -95,7 +95,10 @@ class SimTts extends FlutterTts {
         startHandler?.call();
         _timer = Timer.periodic(const Duration(milliseconds: 100), (t) {
           if (!identical(current, u)) return t.cancel();
-          u.reached = math.min(text.length.toDouble(), u.reached + charsPerSecond / 10);
+          u.reached = math.min(
+            text.length.toDouble(),
+            u.reached + charsPerSecond / 10,
+          );
           final at = u.reached.floor();
           final word = text.lastIndexOf(' ', at > 0 ? at - 1 : 0) + 1;
           progressHandler?.call(text, word, at, '');
@@ -192,14 +195,22 @@ Future<Map<String, Object?>> soak(
   }
 
   if (legacy) {
-    final s = LegacySafetyTtsService(tts: tts, clock: clock, diagnostics: diagnostics);
+    final s = LegacySafetyTtsService(
+      tts: tts,
+      clock: clock,
+      diagnostics: diagnostics,
+    );
     s.onSpeakingChanged = mic;
     onFrame = s.onFrame;
     speakMessage = (t, o) => s.speakMessage(t, owner: o);
     dispose = s.dispose;
     sizes = () => const {};
   } else {
-    final s = SafetyTtsService(tts: tts, clock: clock, diagnostics: diagnostics);
+    final s = SafetyTtsService(
+      tts: tts,
+      clock: clock,
+      diagnostics: diagnostics,
+    );
     s.onSpeakingChanged = mic;
     onFrame = s.onFrame;
     speakMessage = (t, o) => s.speakMessage(t, owner: o);
@@ -230,7 +241,8 @@ Future<Map<String, Object?>> soak(
     frames++;
     // Scene: a new obstacle about every 1.5 s, visible 1-6 s.
     if (scenario.nextDouble() < .04) {
-      final key = '${classes[scenario.nextInt(5)]}:${sides[scenario.nextInt(3)]}';
+      final key =
+          '${classes[scenario.nextInt(5)]}:${sides[scenario.nextInt(3)]}';
       if (!objects.containsKey(key)) {
         final center = key.endsWith('center');
         final p = center
@@ -255,7 +267,9 @@ Future<Map<String, Object?>> soak(
           text: e.key,
           priority: e.value.$1,
           observedAt: clock(),
-          identities: ['${e.key}:${e.value.$1}'], // as SafetyService: per priority
+          identities: [
+            '${e.key}:${e.value.$1}',
+          ], // as SafetyService: per priority
         ),
     ]);
     if (nowMs >= nextVlm) {
@@ -263,7 +277,8 @@ Future<Map<String, Object?>> soak(
       final count = 2 + scenario.nextInt(5);
       final text = [
         'Описание ${messages.length + 1}.',
-        for (var i = 0; i < count; i++) _sentences[scenario.nextInt(_sentences.length)],
+        for (var i = 0; i < count; i++)
+          _sentences[scenario.nextInt(_sentences.length)],
       ].join(' ');
       final m = Message(text, nowMs, true);
       messages.add(m);
@@ -271,7 +286,11 @@ Future<Map<String, Object?>> soak(
     }
     if (nowMs >= nextReply) {
       nextReply = nowMs + 30000 + scenario.nextInt(60000);
-      final m = Message('Команда выполнена ${messages.length + 1}.', nowMs, false);
+      final m = Message(
+        'Команда выполнена ${messages.length + 1}.',
+        nowMs,
+        false,
+      );
       messages.add(m);
       unawaited(speakMessage(m.text, null).then((_) => m.doneMs = nowMs));
     }
@@ -298,31 +317,60 @@ Future<Map<String, Object?>> soak(
   final latencies = <int>[];
   final slowCases = <String>[], cutCases = <String>[];
   var missed = 0, missedFault = 0, cooldown = 0, critical = 0;
-  for (final e in episodes.where((e) => e.priority >= 3 && e.endMs - e.startMs >= 1000)) {
+  for (final e in episodes.where(
+    (e) => e.priority >= 3 && e.endMs - e.startMs >= 1000,
+  )) {
     critical++;
     final spoken = starts[e.key] ?? const [];
-    final during = spoken.where((u) => u.startMs! >= e.startMs && u.startMs! <= e.endMs);
-    final cooling = spoken.any((u) => u.startMs! < e.startMs && e.startMs - u.startMs! < 12000);
+    final during = spoken.where(
+      (u) => u.startMs! >= e.startMs && u.startMs! <= e.endMs,
+    );
+    final cooling = spoken.any(
+      (u) => u.startMs! < e.startMs && e.startMs - u.startMs! < 12000,
+    );
     if (cooling) {
       cooldown++; // by design: same obstacle repeated within its cooldown
     } else if (during.isNotEmpty) {
       latencies.add(during.first.startMs! - e.startMs);
       if (during.first.startMs! - e.startMs > 2500) {
-        final busy = tts.utterances.where((u) => u.requestedMs < during.first.startMs! &&
-            (u.endMs ?? 1 << 40) > e.startMs).map((u) => '${u.text.length > 20 ? u.text.substring(0, 20) : u.text}@${u.requestedMs - e.startMs}..${(u.endMs ?? -1) - e.startMs}${u.fault ? "!" : ""}');
-        slowCases.add('${e.key} p${e.priority} lat=${during.first.startMs! - e.startMs}: ${busy.join(' | ')}');
+        final busy = tts.utterances
+            .where(
+              (u) =>
+                  u.requestedMs < during.first.startMs! &&
+                  (u.endMs ?? 1 << 40) > e.startMs,
+            )
+            .map(
+              (u) =>
+                  '${u.text.length > 20 ? u.text.substring(0, 20) : u.text}@${u.requestedMs - e.startMs}..${(u.endMs ?? -1) - e.startMs}${u.fault ? "!" : ""}',
+            );
+        slowCases.add(
+          '${e.key} p${e.priority} lat=${during.first.startMs! - e.startMs}: ${busy.join(' | ')}',
+        );
       }
-    } else if (tts.utterances.any((u) => u.fault && u.requestedMs <= e.endMs &&
-        (u.endMs ?? 1 << 40) >= e.startMs - 8000)) {
+    } else if (tts.utterances.any(
+      (u) =>
+          u.fault &&
+          u.requestedMs <= e.endMs &&
+          (u.endMs ?? 1 << 40) >= e.startMs - 8000,
+    )) {
       missedFault++;
     } else {
       missed++;
-      final busy = tts.utterances.where((u) => u.requestedMs <= e.endMs &&
-          (u.endMs ?? 1 << 40) >= e.startMs - 3000).map((u) =>
-          '${u.text.length > 14 ? 'msg' : u.text}@${u.requestedMs - e.startMs}..${(u.endMs ?? -1) - e.startMs}');
+      final busy = tts.utterances
+          .where(
+            (u) =>
+                u.requestedMs <= e.endMs &&
+                (u.endMs ?? 1 << 40) >= e.startMs - 3000,
+          )
+          .map(
+            (u) =>
+                '${u.text.length > 14 ? 'msg' : u.text}@${u.requestedMs - e.startMs}..${(u.endMs ?? -1) - e.startMs}',
+          );
       final mic = slowMicAt.where((t) => t <= e.endMs && t + 3000 >= e.startMs);
-      slowCases.add('MISSED ${e.key} p${e.priority} ${e.endMs - e.startMs}ms: ${busy.join(' | ')}'
-          '${mic.isEmpty ? '' : ' | slow_mic@${mic.first - e.startMs}'}');
+      slowCases.add(
+        'MISSED ${e.key} p${e.priority} ${e.endMs - e.startMs}ms: ${busy.join(' | ')}'
+        '${mic.isEmpty ? '' : ' | slow_mic@${mic.first - e.startMs}'}',
+      );
     }
   }
 
@@ -332,13 +380,18 @@ Future<Map<String, Object?>> soak(
     // Only messages still alive when the utterance was requested. A full
     // text belongs to its own message; a suffix is a resumed remainder,
     // which belongs to the oldest alive message ending with it.
-    final alive = messages.where((m) => m.requestedMs <= u.requestedMs &&
-        u.requestedMs <= (m.doneMs ?? 1 << 40) && m.text.endsWith(u.text));
+    final alive = messages.where(
+      (m) =>
+          m.requestedMs <= u.requestedMs &&
+          u.requestedMs <= (m.doneMs ?? 1 << 40) &&
+          m.text.endsWith(u.text),
+    );
     for (final m in alive) {
       if (m.text == u.text) return m;
     }
     return alive.isEmpty ? null : alive.first;
   }
+
   final owners = {for (final u in tts.utterances) u: ownerOf(u)};
   for (final m in messages) {
     final parts = tts.utterances
@@ -352,31 +405,54 @@ Future<Map<String, Object?>> soak(
     for (final u in parts) {
       final offset = m.text.length - u.text.length;
       if (offset > covered) break;
-      covered = math.max(covered, offset + (u.ok ? u.text.length : u.reached.floor()));
+      covered = math.max(
+        covered,
+        offset + (u.ok ? u.text.length : u.reached.floor()),
+      );
     }
-    final newer = messages.any((o) => o.requestedMs > m.requestedMs &&
-        o.requestedMs <= (m.doneMs ?? 1 << 40));
+    final newer = messages.any(
+      (o) =>
+          o.requestedMs > m.requestedMs &&
+          o.requestedMs <= (m.doneMs ?? 1 << 40),
+    );
     if (covered >= m.text.length) {
       full++;
     } else if (newer) {
       superseded++; // a newer reply replaced the queued remainder (latest wins)
     } else {
       cut++;
-      final around = tts.utterances.where((u) => u.requestedMs >= m.requestedMs - 500 &&
-          u.requestedMs <= (m.doneMs ?? m.requestedMs + 30000) + 500).map((u) =>
-          '${identical(owners[u], m) ? 'SELF' : u.text.length > 14 ? 'msg' : u.text}'
-          '[${u.requestedMs - m.requestedMs}/${(u.startMs ?? -1) - m.requestedMs}/${(u.endMs ?? -1) - m.requestedMs}'
-          '${u.ok ? '' : ' r=${u.reached.floor()}'}${u.fault ? ' F' : ''}]');
-      cutCases.add('done=${(m.doneMs ?? -1) - m.requestedMs} ${around.join(' ')}');
-      cutCases.add('covered=$covered/${m.text.length} parts=${parts.length} newer=$newer '
-          'last_ok=${parts.last.ok} last_fault=${parts.last.fault}');
+      final around = tts.utterances
+          .where(
+            (u) =>
+                u.requestedMs >= m.requestedMs - 500 &&
+                u.requestedMs <= (m.doneMs ?? m.requestedMs + 30000) + 500,
+          )
+          .map(
+            (u) =>
+                '${identical(owners[u], m)
+                    ? 'SELF'
+                    : u.text.length > 14
+                    ? 'msg'
+                    : u.text}'
+                '[${u.requestedMs - m.requestedMs}/${(u.startMs ?? -1) - m.requestedMs}/${(u.endMs ?? -1) - m.requestedMs}'
+                '${u.ok ? '' : ' r=${u.reached.floor()}'}${u.fault ? ' F' : ''}]',
+          );
+      cutCases.add(
+        'done=${(m.doneMs ?? -1) - m.requestedMs} ${around.join(' ')}',
+      );
+      cutCases.add(
+        'covered=$covered/${m.text.length} parts=${parts.length} newer=$newer '
+        'last_ok=${parts.last.ok} last_fault=${parts.last.fault}',
+      );
     }
   }
   final vlm = messages.where((m) => m.vlm).length;
   await dispose();
   await tester.pump(const Duration(seconds: 5));
   return {
-    'implementation': legacy ? 'before (frozen copy)' : 'after (SafetyTtsService)',
+    'implementation': legacy
+        ? 'before (frozen copy)'
+        : 'after (SafetyTtsService)',
     'simulated_minutes': minutes,
     'frames': frames,
     'utterances': tts.utterances.length,
@@ -421,7 +497,12 @@ void main() {
       expect(after['messages_cut_off'], 0);
       final sizes = after['max_internal_sizes']! as Map<String, int>;
       expect(sizes['pending_messages'], lessThanOrEqualTo(1));
-      for (final key in ['visible_alerts', 'enqueued', 'last_spoken', 'confirmed_at']) {
+      for (final key in [
+        'visible_alerts',
+        'enqueued',
+        'last_spoken',
+        'confirmed_at',
+      ]) {
         // 5 classes x 3 sides, centre also as P0: at most 20 identities.
         expect(sizes[key], lessThanOrEqualTo(20), reason: key);
       }
@@ -430,6 +511,8 @@ void main() {
   tearDownAll(() {
     File('tool/bench/results/speech_soak.json')
       ..createSync(recursive: true)
-      ..writeAsStringSync('${const JsonEncoder.withIndent(' ').convert(results)}\n');
+      ..writeAsStringSync(
+        '${const JsonEncoder.withIndent(' ').convert(results)}\n',
+      );
   });
 }

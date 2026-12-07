@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/voice_command_parser.dart';
+import 'package:navisense/services/voice_command_parser.dart';
 
 void main() {
   test(

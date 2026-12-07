@@ -8,7 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
-import 'package:yolo_live_detection/services/local_yolo_service.dart';
+import 'package:navisense/services/local_yolo_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

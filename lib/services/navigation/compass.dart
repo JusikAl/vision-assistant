@@ -2,6 +2,24 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import 'geo.dart';
+
+/// Magnetic declination at [where], degrees east of true north (Android
+/// GeomagneticField, CompassBridge.kt); null when unavailable. A compass
+/// heading plus the declination is a true heading, as bearings between
+/// coordinates are.
+Future<double?> magneticDeclination(LatLng where) async {
+  try {
+    return await const MethodChannel(
+      'navisense/compass',
+    ).invokeMethod<double>('declination', {'lat': where.lat, 'lon': where.lon});
+  } on MissingPluginException {
+    return null;
+  } on PlatformException {
+    return null;
+  }
+}
+
 /// Direction the user faces, for "впереди слева" while standing still.
 abstract interface class CompassSource {
   /// Starts the sensor (idempotent).
@@ -105,8 +123,7 @@ class NativeCompass implements CompassSource, TiltSource {
     _headingAt = now;
   }
 
-  bool _fresh(DateTime? at) =>
-      at != null && _clock().difference(at) <= _maxAge;
+  bool _fresh(DateTime? at) => at != null && _clock().difference(at) <= _maxAge;
 
   @override
   double? get heading => _fresh(_headingAt) ? _heading : null;

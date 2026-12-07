@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/local_yolo_service.dart';
+import 'package:navisense/services/local_yolo_service.dart';
 
 // Exercise the real service/ports/backpressure without native TFLite on host.
 void fakeWorker(dynamic init) {
@@ -42,6 +42,24 @@ void fakeWorker(dynamic init) {
 }
 
 void exitingWorker(dynamic init) {}
+
+/// Never answers a frame, like a native invoke that never returns.
+void hangingWorker(dynamic init) {
+  final port = ReceivePort();
+  final reply = init.replyPort as SendPort;
+  reply.send({
+    'type': 'ready',
+    'port': port.sendPort,
+    'interpreterInitMs': 1,
+    'warmupMs': 1,
+  });
+  port.listen((dynamic message) {
+    if (message == 'dispose') {
+      reply.send({'type': 'disposed'});
+      port.close();
+    }
+  });
+}
 
 void failingWorker(dynamic init) {
   (init.replyPort as SendPort).send({
@@ -159,6 +177,48 @@ void main() {
       expect(logs.any((line) => line.contains('OFFLINE SLOW')), isTrue);
     },
   );
+
+  test('hung inference stops the worker so a new one can start', () async {
+    var loads = 0;
+    final service = LocalYoloService(
+      modelLoader: () async {
+        loads++;
+        return ByteData(1);
+      },
+      workerEntryPoint: hangingWorker,
+      hungFrameThreshold: const Duration(milliseconds: 50),
+    );
+    addTearDown(service.dispose);
+    await service.initialize();
+    await expectLater(
+      service.detectNv21(fakeFrame(), 0),
+      throwsA(isA<YoloWorkerHung>()),
+    );
+    expect(service.isBusy, isFalse);
+    expect(service.isReady, isFalse);
+    await service.initialize();
+    expect(service.isReady, isTrue);
+    expect(loads, 2);
+  });
+
+  test('a cancelled frame that hangs still frees the slot', () async {
+    final service = LocalYoloService(
+      modelLoader: () async => ByteData(1),
+      workerEntryPoint: hangingWorker,
+      hungFrameThreshold: const Duration(milliseconds: 50),
+    );
+    addTearDown(service.dispose);
+    await service.initialize();
+    final future = service.detectNv21(fakeFrame(), 0);
+    final cancelled = expectLater(future, throwsA(isA<YoloRequestCancelled>()));
+    service.cancelPending(); // Stop
+    await cancelled;
+    expect(service.isBusy, isTrue);
+    await waitForDrain(service);
+    expect(service.isReady, isFalse);
+    await service.initialize();
+    expect(service.isReady, isTrue);
+  });
 
   test('dispose during asset loading leaves no worker', () async {
     final loaded = Completer<ByteData>();

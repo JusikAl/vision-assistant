@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:yolo_live_detection/services/yolo_preprocessor.dart';
-import 'package:yolo_live_detection/services/yolo_postprocessor.dart';
+import 'package:navisense/services/yolo_preprocessor.dart';
+import 'package:navisense/services/yolo_postprocessor.dart';
 
 void main() {
   PreparedYoloInput? geometry;

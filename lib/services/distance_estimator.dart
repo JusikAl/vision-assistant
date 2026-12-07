@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../core/detection.dart';
+
 import 'navigation/compass.dart';
 import 'navigation/geo.dart' show plural;
 import 'safety_service.dart';
@@ -42,11 +44,12 @@ class DistanceEstimator {
   }
 
   String describe({
-    required List<dynamic> detections,
+    required List<Detection> detections,
     required int imageWidth,
     required int imageHeight,
     required CameraTilt? tilt,
     required double verticalFov,
+    bool serverModel = false,
   }) {
     if (tilt == null) {
       return 'Не удалось определить наклон телефона. '
@@ -55,7 +58,7 @@ class DistanceEstimator {
     if (tilt.roll.abs() > maxRoll) {
       return 'Держите телефон ровно, без наклона вбок, и спросите снова.';
     }
-    final target = _target(detections, imageWidth, imageHeight);
+    final target = _target(detections, imageWidth, imageHeight, serverModel);
     if (target == null) {
       return 'Перед камерой нет объектов, до которых можно оценить расстояние.';
     }
@@ -100,32 +103,28 @@ class DistanceEstimator {
   }
 
   /// Nearest known obstacle in the central band, else the nearest anywhere.
-  _Target? _target(List<dynamic> detections, int width, int height) {
+  _Target? _target(
+    List<Detection> detections,
+    int width,
+    int height,
+    bool serverModel,
+  ) {
     if (width <= 0 || height <= 0) return null;
     final candidates = <_Target>[];
     for (final detection in detections) {
-      if (detection is! Map) continue;
-      final className = detection['class_name']?.toString() ?? '';
+      final className = detection.className;
       final name = SafetyService.spokenName(className);
       final threshold =
           SafetyService.minConfidence(
             className.trim().toLowerCase() == 'teraffic barrel'
                 ? 'traffic barrel'
                 : className,
+            serverModel: serverModel,
           ) ??
           1;
-      final confidence = detection['confidence'];
-      final box = detection['bbox'];
-      if (name == null ||
-          confidence is! num ||
-          confidence < threshold ||
-          box is! List ||
-          box.length != 4 ||
-          box.any((v) => v is! num || !v.isFinite)) {
-        continue;
-      }
-      final x1 = (box[0] as num) / width, x2 = (box[2] as num) / width;
-      final y1 = (box[1] as num) / height, y2 = (box[3] as num) / height;
+      if (name == null || detection.confidence < threshold) continue;
+      final x1 = detection.left / width, x2 = detection.right / width;
+      final y1 = detection.top / height, y2 = detection.bottom / height;
       if (x1 < 0 || y1 < 0 || x2 > 1.001 || y2 > 1.001 || x2 <= x1) continue;
       if (y2 <= y1) continue;
       candidates.add(_Target(name, (x1 + x2) / 2, y2.clamp(0, 1).toDouble()));

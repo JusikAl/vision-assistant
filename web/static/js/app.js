@@ -64,6 +64,20 @@
     if(button.matches("[data-reset-preferences]")) {window.NaviPreferences.reset();document.getElementById("preferences-status").textContent="Настройки сброшены. Используется системная тема.";}
     if(button.matches("[data-sidebar-toggle]")) window.NaviPreferences.set({sidebar:!window.NaviPreferences.get().sidebar});
     if(button.matches("[data-dismiss-error]")) document.getElementById("network-error").classList.add("d-none");
+    if(button.matches("[data-copy]")) {
+      const value=button.dataset.copy, label=(button.dataset.label??=button.textContent);
+      const show=text=>{announce(text);button.textContent=text;clearTimeout(button.copyTimer);button.copyTimer=setTimeout(()=>{button.textContent=label;},2500);};
+      const legacy=()=>{
+        const field=document.createElement("textarea");
+        field.value=value;field.setAttribute("readonly","");field.className="visually-hidden";
+        document.body.append(field);field.select();
+        let copied=false;try{copied=document.execCommand("copy");}catch(_){copied=false;}
+        field.remove();button.focus();return copied;
+      };
+      const done=()=>show(button.dataset.copied||"Скопировано");
+      const failed=()=>legacy()?done():show("Не удалось скопировать: "+value);
+      if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(value).then(done,failed); else failed();
+    }
     if(button.matches("[data-reply]")) {
       const field=document.getElementById("id_parent");
       const body=document.getElementById("id_body");

@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yolo_live_detection/services/safety_tts_service.dart';
-import 'package:yolo_live_detection/services/safety_diagnostics.dart';
+import 'package:navisense/services/safety_tts_service.dart';
+import 'package:navisense/services/safety_diagnostics.dart';
 
 import '../tool/person_confirmation_experiment.dart';
 import 'safety_tts_service_test.dart' show FakeTts;
@@ -79,12 +79,12 @@ void main() {
     expect(events.any((e) => e['event'] == 'WARNING_SPOKEN'), isTrue);
   });
   scenario(
-    'TZ13 G2 confidence .45 baseline suppresses; experimental confirmation needs three observations',
+    'TZ13 G2 confidence below the person threshold (.25) suppresses; experimental confirmation needs three observations',
     (tester) async {
       final experiment = PersonConfirmationExperiment();
       for (final time in [0, 120, 240]) {
         elapsed = time;
-        expect(frame([person(confidence: .45)]), isEmpty);
+        expect(frame([person(confidence: .2)]), isEmpty);
         expect(
           experiment.observe(trackId: 1, milliseconds: time, confidence: .45),
           time == 240,
@@ -179,7 +179,8 @@ void main() {
     (tester) async {
       confirm([person()]);
       await tester.pump();
-      for (final confidence in [.61, .45, .62, .59, .9, .3, .8, .45, .7]) {
+      // Dips below the .25 person threshold.
+      for (final confidence in [.61, .2, .62, .59, .9, .1, .8, .2, .7]) {
         elapsed += 100;
         frame([person(confidence: confidence)]);
         await tester.pump(const Duration(milliseconds: 100));

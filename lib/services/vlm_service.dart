@@ -5,7 +5,9 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'safety_service.dart';
 import 'tls_pinning.dart';
+import 'vlm_answer_filter.dart';
 
 enum VlmState { idle, capturing, processing, speaking, cancelled, error }
 
@@ -67,6 +69,78 @@ class _MeasuredMultipartRequest extends http.MultipartRequest
   }
 }
 
+/// A confirmed detector object sent with a scene description, so the model's
+/// answer does not contradict what YOLO found. Built only from the app's fixed
+/// class vocabulary ([SafetyService.spokenName]), never from free text.
+class ObjectHint {
+  const ObjectHint(this.className, this.side, this.count);
+
+  /// SafetyService class key, e.g. `person`, `electrical pole`.
+  final String className;
+
+  /// `left`, `center` or `right`.
+  final String side;
+  final int count;
+
+  static const maxHints = 8;
+  static const _sides = {'left', 'center', 'right'};
+
+  /// Groups (class, side) pairs, objects ahead first, at most [maxHints].
+  static List<ObjectHint> summarize(Iterable<(String, String)> objects) {
+    final counts = <(String, String), int>{};
+    for (final object in objects) {
+      if (SafetyService.spokenName(object.$1) == null ||
+          !_sides.contains(object.$2)) {
+        continue;
+      }
+      counts[object] = (counts[object] ?? 0) + 1;
+    }
+    final hints = [
+      for (final entry in counts.entries)
+        ObjectHint(entry.key.$1, entry.key.$2, entry.value.clamp(1, 9)),
+    ];
+    hints.sort((a, b) {
+      final ahead = (a.side == 'center' ? 0 : 1).compareTo(
+        b.side == 'center' ? 0 : 1,
+      );
+      if (ahead != 0) return ahead;
+      final count = b.count.compareTo(a.count);
+      return count != 0 ? count : a.wire.compareTo(b.wire);
+    });
+    return List.unmodifiable(hints.take(maxHints));
+  }
+
+  /// Website form: `person:center:2`.
+  String get wire => '$className:$side:$count';
+
+  /// Russian form for the LAN model: «человек впереди (2)».
+  String get spoken {
+    final where = switch (side) {
+      'left' => 'слева',
+      'right' => 'справа',
+      _ => 'впереди',
+    };
+    return '${SafetyService.spokenName(className)} $where'
+        '${count > 1 ? ' ($count)' : ''}';
+  }
+
+  /// Appended to the LAN question (the server accepts at most 500
+  /// characters): the list and how to use it. Drops hints past [maxLength].
+  static String questionSuffix(List<ObjectHint> hints, {int maxLength = 400}) {
+    const rule =
+        ' Описание не должно противоречить этому списку; '
+        'не добавляй объектов, которых не видно.';
+    const lead = ' Детектор препятствий на телефоне видит: ';
+    final parts = <String>[];
+    for (final hint in hints) {
+      final next = [...parts, hint.spoken].join(', ');
+      if (lead.length + next.length + 1 + rule.length > maxLength) break;
+      parts.add(hint.spoken);
+    }
+    return parts.isEmpty ? '' : '$lead${parts.join(', ')}.$rule';
+  }
+}
+
 class VlmFrame {
   const VlmFrame(
     this.jpeg,
@@ -74,9 +148,13 @@ class VlmFrame {
     this.preprocessingMs = 0,
     this.acquisitionMs = 0,
     this.task = VlmTask.describe,
+    this.objects = const [],
   });
   final Uint8List jpeg;
   final VlmTask task;
+
+  /// What the detector confirmed when the frame was taken; describe only.
+  final List<ObjectHint> objects;
   final DateTime capturedAt;
   final double preprocessingMs;
   final double acquisitionMs;
@@ -134,7 +212,11 @@ class HttpVlmBackend implements VlmBackend {
             ..followRedirects = false
             ..fields.addAll({
               'request_id': requestId,
-              'question': frame.task.question,
+              'question':
+                  frame.task.question +
+                  (frame.task == VlmTask.describe
+                      ? ObjectHint.questionSuffix(frame.objects)
+                      : ''),
               'captured_at': frame.capturedAt.toUtc().toIso8601String(),
             })
             ..files.add(
@@ -308,24 +390,28 @@ class VlmService {
       if (_clock().difference(frame.capturedAt) > maxSnapshotAge) {
         throw const FormatException('Expired VLM snapshot');
       }
-      final text = (result['description'] as String?)?.trim() ?? '';
+      // Every backend's answer passes the same phone-side safety filter.
+      final filtered = VlmAnswerFilter.clean(
+        (result['description'] as String?)?.trim() ?? '',
+        task,
+      );
+      final text = filtered.text ?? '';
       if (result['request_id'] != id ||
           result['status'] != 'success' ||
           DateTime.tryParse(result['captured_at'] as String? ?? '')?.toUtc() !=
               frame.capturedAt.toUtc() ||
           text.isEmpty ||
           text.length > 600 ||
-          !RegExp(
-            task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]',
-          ).hasMatch(text)) {
+          !RegExp(task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]')
+              .hasMatch(text)) {
         throw const FormatException('Invalid or stale VLM result');
       }
       description = task != VlmTask.describe
           ? text
           : RegExp(
-            r'^На (снимке|момент съ[её]мки)',
-            caseSensitive: false,
-          ).hasMatch(text)
+              r'^На (снимке|момент съ[её]мки)',
+              caseSensitive: false,
+            ).hasMatch(text)
           ? text
           : 'На снимке: $text';
       lastMeasurement = {
@@ -334,6 +420,7 @@ class VlmService {
         'capture_preprocessing_ms': frame.preprocessingMs,
         'frame_acquisition_ms': frame.acquisitionMs,
         'jpeg_bytes': frame.jpeg.length,
+        'filtered_sentences': filtered.dropped,
         'full_response_ms': watch.elapsedMicroseconds / 1000,
       };
       _state(VlmState.speaking, description);

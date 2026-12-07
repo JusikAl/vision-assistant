@@ -8,15 +8,23 @@ class SceneObject {
     required this.side,
     required this.stability,
     required this.alert,
+    this.rankDistance,
   });
   final int trackId, stability;
   final String className, side;
   final SafetyAlert alert;
+
+  /// Experimental monocular depth, meters (SafetyService.rankingDistance).
+  /// It only orders objects of the same priority: never spoken, never a
+  /// priority. Nearer objects come first.
+  final double? rankDistance;
+
   double get score =>
       alert.priority * 100 +
       (side == 'center' ? 20 : 0) +
       alert.confidence * 10 +
-      stability.clamp(0, 10);
+      stability.clamp(0, 10) +
+      (rankDistance == null ? 0 : (5 - rankDistance!).clamp(0, 5) * 3);
 }
 
 class SmartSceneAnalyzer {
@@ -134,6 +142,19 @@ class SmartSceneAnalyzer {
           if (count >= 2) _wordingEvidence[wordingKey] = a.observedAt;
         }
       }
+      // Added after wording stabilization: the approach flag has its own
+      // hysteresis, and its new identity already allows one more announcement.
+      final approaching = members.where((o) => o.alert.approaching).length;
+      final approachSuffix = approaching == 0
+          ? ''
+          : members.length == 1
+          ? ', приближается'
+          : approaching == members.length
+          ? ', приближаются'
+          : approaching == 1
+          ? ', один приближается'
+          : ', некоторые приближаются';
+      text += approachSuffix;
       result.add(
         SafetyAlert(
           identities: members.expand((o) => o.alert.cooldownKeys).toList(),
@@ -158,7 +179,10 @@ class SmartSceneAnalyzer {
           firstCameraAt: a.firstCameraAt,
           confirmedAt: a.confirmedAt,
           distanceValidUntil: members.length == 1 ? a.distanceValidUntil : null,
-          qualitativeText: members.length == 1 ? a.qualitativeText : null,
+          qualitativeText: members.length == 1 && a.qualitativeText != null
+              ? '${a.qualitativeText}$approachSuffix'
+              : null,
+          approaching: approaching > 0,
         ),
       );
     }

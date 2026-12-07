@@ -43,13 +43,29 @@ from lan_discovery import start_discovery
 vlm_service = VlmService()
 
 
+async def warm_up_vlm():
+    """Preload Qwen in the background; the server is usable meanwhile."""
+    health = await vlm_service.health()
+    if not health["vlm_available"]:
+        logger.info("VLM warm-up skipped: %s is not installed in Ollama", health["model"])
+        return
+    result = await vlm_service.warm_up()
+    logger.info("VLM warm-up: %s", result)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await asyncio.to_thread(load_models)
     discovery = await start_discovery(vlm_service.settings)
     app.state.lan_discovery = discovery
+    warmup = None
+    if os.getenv("VLM_WARMUP", "true").strip().lower() not in ("0", "false", "no", "off"):
+        warmup = asyncio.create_task(warm_up_vlm())
     try:
         yield
     finally:
+        if warmup is not None:
+            warmup.cancel()
         if discovery is not None:
             discovery.close()
 
@@ -59,7 +75,6 @@ app = FastAPI(
     version="1.4.0",
     lifespan=lifespan,
 )
-app.add_middleware(VlmNetworkAndBodyLimit, settings=vlm_service.settings)
 app.include_router(create_vlm_router(vlm_service))
 
 logger = logging.getLogger("uvicorn.error")
@@ -134,6 +149,17 @@ SAFETY_MIN_CONF = float(
 # Phone JPEG frames are ~50-300 KB; anything far larger is a bug or abuse.
 MAX_FRAME_BYTES = int(
     os.getenv("DETECT_MAX_IMAGE_BYTES", str(4 * 1024 * 1024))
+)
+# Unexpected per-frame errors in a row before a WebSocket closes with 1011.
+MAX_FRAME_FAILURES = 5
+
+# Trusted LAN + pairing token for every route; request bodies of /vlm/ and
+# /detect are capped before multipart parsing.
+app.add_middleware(
+    VlmNetworkAndBodyLimit,
+    settings=vlm_service.settings,
+    # /detect multipart is capped before parsing, like /vlm/.
+    extra_limits={"/detect": MAX_FRAME_BYTES + 65536},
 )
 
 DEVICE = (
@@ -283,30 +309,65 @@ def record_experiment(result):
 # LOAD MODELS
 # =====================================
 
-if not MODEL_PATH.is_file():
-    raise FileNotFoundError(
-        f"YOLO model not found: {MODEL_PATH}"
-    )
-
-logger.info(
-    "Loading YOLO: %s",
-    MODEL_PATH,
-)
-
-model = YOLO(str(MODEL_PATH))
-
-logger.info(
-    "YOLO classes: %s",
-    len(model.names),
-)
-
+# Loaded by the app lifespan (load_models), not at import: importing this
+# module stays cheap, and a missing model fails the server start with a clear
+# message instead of an import-time traceback.
+model = None
 depth_service = None
 DEPTH_MODEL_ID = None
 
-if DEPTH_ENABLED:
-    # Keep the optional Depth mode independent of the on-demand VLM route.
-    from depth_service import DepthService, DEPTH_MODEL_ID
-    depth_service = DepthService()
+
+def load_models():
+    """Load YOLO (and Depth when enabled) once. Idempotent."""
+    global model, depth_service, DEPTH_MODEL_ID
+    if model is not None:
+        return
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(
+            f"YOLO model not found: {MODEL_PATH}"
+        )
+    logger.info(
+        "Loading YOLO: %s",
+        MODEL_PATH,
+    )
+    model = YOLO(str(MODEL_PATH))
+    logger.info(
+        "YOLO classes: %s",
+        len(model.names),
+    )
+    if DEPTH_ENABLED and depth_service is None:
+        # Keep the optional Depth mode independent of the on-demand VLM route.
+        from depth_service import DepthService, DEPTH_MODEL_ID as depth_model_id
+        depth_service = DepthService()
+        DEPTH_MODEL_ID = depth_model_id
+    if os.getenv("YOLO_WARMUP", "true").strip().lower() not in (
+        "0", "false", "no", "off"
+    ):
+        warm_up_models()
+
+
+def warm_up_models():
+    """One blank frame through YOLO (and depth) at startup.
+
+    The first inference pays for CUDA kernels, cuDNN autotuning and model
+    fusing - seconds, not milliseconds. Without this the phone's first frame
+    waits for it, close to the app's first-reply timeout. Failures only log:
+    the server works without the warm-up, just slower once.
+    """
+    image = Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE))
+    for name, run in (
+        ("yolo", lambda: run_yolo(image)),
+        ("depth", lambda: depth_service.predict(image) if depth_service else None),
+    ):
+        started = time.perf_counter()
+        try:
+            run()
+        except Exception:
+            logger.exception("Warm-up of %s failed", name)
+            continue
+        logger.info(
+            "Warm-up %s: %.0f ms", name, (time.perf_counter() - started) * 1000
+        )
 
 
 safety_service = SafetyService(
@@ -502,6 +563,7 @@ async def analyze(
     stabilizer=None,
     depth_worker=None,
     frame_id=0,
+    with_safety=True,
 ) -> dict:
     started = time.perf_counter()
     received_at = time.monotonic()
@@ -549,7 +611,9 @@ async def analyze(
     # Uses YOLO classes, bounding boxes
     # and confidence ONLY.
 
-    if SAFETY_ENABLED:
+    # The app builds its own warnings from the detections (one policy in
+    # both modes) and ignores these, so the live WebSocket skips them.
+    if SAFETY_ENABLED and with_safety:
         result["safety_alerts"] = (
             safety_service.evaluate(
                 detections=result["detections"],
@@ -703,6 +767,7 @@ async def live_detect(
         else None
     )
     frame_id = 0
+    failures = 0  # unexpected errors in a row
 
     try:
         while True:
@@ -723,12 +788,30 @@ async def live_detect(
                 await websocket.close(code=1009)
                 return
 
-            result = await analyze(
-                image_bytes,
-                stabilizer=stabilizer,
-                depth_worker=depth_worker,
-                frame_id=frame_id,
-            )
+            try:
+                result = await analyze(
+                    image_bytes,
+                    stabilizer=stabilizer,
+                    depth_worker=depth_worker,
+                    frame_id=frame_id,
+                    with_safety=False,
+                )
+                failures = 0
+            except (
+                UnidentifiedImageError,
+                OSError,
+                ValueError,
+            ):
+                # One broken JPEG must not end the session: the app waits
+                # for one reply per frame, so answer with an error and go on.
+                logger.warning("Rejected invalid frame %d", frame_id)
+                result = {"error": "invalid_image", "frame_id": frame_id}
+            except Exception:
+                failures += 1
+                logger.exception("Frame %d failed", frame_id)
+                if failures >= MAX_FRAME_FAILURES:
+                    raise
+                result = {"error": "frame_failed", "frame_id": frame_id}
 
             await websocket.send_text(
                 json.dumps(
