@@ -33,6 +33,7 @@ from depth_stabilizer import DepthStabilizer
 from safety_service import SafetyService
 from vlm_router import create_vlm_router
 from vlm_service import VlmService, VlmNetworkAndBodyLimit
+import vlm_evidence
 from lan_discovery import start_discovery
 
 
@@ -43,11 +44,16 @@ from lan_discovery import start_discovery
 vlm_service = VlmService()
 
 
-async def warm_up_vlm():
-    """Preload Qwen in the background; the server is usable meanwhile."""
+async def start_vlm(warm_up: bool):
+    """Start llama-server (VLM_ENGINE=llama) and preload Qwen in the
+    background; the server is usable meanwhile."""
+    started = await vlm_service.start()
+    logger.info("VLM engine: %s", started)
+    if not warm_up:
+        return
     health = await vlm_service.health()
     if not health["vlm_available"]:
-        logger.info("VLM warm-up skipped: %s is not installed in Ollama", health["model"])
+        logger.info("VLM warm-up skipped: %s is not available (%s)", health["model"], health["engine"])
         return
     result = await vlm_service.warm_up()
     logger.info("VLM warm-up: %s", result)
@@ -58,14 +64,14 @@ async def lifespan(app: FastAPI):
     await asyncio.to_thread(load_models)
     discovery = await start_discovery(vlm_service.settings)
     app.state.lan_discovery = discovery
-    warmup = None
-    if os.getenv("VLM_WARMUP", "true").strip().lower() not in ("0", "false", "no", "off"):
-        warmup = asyncio.create_task(warm_up_vlm())
+    warm_up = os.getenv("VLM_WARMUP", "true").strip().lower() not in ("0", "false", "no", "off")
+    vlm_start = asyncio.create_task(start_vlm(warm_up))
     try:
         yield
     finally:
-        if warmup is not None:
-            warmup.cancel()
+        vlm_start.cancel()
+        await asyncio.gather(vlm_start, return_exceptions=True)
+        await vlm_service.close()
         if discovery is not None:
             discovery.close()
 
@@ -412,6 +418,25 @@ def valid_distance(value):
 def decode_image(image_bytes: bytes):
     with Image.open(io.BytesIO(image_bytes)) as opened:
         return opened.convert("RGB")
+
+
+async def vlm_frame_evidence(jpeg: bytes):
+    """Classes YOLO finds on the frame the VLM describes (grounding check,
+    vlm_service.VlmService); None until the model is loaded."""
+    if model is None:
+        return None
+    image = await asyncio.to_thread(decode_image, jpeg)
+    async with inference_lock:
+        return await asyncio.to_thread(
+            vlm_evidence.yolo_classes,
+            model,
+            image,
+            imgsz=IMAGE_SIZE,
+            device=DEVICE,
+        )
+
+
+vlm_service.evidence = vlm_frame_evidence
 
 
 def run_yolo(image):

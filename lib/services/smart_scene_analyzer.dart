@@ -8,11 +8,17 @@ class SceneObject {
     required this.side,
     required this.stability,
     required this.alert,
+    this.group,
     this.rankDistance,
   });
   final int trackId, stability;
   final String className, side;
   final SafetyAlert alert;
+
+  /// Shared word group of a brief warning ("obstacle", "vehicle"), or null
+  /// when the object is named on its own (SafetyService.briefGroup). Objects
+  /// of one group are merged per side, so the side is never lost.
+  final String? group;
 
   /// Experimental monocular depth, meters (SafetyService.rankingDistance).
   /// It only orders objects of the same priority: never spoken, never a
@@ -83,6 +89,8 @@ class SmartSceneAnalyzer {
               o.className == 'stairs' ||
               o.className == 'manhole'
           ? '${o.className}:track:${o.trackId}'
+          : o.group != null
+          ? '${o.group}:${o.side}'
           : o.className;
       groups.putIfAbsent(key, () => []).add(o);
     }
@@ -99,7 +107,20 @@ class SmartSceneAnalyzer {
       final best = members.first;
       final a = best.alert;
       var text = a.text;
-      if (members.length > 1) {
+      var named = a.namedText;
+      // "транспорт" is a collective noun: one word for one or several.
+      final collective = best.group == 'vehicle';
+      if (members.length > 1 && best.group != null) {
+        // One group, one side (see the grouping key above). No distance: it
+        // belonged to one member only.
+        text =
+            '${_position(best.side)} '
+            '${collective ? 'транспорт' : 'несколько препятствий'}';
+        final names = {
+          for (final o in members) SafetyService.spokenName(o.className),
+        }.nonNulls;
+        named = '${_position(best.side)} ${names.join(', ')}';
+      } else if (members.length > 1) {
         final noun = _plurals[best.className];
         final sides = members.map((o) => o.side).toSet();
         final position = sides.length == 1
@@ -147,7 +168,7 @@ class SmartSceneAnalyzer {
       final approaching = members.where((o) => o.alert.approaching).length;
       final approachSuffix = approaching == 0
           ? ''
-          : members.length == 1
+          : members.length == 1 || collective
           ? ', приближается'
           : approaching == members.length
           ? ', приближаются'
@@ -155,15 +176,18 @@ class SmartSceneAnalyzer {
           ? ', один приближается'
           : ', некоторые приближаются';
       text += approachSuffix;
+      if (named != null) named += approachSuffix;
       result.add(
         SafetyAlert(
           identities: members.expand((o) => o.alert.cooldownKeys).toList(),
           detectedAtUs: a.detectedAtUs,
           decisionAtUs: a.decisionAtUs,
+          // A brief group key ends with its side, which vibration follows.
           key:
               a.priority >= 4 ||
                   best.className == 'stairs' ||
-                  best.className == 'manhole'
+                  best.className == 'manhole' ||
+                  best.group != null
               ? entry.key
               : members.length > 1
               ? '${entry.key}:group'
@@ -183,6 +207,13 @@ class SmartSceneAnalyzer {
               ? '${a.qualitativeText}$approachSuffix'
               : null,
           approaching: approaching > 0,
+          namedText: named,
+          // A member carried over a missed result keeps its older frame.
+          frameSeq: members
+              .map((o) => o.alert.frameSeq)
+              .nonNulls
+              .fold<int?>(null, (x, y) => x == null || y > x ? y : x),
+          evidence: [for (final o in members) ...o.alert.evidence],
         ),
       );
     }
@@ -192,6 +223,12 @@ class SmartSceneAnalyzer {
     });
     return List.unmodifiable(result);
   }
+
+  static String _position(String side) => switch (side) {
+    'left' => 'Слева',
+    'right' => 'Справа',
+    _ => 'Впереди',
+  };
 
   static const _plurals = <String, String>{
     'person': 'человек',

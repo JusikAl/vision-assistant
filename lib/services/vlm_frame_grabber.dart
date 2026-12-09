@@ -20,6 +20,7 @@ class VlmFrameGrabber {
     required this.activeTask,
     required this.busBox,
     this.objects,
+    this.evidence,
   });
 
   final FrameEncoder encoder;
@@ -35,6 +36,10 @@ class VlmFrameGrabber {
 
   /// Confirmed detector objects at capture time, sent with a description.
   final List<ObjectHint> Function()? objects;
+
+  /// Detector classes seen around capture time (null: no detector data); a
+  /// description is checked against them.
+  final Set<String>? Function()? evidence;
 
   static const _maxAge = Duration(milliseconds: 250);
 
@@ -109,6 +114,7 @@ class VlmFrameGrabber {
     final hints = task == VlmTask.describe
         ? objects?.call() ?? const <ObjectHint>[]
         : const <ObjectHint>[];
+    final seen = task == VlmTask.describe ? evidence?.call() : null;
     unawaited(
       encoder
           .encode(frame, rotation, maxDimension: maxDimension)
@@ -131,6 +137,7 @@ class VlmFrameGrabber {
                     preprocessingMs: watch.elapsedMicroseconds / 1000,
                     task: task,
                     objects: hints,
+                    evidence: seen == null ? null : {...seen},
                   ),
                 );
               }

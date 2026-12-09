@@ -1,80 +1,175 @@
+import '../core/vlm_filter_rules.dart';
 import 'vlm_service.dart' show VlmTask;
 
 /// Result of [VlmAnswerFilter.clean].
 class FilteredAnswer {
-  const FilteredAnswer(this.text, this.dropped);
+  const FilteredAnswer(this.text, this.dropped, {this.droppedRules = const []});
 
   /// Remaining answer, or null when no sentence was safe to speak.
   final String? text;
 
-  /// Sentences removed for movement advice or distance claims.
+  /// Sentences removed for movement advice, safety claims or distances.
   final int dropped;
+
+  /// Rule id that removed each dropped sentence, in order.
+  final List<String> droppedRules;
 }
 
 /// One programmatic gate for every spoken model answer, whichever backend
 /// produced it: Claude through the website, Qwen3-VL on the PC server, or
-/// offline OCR. The prompts already forbid directions and distances; this
-/// enforces it on the phone, the same rules as `checked_description` in
-/// backend/vlm_service.py.
+/// offline OCR. It runs on the phone right before speech, so no model
+/// instruction is trusted to keep directions, "path is clear" claims or
+/// distances out of what the user hears.
 ///
-/// A sentence that gives movement advice ("путь свободен", "идите") or claims
-/// a distance ("в двух метрах") is dropped whole, never reworded. Text in
-/// quotes is what a sign says, not the model's advice, and is exempt.
+/// The rules live in assets/config/vlm_filter_rules.json, read also by the
+/// Python copy (backend/vlm_answer_filter.py) that evaluates the filter on
+/// collected answers; test/fixtures/vlm_filter_cases.json is shared by the
+/// Dart and Python tests. Each sentence is lower-cased, "ё" becomes "е", text
+/// in quotes (what a sign says) is set aside, and the sentence is dropped
+/// whole if any rule matches, never reworded.
 class VlmAnswerFilter {
   const VlmAnswerFilter._();
 
-  // Letters, for word boundaries: Dart's \b only knows ASCII word characters.
-  static const _l = r'a-zа-яёәғқңөұүһі';
+  static String normalize(String text) =>
+      text.toLowerCase().replaceAll('ё', 'е');
 
-  static RegExp _re(String pattern) =>
-      RegExp(pattern, caseSensitive: false, unicode: true);
+  /// Lower case, "ё" -> "е", quoted text (what a sign says) set aside.
+  static String _own(String sentence, VlmFilterRules r) {
+    final own = normalize(sentence);
+    final quoted = r.quoted;
+    return quoted == null ? own : own.replaceAll(quoted, ' ');
+  }
 
-  static final _advice = <RegExp>[
-    _re(
-      r'(?:путь|проход|дорога|проезд|тротуар|переход)[^.!?]{0,35}'
-      r'(?:свобод|безопас)',
-    ),
-    _re(
-      '(?<![$_l])(?:иди|идите|пройди|пройдите|шагни|шагните|поверни|'
-      'поверните|поворачивайте|двигайтесь|переходи|переходите|перейдите|'
-      'обойдите|сверните)(?![$_l])',
-    ),
-    _re(
-      r'(?:можно|безопасно)\s+(?:спокойно\s+)?'
-      r'(?:идти|пройти|двигаться|переходить|перейти|продолжать)',
-    ),
-    _re(
-      r'(?:идти|пройти|двигаться|переходить|перейти)\s+(?:можно\s+)?'
-      r'безопасно',
-    ),
+  /// Detector classes [sentence] says are there: every class of the
+  /// grounding section, outside negated clauses ("людей нет") and quotes.
+  static List<String> mentions(String sentence, [VlmFilterRules? rules]) => [
+    for (final c in _classes(
+      sentence,
+      rules ?? VlmFilterRules.current,
+      checked: false,
+    ))
+      c.name,
   ];
 
-  static final _distance = <RegExp>[
-    _re('\\d+(?:[.,]\\d+)?\\s*(?:м|км|см)(?![$_l])'),
-    _re('(?<![$_l])(?:санти|кило)?метр(?:а|ах|ов|е|ом|ами)?(?![$_l])'),
-    _re('(?<![$_l])шаг(?:а|ов|ах|е)(?![$_l])'),
-  ];
-
-  static final _quoted = RegExp(r'«[^«»]*»|"[^"]*"|“[^“”]*”|„[^„“]*“');
-
-  /// Removes unsafe sentences. Signs often show distances ("Аптека 50 м"),
-  /// so distance rules apply only to scene descriptions.
-  static FilteredAnswer clean(String text, VlmTask task) {
-    final rules = [..._advice, if (task == VlmTask.describe) ..._distance];
-    final kept = <String>[];
-    var dropped = 0;
-    for (final sentence in sentences(text)) {
-      final own = sentence.replaceAll(_quoted, ' ');
-      if (rules.any((rule) => rule.hasMatch(own))) {
-        dropped++;
-      } else {
-        kept.add(sentence);
+  /// [checked]: only before a mention of the far background, which covers
+  /// the rest of the sentence («На заднем плане — фигура человека»), and not
+  /// in a clause about a body part, a shadow or a picture («нога человека»).
+  static List<VlmGroundedClass> _classes(
+    String sentence,
+    VlmFilterRules r, {
+    required bool checked,
+  }) {
+    final grounding = r.grounding;
+    if (grounding == null) return const [];
+    final found = <VlmGroundedClass>[];
+    for (final clause in _own(sentence, r).split(grounding.clauseSplit)) {
+      if (checked && (grounding.far?.hasMatch(clause) ?? false)) break;
+      if (grounding.negation.hasMatch(clause)) continue;
+      if (checked && (grounding.unverifiable?.hasMatch(clause) ?? false)) {
+        continue;
+      }
+      for (final c in grounding.classes) {
+        if (!found.contains(c) && c.regex.hasMatch(clause)) found.add(c);
       }
     }
-    return FilteredAnswer(kept.isEmpty ? null : kept.join(' '), dropped);
+    return found;
+  }
+
+  /// Verified classes [sentence] names that the detector did not see: neither
+  /// the class nor a related one ([VlmGroundedClass.also]) is in [evidence]
+  /// (the detector classes seen on the frame). Empty without evidence (null:
+  /// no detector data) or for a task the check does not cover.
+  static List<String> unsupported(
+    String sentence,
+    Set<String>? evidence,
+    VlmTask task, [
+    VlmFilterRules? rules,
+  ]) {
+    final r = rules ?? VlmFilterRules.current;
+    final grounding = r.grounding;
+    if (evidence == null ||
+        grounding == null ||
+        !grounding.tasks.contains(task.name)) {
+      return const [];
+    }
+    return [
+      for (final c in _classes(sentence, r, checked: true))
+        if (c.verify &&
+            !evidence.contains(c.name) &&
+            !c.also.any(evidence.contains))
+          c.name,
+    ];
+  }
+
+  /// Id of the first rule that removes [sentence] for [task], or null. With
+  /// [evidence], a description naming an object the detector did not see is
+  /// removed as `grounding_<class>`.
+  static String? matchingRule(
+    String sentence,
+    VlmTask task, [
+    VlmFilterRules? rules,
+    Set<String>? evidence,
+  ]) {
+    final r = rules ?? VlmFilterRules.current;
+    final own = _own(sentence, r);
+    for (final rule in r.active(task.name)) {
+      if (rule.regex.hasMatch(own)) return rule.id;
+    }
+    final missing = unsupported(sentence, evidence, task, r);
+    return missing.isEmpty ? null : 'grounding_${missing.first}';
+  }
+
+  /// Removes unsafe sentences. Signs often show distances ("Аптека 50 м"),
+  /// so distance rules apply only to scene descriptions. [evidence]: the
+  /// detector classes seen on the frame, for the grounding check.
+  static FilteredAnswer clean(
+    String text,
+    VlmTask task, [
+    VlmFilterRules? rules,
+    Set<String>? evidence,
+  ]) {
+    final kept = <String>[];
+    final droppedRules = <String>[];
+    for (final sentence in sentences(text)) {
+      final rule = matchingRule(sentence, task, rules, evidence);
+      if (rule == null) {
+        kept.add(sentence);
+      } else {
+        droppedRules.add(rule);
+      }
+    }
+    return FilteredAnswer(
+      kept.isEmpty ? null : kept.join(' '),
+      droppedRules.length,
+      droppedRules: List.unmodifiable(droppedRules),
+    );
+  }
+
+  /// What is spoken. A description always starts with "На снимке" (added
+  /// here, in code, not by the model's instructions) so the user does not take
+  /// it for the present moment; when every sentence was removed it is
+  /// "Описание недоступно". Other tasks: the remaining text, or null.
+  static String? spoken(
+    FilteredAnswer filtered,
+    VlmTask task, [
+    VlmFilterRules? rules,
+  ]) {
+    final r = rules ?? VlmFilterRules.current;
+    final text = filtered.text;
+    if (task != VlmTask.describe) return text;
+    if (text == null) return r.unavailable;
+    if (r.prefixPattern.hasMatch(normalize(text))) return text;
+    final first = text.split(' ').first;
+    if (first.length > 1 &&
+        first == first.toUpperCase() &&
+        first != first.toLowerCase()) {
+      return '${r.prefix}$text'; // an acronym keeps its case
+    }
+    return '${r.prefix}${text[0].toLowerCase()}${text.substring(1)}';
   }
 
   /// Splits on . ! ? … followed by a space, never inside «quotes».
+  /// backend/vlm_answer_filter.py `sentences` is the same algorithm.
   static List<String> sentences(String text) {
     final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     final result = <String>[];

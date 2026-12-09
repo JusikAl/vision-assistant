@@ -428,7 +428,7 @@ void main() {
   scenario('17 low confidence and untrusted depth cannot issue P0', (
     tester,
   ) async {
-    expect(confirm([metric(person(confidence: .2))], depth: true), isEmpty);
+    expect(confirm([metric(person(confidence: .12))], depth: true), isEmpty);
     expect(confirm([person()]).single.priority, 3);
     expect(events.any((e) => e['reason'] == 'LOW_CONFIDENCE'), isTrue);
     await tester.pump();

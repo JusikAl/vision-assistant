@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "_comment": "Single source of the warning thresholds. Read by the app (lib/core/safety_config.dart) and by the evaluation scripts (tool/safety_config.py). Class thresholds are written by tool/select_thresholds.py from the validation sweep; do not edit them by hand.",
+  "model_sha256": "81e210968f0706d1fc1d78ab43ab4cc1e491a4a11eb7b691f3c1e7a4768f6386",
+  "decode": {
+    "_comment": "YoloPostprocessor: boxes below this confidence are dropped before NMS. Per-class thresholds are applied after decoding, in the safety loop.",
+    "confidence": 0.1,
+    "nms_iou": 0.45,
+    "max_detections": 40
+  },
+  "context_min_confidence": 0.25,
+  "selection": {
+    "split": "valid",
+    "metric": "F2",
+    "grid": [
+      0.1,
+      0.7,
+      0.05
+    ],
+    "tie": "lower",
+    "pipeline": "dart",
+    "source": "tool/quality/thresholds.json"
+  },
+  "classes": {
+    "bench": 0.3,
+    "bicycle rack": 0.6,
+    "bike": 0.1,
+    "bus": 0.15,
+    "car": 0.1,
+    "chair": 0.2,
+    "dog": 0.3,
+    "dustbin": 0.1,
+    "electrical box": 0.7,
+    "electrical pole": 0.25,
+    "fire hydrant": 0.55,
+    "guard rail": 0.15,
+    "manhole": 0.15,
+    "motorcycle": 0.1,
+    "person": 0.15,
+    "plant pot": 0.3,
+    "stairs": 0.1,
+    "traffic barrel": 0.25,
+    "traffic cone": 0.1,
+    "tree": 0.15,
+    "truck": 0.15
+  },
+  "server_model": {
+    "_comment": "The LAN server runs another model (640 input) that was never swept: its detections need max(class threshold, this value).",
+    "default": 0.55,
+    "classes": {
+      "dog": 0.6,
+      "manhole": 0.6,
+      "person": 0.6,
+      "stairs": 0.6,
+      "tree": 0.6
+    }
+  },
+  "geo": {
+    "_comment": "tau(c, z) = max(decode.confidence, tau(c) - delta) for the pairs listed in 'lowered'; every other pair keeps tau(c). Without GPS or zone data the zone is 'other'.",
+    "radius_m": 30,
+    "delta": 0.1,
+    "zone_priority": [
+      "crossing",
+      "roadway",
+      "stop",
+      "entrance",
+      "other"
+    ],
+    "lowered": {
+      "roadway": [
+        "car",
+        "bus",
+        "truck",
+        "motorcycle",
+        "bike"
+      ],
+      "crossing": [
+        "car",
+        "bus",
+        "truck",
+        "motorcycle",
+        "bike",
+        "person"
+      ],
+      "stop": [
+        "car",
+        "bus",
+        "truck",
+        "motorcycle",
+        "bike",
+        "person"
+      ],
+      "entrance": [
+        "stairs",
+        "guard rail",
+        "electrical pole"
+      ]
+    },
+    "query_interval_s": 5,
+    "query_move_m": 10,
+    "fetch_margin_m": 30,
+    "max_fix_age_s": 10,
+    "max_gps_accuracy_m": 50,
+    "max_data_age_s": 30
+  },
+  "safety_loop": {
+    "_comment": "Mirror of SafetyService / SmartSceneAnalyzer / SafetyTtsService.cooldownFor constants for the replay tool; test/safety_config_test.dart checks they match.",
+    "confirmation_frames": 2,
+    "min_confirmation_ms": 120,
+    "max_frame_gap_ms": 1500,
+    "max_missed_unconfirmed": 1,
+    "max_missed_confirmed": 2,
+    "side_left": 0.35,
+    "side_right": 0.65,
+    "side_hysteresis": 0.03,
+    "cooldown_s": {
+      "P0": 12,
+      "P1": 12,
+      "P2": 20,
+      "P3": 30
+    }
+  },
+  "vlm": {
+    "_comment": "Scene descriptions (lib/services/vlm_service.dart). hint_min_confidence: a confirmed object is listed in the question only at this confidence or above; the model tends to describe listed objects, so a false box at the warning thresholds (person 0.15: precision 0.70 on the clean test set) would become a false description (0.94 at 0.45, 0.99 at 0.60). evidence_window_ms: classes detected this long before the frame count as evidence for the grounding check (vlm_filter_rules.json).",
+    "hint_min_confidence": 0.5,
+    "evidence_window_ms": 1500
+  }
+}

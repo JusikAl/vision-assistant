@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:navisense/core/safety_config.dart';
+import 'package:navisense/services/haptic_alert_service.dart';
 import 'package:navisense/services/safety_service.dart';
 
 Map<String, dynamic> object(
@@ -69,7 +71,7 @@ void main() {
     () {
       expect(
         confirm([
-          object('Person', confidence: .24),
+          object('Person', confidence: .12),
           object('Car', confidence: double.nan),
           object('Dog', confidence: 1.2),
           {
@@ -90,19 +92,79 @@ void main() {
     },
   );
   test('per-class thresholds tuned by F2 on the ROD validation split', () {
-    // Common obstacles are warned from the decoder floor up; guard rails need
-    // more; rare classes keep the default.
-    expect(SafetyService.minConfidence('Person'), .25);
-    expect(SafetyService.minConfidence('stairs'), .25);
-    expect(SafetyService.minConfidence('guard rail'), .35);
-    expect(SafetyService.minConfidence('dog'), .60);
-    expect(SafetyService.minConfidence('fire hydrant'), .55);
+    // assets/config/safety_thresholds.json: F2 maximum on validation, grid
+    // 0.10..0.70; 0.10 is the decoder floor.
+    expect(SafetyService.minConfidence('Person'), .15);
+    expect(SafetyService.minConfidence('stairs'), .10);
+    expect(SafetyService.minConfidence('guard rail'), .15);
+    expect(SafetyService.minConfidence('dog'), .30);
+    expect(SafetyService.minConfidence('Teraffic Barrel'), .25);
+    expect(SafetyService.minConfidence('electrical box'), .70);
+    expect(SafetyService.minConfidence('road'), isNull);
     expect(
-      confirm([object('Person', confidence: .3)]).single.key,
+      confirm([object('Person', confidence: .2)]).single.key,
       'person:center',
     );
     now = now.add(const Duration(seconds: 5));
-    expect(confirm([object('Guard rail', confidence: .3)]), isEmpty);
+    expect(confirm([object('Electrical Box', confidence: .6)]), isEmpty);
+  });
+  group('geo-adaptive thresholds tau(c, z)', () {
+    const roadway = GeoContext(zone: GeoZone.roadway, mode: ThresholdMode.geo);
+    test('delta applies only to the class-zone pairs of the table', () {
+      double? t(String c, GeoZone z, [ThresholdMode m = ThresholdMode.geo]) =>
+          SafetyService.minConfidence(
+            c,
+            geo: GeoContext(zone: z, mode: m),
+          );
+      expect(t('truck', GeoZone.roadway), .10); // .15 - .10 -> floor .10
+      expect(t('electrical pole', GeoZone.entrance), .15); // .25 - .10
+      expect(t('bike', GeoZone.crossing), .10); // already at the floor
+      expect(t('person', GeoZone.stop), .10); // .15 - .10 -> floor .10
+      expect(t('person', GeoZone.roadway), .15); // not lowered there
+      expect(t('guard rail', GeoZone.entrance), .10);
+      expect(t('dog', GeoZone.crossing), .30); // no pair: delta 0
+      expect(t('car', GeoZone.roadway), .10); // already at the floor
+      expect(t('truck', GeoZone.other), .15);
+      // Uniform mode ignores the zone.
+      expect(t('truck', GeoZone.roadway, ThresholdMode.uniform), .15);
+      // The untuned server model keeps its own floor.
+      expect(
+        SafetyService.minConfidence('truck', serverModel: true, geo: roadway),
+        .55,
+      );
+    });
+    test('a truck at .12 warns near a road only in geo mode', () {
+      List<SafetyAlert> run(GeoContext geo) {
+        service.reset();
+        service.evaluate(
+          detections: [object('Truck', confidence: .12)],
+          imageWidth: 100,
+          imageHeight: 100,
+          geo: geo,
+          frameSeq: 1,
+        );
+        now = now.add(const Duration(milliseconds: 300));
+        return service.evaluate(
+          detections: [object('Truck', confidence: .12)],
+          imageWidth: 100,
+          imageHeight: 100,
+          geo: geo,
+          frameSeq: 2,
+        );
+      }
+
+      expect(run(GeoContext.none), isEmpty);
+      expect(
+        run(const GeoContext(zone: GeoZone.roadway)),
+        isEmpty,
+        reason: 'uniform mode',
+      );
+      final alert = run(roadway).single;
+      expect(alert.frameSeq, 2);
+      expect(alert.evidence.single.className, 'truck');
+      expect(alert.evidence.single.threshold, .10);
+      expect(alert.evidence.single.confidence, closeTo(.12, 1e-9));
+    });
   });
   test('LAN server detections keep the untuned thresholds', () {
     // The tuning covered only the on-device TFLite model.
@@ -366,4 +428,167 @@ void main() {
       expect(track('Person', [20, 30]).single.approaching, isFalse);
     },
   );
+
+  group('evidence for checking a scene description', () {
+    const window = Duration(milliseconds: 1500);
+    test(
+      'every class the decoder kept counts, below its warning threshold too',
+      () {
+        expect(service.recentClasses(window), isNull, reason: 'no frame yet');
+        // Person at 0.12 is below its warning threshold: no track, but seen.
+        frame([object('Person', confidence: .12), object('Bus', x: 70)]);
+        expect(service.recentClasses(window), {'person', 'bus'});
+        expect(service.confirmedObjects(), isEmpty);
+      },
+    );
+    test(
+      'classes fade out after the window; no frame at all means unknown',
+      () {
+        frame([object('Car')]);
+        now = now.add(const Duration(milliseconds: 1000));
+        frame([object('Dog')]);
+        expect(service.recentClasses(window), {'car', 'dog'});
+        now = now.add(const Duration(milliseconds: 600));
+        expect(service.recentClasses(window), {'dog'});
+        now = now.add(const Duration(milliseconds: 1000));
+        expect(service.recentClasses(window), isNull);
+      },
+    );
+    test('an empty frame is evidence of nothing, not missing evidence', () {
+      frame([]);
+      expect(service.recentClasses(window), isEmpty);
+    });
+    test('only detector classes with a valid box; reset forgets them', () {
+      frame([
+        {
+          'class_name': 'unicorn',
+          'confidence': .9,
+          'bbox': [1.0, 1.0, 5.0, 5.0],
+        },
+        {
+          'class_name': 'Teraffic Barrel',
+          'confidence': .5,
+          'bbox': [1.0, 1.0, 5.0, 5.0],
+        },
+        {
+          'class_name': 'Bench',
+          'confidence': .9,
+          'bbox': [1.0, 1.0],
+        },
+        {
+          'class_name': 'Chair',
+          'confidence': 1.5,
+          'bbox': [1.0, 1.0, 5.0, 5.0],
+        },
+      ]);
+      expect(service.recentClasses(window), {'traffic barrel'});
+      service.reset();
+      expect(service.recentClasses(window), isNull);
+    });
+  });
+
+  test('hints can be limited to confident boxes', () {
+    confirm([object('Bench', x: 5, confidence: .4), object('Car', x: 75)]);
+    expect(service.confirmedObjects().map((o) => o.$1).toSet(), {
+      'bench',
+      'car',
+    });
+    expect(service.confirmedObjects(minConfidence: .5), [('car', 'right')]);
+    // The latest box decides: a car that became unsure is not a hint.
+    now = now.add(const Duration(milliseconds: 300));
+    frame([
+      object('Bench', x: 5, confidence: .4),
+      object('Car', x: 75, confidence: .3),
+    ]);
+    expect(service.confirmedObjects(minConfidence: .5), isEmpty);
+  });
+
+  group('brief warnings', () {
+    setUp(() => service.detail = WarningDetail.brief);
+    Map<String, dynamic> at(String name, double x) =>
+        object(name, x: x, width: 10);
+
+    test('detailed naming stays the default', () {
+      service.detail = WarningDetail.detailed;
+      expect(confirm([at('Bench', 5)]).single.text, 'Слева скамейка');
+    });
+    test('street objects are an obstacle, vehicles are transport', () {
+      expect(confirm([at('Bench', 5)]).single.text, 'Слева препятствие');
+      service.reset();
+      expect(
+        confirm([at('Electrical pole', 85)]).single.text,
+        'Справа препятствие',
+      );
+      service.reset();
+      expect(confirm([at('Bus', 45)]).single.text, 'Впереди транспорт');
+    });
+    test('a fall risk, people and dogs keep their names', () {
+      for (final (name, spoken) in [
+        ('Stairs', 'Впереди лестница'),
+        ('Manhole', 'Впереди люк'),
+        ('Person', 'Впереди человек'),
+        ('Dog', 'Впереди собака'),
+      ]) {
+        service.reset();
+        expect(confirm([at(name, 45)]).single.text, spoken, reason: name);
+      }
+    });
+    test('every other warning class has a shared word', () {
+      const named = {'stairs', 'manhole', 'person', 'dog'};
+      for (final name in SafetyService.ruleClasses) {
+        expect(
+          SafetyService.briefGroup(name),
+          named.contains(name) ? isNull : isIn(['obstacle', 'vehicle']),
+          reason: name,
+        );
+      }
+      expect(SafetyService.briefGroup('Teraffic barrel'), 'obstacle');
+    });
+    test('a mixed-up bin and electrical box on one side are one warning', () {
+      final alerts = confirm([at('Dustbin', 2), at('Electrical box', 18)]);
+      expect(alerts.single.text, 'Слева несколько препятствий');
+      expect(alerts.single.key, 'obstacle:left');
+      expect(alerts.single.identities, hasLength(2));
+    });
+    test('obstacles on different sides keep their sides', () {
+      final alerts = confirm([at('Bench', 5), at('Tree', 80)]);
+      expect(alerts.map((a) => a.text).toSet(), {
+        'Слева препятствие',
+        'Справа препятствие',
+      });
+    });
+    test('several vehicles are still "транспорт"', () {
+      expect(
+        confirm([at('Car', 38), at('Truck', 52)]).single.text,
+        'Впереди транспорт',
+      );
+    });
+    test('a side group vibrates on its side', () {
+      final alert = confirm([at('Electrical pole', 2), at('Traffic cone', 18)])
+          .single;
+      expect(alert.priority, 2);
+      expect(HapticAlertService.patternFor(alert), HapticPattern.left);
+    });
+    test('requests still name the object', () {
+      expect(SafetyService.spokenName('Bench'), 'скамейка');
+      confirm([at('Bench', 5), at('Dustbin', 85), at('Electrical box', 70)]);
+      expect(service.confirmedObjects().toSet(), {
+        ('bench', 'left'),
+        ('dustbin', 'right'),
+        ('electrical box', 'right'),
+      });
+      // "Что впереди" reads the scene description.
+      final scene = service.describeScene();
+      expect(scene, contains('Слева скамейка'));
+      expect(scene, contains('Справа мусорный бак, электрический шкаф'));
+      expect(scene, isNot(contains('препятстви')));
+    });
+    test('switching takes effect on the next result', () {
+      service.detail = WarningDetail.detailed;
+      expect(confirm([at('Chair', 45)]).single.text, 'Впереди стул');
+      service.detail = WarningDetail.brief;
+      now = now.add(const Duration(milliseconds: 300));
+      expect(frame([at('Chair', 45)]).single.text, 'Впереди препятствие');
+    });
+  });
 }

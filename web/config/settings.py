@@ -179,4 +179,13 @@ DGIS_API_KEY = os.getenv("DGIS_API_KEY", "").strip()
 DGIS_WALK_TRANSPORT = os.getenv("DGIS_WALK_TRANSPORT", "walking").strip()
 MAPS_PER_MINUTE = int(os.getenv("MAPS_PER_MINUTE", "20"))
 MAPS_PER_DAY = int(os.getenv("MAPS_PER_DAY", "300"))
+# Map zones for the geo-adaptive thresholds (mobile_api.zones): OSM Overpass for
+# roads and crossings, 2GIS (when DGIS_API_KEY is set) for stops and entrances.
+# The app asks every 5 s while walking; responses are cached per ~100 m cell.
+OVERPASS_URL = os.getenv("OVERPASS_URL", "https://overpass-api.de/api/interpreter").strip()
+OVERPASS_USER_AGENT = os.getenv("OVERPASS_USER_AGENT", "navisense-zones/1.0").strip()
+OVERPASS_TIMEOUT_SECONDS = int(os.getenv("OVERPASS_TIMEOUT_SECONDS", "5"))
+ZONES_CACHE_SECONDS = int(os.getenv("ZONES_CACHE_SECONDS", "600"))
+ZONES_PER_MINUTE = int(os.getenv("ZONES_PER_MINUTE", "20"))
+ZONES_PER_DAY = int(os.getenv("ZONES_PER_DAY", "5000"))
 MOBILE_IMAGE_MAX_BYTES = 2 * 1024 * 1024

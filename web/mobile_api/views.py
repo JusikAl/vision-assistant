@@ -22,7 +22,7 @@ from django.views.decorators.http import require_GET, require_POST
 from PIL import Image, UnidentifiedImageError
 
 from core.models import audit
-from . import claude, dgis
+from . import claude, dgis, zones as map_zones
 from .models import TOKEN_PREFIX, ApiCall, DeviceToken, token_digest
 
 log = logging.getLogger(__name__)
@@ -54,6 +54,8 @@ def authenticate(request):
 def limits(kind):
     if kind == Kind.DESCRIBE:
         return settings.CLOUD_VLM_PER_MINUTE, settings.CLOUD_VLM_PER_DAY
+    if kind == Kind.ZONES:
+        return settings.ZONES_PER_MINUTE, settings.ZONES_PER_DAY
     return settings.MAPS_PER_MINUTE, settings.MAPS_PER_DAY
 
 
@@ -104,7 +106,8 @@ def status(request):
     token = authenticate(request)
     if isinstance(token, JsonResponse):
         return token
-    return JsonResponse({"status": "ok", "cloud_description": claude.configured(), "maps": dgis.configured()})
+    return JsonResponse({"status": "ok", "cloud_description": claude.configured(), "maps": dgis.configured(),
+                         "zones": bool(settings.OVERPASS_URL) or dgis.configured()})
 
 
 def checked_jpeg(upload):
@@ -176,6 +179,24 @@ def route(request, call):
     try:
         return JsonResponse(dgis.route(start, end))
     except dgis.MapsError as exc:
+        return error(exc.status, exc.code)
+
+
+@guarded(Kind.ZONES)
+def zones(request, call):
+    """Crossings, roads, stops and entrances within `radius` metres (10..200)."""
+    try:
+        data = json_body(request)
+        center = dgis.point(data)
+        radius = data.get("radius", 60)
+        if isinstance(radius, bool) or not isinstance(radius, int) or not 10 <= radius <= 200:
+            raise ValueError("radius")
+    except (ValueError, UnicodeError):
+        return error(400, "bad_request")
+    try:
+        return JsonResponse(map_zones.nearby(center, radius))
+    except map_zones.ZonesError as exc:
+        log.warning("Zones failed for call %s: %s", call.pk, exc.code)
         return error(exc.status, exc.code)
 
 

@@ -59,6 +59,7 @@ class ApiCall(models.Model):
         DESCRIBE = "describe", "Описание снимка"
         PLACES = "places", "Поиск мест"
         ROUTE = "route", "Маршрут"
+        ZONES = "zones", "Зоны на карте"
 
     token = models.ForeignKey(DeviceToken, on_delete=models.CASCADE, related_name="calls")
     kind = models.CharField(max_length=10, choices=Kind.choices)

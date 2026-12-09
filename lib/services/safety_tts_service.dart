@@ -5,7 +5,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import 'safety_service.dart';
 import 'safety_diagnostics.dart';
-export 'safety_service.dart' show SafetyAlert, SafetyService;
+export 'safety_service.dart'
+    show AlertEvidence, GeoContext, SafetyAlert, SafetyService, WarningDetail;
 
 enum SafetyTtsState { idle, speaking, interrupting, error }
 
@@ -160,6 +161,10 @@ class SafetyTtsService {
   void Function(double responseMs, double? obstacleMs)? onSpeechStarted;
   void Function(Map<String, double> metrics)? onLatencyMeasured;
   void Function(Object? owner, Map<String, double> metrics)? onMessageStarted;
+
+  /// A warning began to play (engine start callback, once per spoken job).
+  /// Used by the geo-context experiment log to tie speech to its frame.
+  void Function(SafetyAlert alert)? onAlertSpoken;
   DateTime? _speakRequestedAt;
   int? _speakRequestedUs;
   final Map<String, DateTime> _confirmedAt = {};
@@ -222,7 +227,17 @@ class SafetyTtsService {
     'failed_until': _failedUntil.length,
   };
   String describeScene() => _safety.describeScene();
-  List<(String, String)> confirmedObjects() => _safety.confirmedObjects();
+
+  /// How automatic warnings name objects (see [WarningDetail]). Takes effect
+  /// with the next detection result; cooldowns are kept, so a switch does not
+  /// repeat a warning just spoken.
+  WarningDetail get warningDetail => _safety.detail;
+  set warningDetail(WarningDetail value) => _safety.detail = value;
+  List<(String, String)> confirmedObjects({double minConfidence = 0}) =>
+      _safety.confirmedObjects(minConfidence: minConfidence);
+
+  /// Classes the detector reported recently (see [SafetyService.recentClasses]).
+  Set<String>? recentClasses(Duration window) => _safety.recentClasses(window);
 
   bool get enabled => _enabled;
   bool get isSpeaking => _active != null;
@@ -304,6 +319,7 @@ class SafetyTtsService {
         }
       }
       final alert = active.alert;
+      if (alert != null && firstStart) onAlertSpoken?.call(alert);
       if (alert == null && firstStart) {
         onMessageStarted?.call(active.owner, {
           'tts_queue_ms':
@@ -402,6 +418,8 @@ class SafetyTtsService {
     bool allowReliableDepth = false,
     double frameAgeMs = 0,
     bool serverModel = false,
+    GeoContext geo = GeoContext.none,
+    int? frameSeq,
   }) {
     final watch = Stopwatch()..start();
     final alerts = _safety.evaluate(
@@ -411,6 +429,8 @@ class SafetyTtsService {
       allowReliableDepth: allowReliableDepth,
       frameAgeMs: frameAgeMs,
       serverModel: serverModel,
+      geo: geo,
+      frameSeq: frameSeq,
     );
     onFrame(alerts);
     lastSafetyMs = watch.elapsedMicroseconds / 1000;

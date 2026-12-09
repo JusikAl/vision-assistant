@@ -12,7 +12,9 @@ from django.test import override_settings
 from django.urls import reverse
 from PIL import Image
 
-from mobile_api import claude, dgis
+from django.core.cache import cache
+
+from mobile_api import claude, dgis, zones
 from mobile_api.models import ApiCall, DeviceToken, token_digest
 from tests.helpers import PlatformTestCase
 
@@ -62,7 +64,7 @@ class MobileApiTests(PlatformTestCase):
         self.assertEqual(self.client.get(url).status_code, 401)
         self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION="Bearer navi_wrong").status_code, 401)
         self.assertEqual(self.client.get(url, **self.auth).json(),
-                         {"status": "ok", "cloud_description": True, "maps": True})
+                         {"status": "ok", "cloud_description": True, "maps": True, "zones": True})
         self.token.revoked_at = self.token.created_at
         self.token.save()
         self.assertEqual(self.client.get(url, **self.auth).status_code, 401)
@@ -108,7 +110,7 @@ class MobileApiTests(PlatformTestCase):
         with mock.patch.object(claude, "client", return_value=fake_claude(handler)):
             for kwargs in [{"objects": raw}, {}, {"objects": "x" * 401}, {"task": "read", "objects": raw}]:
                 self.assertEqual(self.describe(**kwargs).status_code, 200)
-        self.assertEqual(questions[0], "Что передо мной?\n\nДетектор препятствий на телефоне видит: "
+        self.assertEqual(questions[0], "Что передо мной?\n\nДетектор препятствий на телефоне уверенно видит: "
                                        "человек впереди (2), столб слева.")
         self.assertEqual(questions[1:], ["Что передо мной?", "Что передо мной?", "Что здесь написано?"])
 
@@ -188,6 +190,108 @@ class MobileApiTests(PlatformTestCase):
         far = self.client.post(url, json.dumps({"from": {"lat": 43.2, "lon": 76.9}, "to": {"lat": 51.1, "lon": 71.4}}),
                                content_type="application/json", **self.auth)
         self.assertEqual((far.status_code, far.json()["error"]), (400, "too_far"))
+
+    # ---------- map zones for the geo-adaptive thresholds ----------
+
+    CENTER = (43.2380, 76.9450)
+
+    def zone_upstreams(self, overpass_status=200):
+        seen = []
+
+        def handler(request):
+            seen.append(request)
+            if request.url.host == "overpass-api.de":
+                if overpass_status != 200:
+                    return httpx.Response(overpass_status)
+                return httpx.Response(200, json={"elements": [
+                    {"type": "way", "id": 1, "tags": {"highway": "residential"},
+                     "geometry": [{"lat": 43.2382, "lon": 76.9440}, {"lat": 43.2382, "lon": 76.9460}]},
+                    {"type": "way", "id": 2, "tags": {"highway": "service"},
+                     "geometry": [{"lat": 43.2380, "lon": 76.9440}, {"lat": 43.2380, "lon": 76.9460}]},
+                    {"type": "node", "id": 3, "lat": 43.2381, "lon": 76.9451, "tags": {"highway": "crossing"}},
+                    {"type": "node", "id": 4, "lat": 43.2390, "lon": 76.9450, "tags": {"entrance": "main"}},
+                    {"type": "node", "id": 5, "lat": 43.2380, "lon": 76.9450, "tags": {"entrance": "no"}},
+                ]})
+            params = request.url.params
+            if params["type"] == "station":
+                return httpx.Response(200, json={"result": {"items": [
+                    {"name": "Остановка", "point": {"lat": 43.2379, "lon": 76.9452}}]}})
+            return httpx.Response(200, json={"result": {"items": [
+                {"name": "Дом", "links": {"entrances": [
+                    {"id": "e1", "geometry": {"points": ["POINT(76.9449 43.2380)"]}},
+                    {"id": "e2", "geometry": {"points": ["not a point"]}}]}}]}})
+
+        return seen, httpx.MockTransport(handler)
+
+    def test_zones_combine_osm_roads_and_crossings_with_2gis_stops_and_entrances(self):
+        cache.clear()
+        seen, transport = self.zone_upstreams()
+        result = zones.nearby(self.CENTER, 60, transport=transport)
+        found = sorted((f["zone"], f["source"], f["geometry"]["type"]) for f in result["features"])
+        self.assertEqual(found, [("crossing", "osm", "Point"), ("entrance", "2gis", "Point"),
+                                 ("roadway", "osm", "LineString"), ("stop", "2gis", "Point")])
+        self.assertEqual(result["sources"], {"osm": {"ok": True, "count": 3}, "2gis": {"ok": True, "count": 2}})
+        self.assertFalse(result["cached"])
+        overpass, stations, buildings = seen
+        self.assertIn(b"around%3A140", overpass.content)  # radius + half of the cell diagonal
+        self.assertEqual(overpass.headers["User-Agent"], "navisense-zones/1.0")
+        self.assertEqual(stations.url.params["key"], "dgis-key")
+        self.assertNotIn("q", stations.url.params)
+        self.assertEqual(buildings.url.params["fields"], "items.point,items.links")
+        # GeoJSON order is [lon, lat], as the app reads it.
+        crossing = next(f for f in result["features"] if f["zone"] == "crossing")
+        self.assertEqual(crossing["geometry"]["coordinates"], [76.9451, 43.2381])
+
+    def test_zones_are_fetched_once_per_cell(self):
+        cache.clear()
+        seen, transport = self.zone_upstreams()
+        zones.nearby(self.CENTER, 60, transport=transport)
+        again = zones.nearby((43.2381, 76.9451), 60, transport=transport)
+        self.assertEqual(zones.cell_of(*self.CENTER), (43238, 76945))
+        self.assertEqual(len(seen), 3)
+        self.assertTrue(again["cached"])
+
+    def test_one_failed_source_still_gives_the_other(self):
+        cache.clear()
+        _, transport = self.zone_upstreams(overpass_status=429)
+        result = zones.nearby(self.CENTER, 60, transport=transport)
+        self.assertEqual(result["sources"]["osm"], {"ok": False, "error": "upstream_busy"})
+        self.assertEqual({f["zone"] for f in result["features"]}, {"stop", "entrance"})
+
+    @override_settings(DGIS_API_KEY="")
+    def test_zones_fail_only_when_every_source_fails(self):
+        cache.clear()
+        _, transport = self.zone_upstreams(overpass_status=500)
+        with self.assertRaises(zones.ZonesError) as error:
+            zones.nearby(self.CENTER, 60, transport=transport)
+        self.assertEqual((error.exception.status, error.exception.code), (502, "upstream_error"))
+
+    def test_zones_view_validates_input_and_counts_calls(self):
+        url = reverse("mobile_api:zones")
+        answer = {"type": "FeatureCollection", "features": [], "sources": {}, "center": {}, "radius_m": 60,
+                  "cached": False}
+        with mock.patch.object(zones, "nearby", return_value=answer) as nearby:
+            ok = self.client.post(url, json.dumps({"lat": 43.2, "lon": 76.9, "radius": 60}),
+                                  content_type="application/json", **self.auth)
+            bad = [self.client.post(url, json.dumps(body), content_type="application/json", **self.auth)
+                   for body in ({"lat": 43.2, "lon": 76.9, "radius": 5000}, {"lat": 95, "lon": 1},
+                                {"lat": 43.2, "lon": 76.9, "radius": True})]
+        self.assertEqual(ok.status_code, 200)
+        nearby.assert_called_once_with((43.2, 76.9), 60)
+        self.assertEqual([response.status_code for response in bad], [400] * 3)
+        self.assertEqual(ApiCall.objects.filter(kind=ApiCall.Kind.ZONES).count(), 4)
+        status = self.client.get(reverse("mobile_api:status"), **self.auth).json()
+        self.assertTrue(status["zones"])
+
+    @override_settings(ZONES_PER_MINUTE=1)
+    def test_zones_have_their_own_limit(self):
+        url = reverse("mobile_api:zones")
+        with mock.patch.object(zones, "nearby", return_value={"features": []}):
+            first = self.client.post(url, json.dumps({"lat": 43.2, "lon": 76.9}),
+                                     content_type="application/json", **self.auth)
+            second = self.client.post(url, json.dumps({"lat": 43.2, "lon": 76.9}),
+                                      content_type="application/json", **self.auth)
+        self.assertEqual((first.status_code, second.status_code), (200, 429))
 
     def test_get_is_not_allowed_on_paid_endpoints(self):
         self.assertEqual(self.client.get(reverse("mobile_api:describe"), **self.auth).status_code, 405)

@@ -3,7 +3,7 @@ name: navisense
 description: "AI Navigation Assistant for visually impaired people."
 publish_to: 'none'
 
-version: 0.1.0-beta.1+9
+version: 0.1.0-beta.4+12
 
 environment:
   sdk: ^3.13.5
@@ -48,3 +48,7 @@ flutter:
 
     # Offline YOLO11n
     - assets/models/yolo11n_rod.tflite
+
+    # Warning thresholds, geo-context table and VLM filter rules; the
+    # evaluation scripts in tool/ read the same files.
+    - assets/config/

@@ -98,7 +98,9 @@ void main() {
       expect(run(level, const []), contains('нет объектов'));
       expect(
         run(level, [
-          det('Person', [400, 100, 600, 750], confidence: 0.2),
+          // Below the person threshold (0.15, config) though above the
+          // 0.10 decode floor.
+          det('Person', [400, 100, 600, 750], confidence: 0.12),
         ]),
         contains('нет объектов'),
       );
@@ -406,6 +408,59 @@ void main() {
         },
       );
 
+      test('a streaming secondary that speaks first owns the answer', () async {
+        final heard = <String>[];
+        final claude = _FakeBackend('claude')
+          ..delay = const Duration(seconds: 5);
+        final qwen = _FakeBackend('qwen')
+          ..sentences = ['Слева стул.']
+          ..delay = const Duration(milliseconds: 30);
+        final backend = hedged(claude, qwen);
+        final answer = backend.describe(
+          frame,
+          's',
+          open,
+          onSentence: heard.add,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        expect(heard, ['Слева стул.']);
+        expect(claude.aborted, isTrue, reason: 'stopped at the sentence');
+        expect((await answer)['by'], 'qwen');
+        expect(backend.lastProvider, 'qwen');
+      });
+
+      test(
+        'a primary that spoke owns the answer, even when it fails',
+        () async {
+          final heard = <String>[];
+          final claude = _FakeBackend('claude')
+            ..sentences = ['Справа дверь.']
+            ..delay = const Duration(milliseconds: 60)
+            ..fail = true;
+          final qwen = _FakeBackend('qwen');
+          final answer = hedged(
+            claude,
+            qwen,
+          ).describe(frame, 't', open, onSentence: heard.add);
+          await expectLater(answer, throwsA(isA<CloudVlmException>()));
+          expect(heard, ['Справа дверь.']);
+          expect(qwen.calls, 0, reason: 'no second answer after speech began');
+          final plain = FallbackVlmBackend(
+            primary: _FakeBackend('claude')
+              ..sentences = ['Справа дверь.']
+              ..fail = true,
+            secondary: qwen,
+            primaryEnabled: () => true,
+            secondaryAvailable: () => true,
+          );
+          await expectLater(
+            plain.describe(frame, 'u', open, onSentence: (_) {}),
+            throwsA(isA<CloudVlmException>()),
+          );
+          expect(qwen.calls, 0);
+        },
+      );
+
       test('both failing is an error; a user cancel stops both', () async {
         final backend = hedged(
           _FakeBackend('claude')..fail = true,
@@ -670,13 +725,18 @@ class _FakeBackend implements VlmBackend {
   int calls = 0;
   Duration delay = Duration.zero;
 
+  /// Streamed at once, before [delay] and before failing.
+  List<String> sentences = const [];
+
   @override
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
-    Future<void> abort,
-  ) async {
+    Future<void> abort, {
+    VlmSentenceSink? onSentence,
+  }) async {
     calls++;
+    sentences.forEach(onSentence ?? (_) {});
     if (delay > Duration.zero) {
       final stopped = await Future.any([
         Future<bool>.delayed(delay, () => false),

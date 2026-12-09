@@ -79,12 +79,12 @@ void main() {
     expect(events.any((e) => e['event'] == 'WARNING_SPOKEN'), isTrue);
   });
   scenario(
-    'TZ13 G2 confidence below the person threshold (.25) suppresses; experimental confirmation needs three observations',
+    'TZ13 G2 confidence below the person threshold (.15) suppresses; experimental confirmation needs three observations',
     (tester) async {
       final experiment = PersonConfirmationExperiment();
       for (final time in [0, 120, 240]) {
         elapsed = time;
-        expect(frame([person(confidence: .2)]), isEmpty);
+        expect(frame([person(confidence: .12)]), isEmpty);
         expect(
           experiment.observe(trackId: 1, milliseconds: time, confidence: .45),
           time == 240,

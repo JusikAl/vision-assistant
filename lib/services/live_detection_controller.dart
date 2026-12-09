@@ -18,7 +18,11 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../core/app_config.dart';
 import '../core/detection.dart';
+import '../core/safety_config.dart';
 import 'beta_diagnostics.dart';
+import 'geo_context/geo_experiment_log.dart';
+import 'geo_context/geo_zone_service.dart';
+import 'navigation/location_source.dart';
 import 'detection_mode_manager.dart';
 import 'detection_watchdog.dart';
 import 'device_health_monitor.dart';
@@ -196,7 +200,10 @@ class LiveDetectionController extends ChangeNotifier {
     });
   }
 
-  final SafetyTtsService _safetyTts = SafetyTtsService();
+  /// Brief warnings by default: "Слева препятствие" for street furniture,
+  /// names for stairs, manholes, people and dogs (see [WarningDetail]).
+  final SafetyTtsService _safetyTts = SafetyTtsService()
+    ..warningDetail = WarningDetail.brief;
 
   // ======================================
   // SAFETY NET: blind camera, stalled detection, haptics
@@ -281,9 +288,106 @@ class LiveDetectionController extends ChangeNotifier {
     );
   }
 
+  bool get briefWarnings => _safetyTts.warningDetail == WarningDetail.brief;
+  void setBriefWarnings(bool brief) => _update(
+    () => _safetyTts.warningDetail = brief
+        ? WarningDetail.brief
+        : WarningDetail.detailed,
+  );
+
   bool get hapticsEnabled => _haptics.enabled;
   void setHapticsEnabled(bool enabled) =>
       _update(() => _haptics.enabled = enabled);
+
+  // ======================================
+  // GEO-CONTEXT EXPERIMENT (developer settings)
+  // ======================================
+
+  ThresholdMode _thresholdMode = ThresholdMode.uniform;
+  bool _experimentLog = false;
+  GeoZoneService? _zones;
+  GeoExperimentLog? _expLog;
+  int _frameSeq = 0;
+
+  /// Zone of the latest detection result ([ZoneEstimate.off] when neither
+  /// the geo-adaptive mode nor the experiment log is on).
+  ZoneEstimate zoneEstimate = ZoneEstimate.off;
+  String? experimentLogPath;
+
+  /// tau(c, z) near roads, crossings, stops and entrances instead of tau(c).
+  bool get geoAdaptive => _thresholdMode == ThresholdMode.geo;
+
+  /// Per-frame JSONL log of detections, zones and spoken warnings.
+  bool get experimentLog => _experimentLog;
+  bool get experimentLogActive => _expLog != null;
+  int get frameSeq => _frameSeq;
+
+  /// Both are fixed for one Start..Stop, so every log has a single mode.
+  void setGeoAdaptive(bool value) {
+    if (running || starting) return;
+    _update(
+      () => _thresholdMode = value ? ThresholdMode.geo : ThresholdMode.uniform,
+    );
+  }
+
+  void setExperimentLog(bool value) {
+    if (running || starting) return;
+    _update(() => _experimentLog = value);
+  }
+
+  Future<void> _startGeoContext() async {
+    _frameSeq = 0;
+    if (!geoAdaptive && !_experimentLog) return;
+    if (_experimentLog) {
+      try {
+        final log = await GeoExperimentLog.open();
+        _expLog = log;
+        experimentLogPath = log.file.path;
+        log.session(mode: _thresholdMode, source: _modeName);
+        diagnosticLog('GEO LOG ${log.file.path}');
+      } catch (error) {
+        debugPrint('GEO LOG unavailable: $error');
+      }
+    }
+    final zones = GeoZoneService(
+      location: GeolocatorLocationSource.continuous(),
+      fetcher: CloudZoneFetcher(),
+      onResponse: (record) => _expLog?.zones(record),
+    );
+    _zones = zones;
+    unawaited(zones.start());
+  }
+
+  Future<void> _stopGeoContext() async {
+    final zones = _zones, log = _expLog;
+    _zones = null;
+    _expLog = null;
+    zoneEstimate = ZoneEstimate.off;
+    await zones?.stop();
+    await log?.close();
+  }
+
+  /// Zone and threshold mode for the result being evaluated now.
+  (GeoContext, ZoneEstimate) _geoForFrame() {
+    final zone = _zones?.estimate() ?? ZoneEstimate.off;
+    zoneEstimate = zone;
+    return (GeoContext(zone: zone.zone, mode: _thresholdMode), zone);
+  }
+
+  /// Boxes confident enough to draw, crop or measure: the decoder keeps
+  /// everything down to 0.10 for the safety loop's per-class thresholds.
+  static List<Detection> _shown(
+    Iterable<Object?> raw, {
+    bool serverModel = false,
+  }) => List.unmodifiable(
+    Detection.parseAll(raw).where(
+      (d) => SafetyService.reportable(
+        d.className,
+        d.confidence,
+        serverModel: serverModel,
+      ),
+    ),
+  );
 
   void _checkFrameQuality(CameraImage frame) {
     if (!_frameQuality.wantsFrame || frame.planes.isEmpty) return;
@@ -415,7 +519,15 @@ class LiveDetectionController extends ChangeNotifier {
         cameraController?.description.sensorOrientation ?? 90,
     activeTask: () => _vlm.activeTask,
     busBox: () => _freshBox('Bus'),
-    objects: () => ObjectHint.summarize(_safetyTts.confirmedObjects()),
+    // Hints name only boxes the detector is sure of; the check after the
+    // answer uses every class it reported in the last 1.5 s.
+    objects: () => ObjectHint.summarize(
+      _safetyTts.confirmedObjects(
+        minConfidence: SafetyConfig.current.vlmHintMinConfidence,
+      ),
+    ),
+    evidence: () =>
+        _safetyTts.recentClasses(SafetyConfig.current.vlmEvidenceWindow),
   );
   String _vlmCameraMessage = '';
 
@@ -667,6 +779,7 @@ class LiveDetectionController extends ChangeNotifier {
               _performance.record(metric.key, metric.value.toDouble());
             }
           };
+    _safetyTts.onAlertSpoken = (alert) => _expLog?.speech(alert);
     _safetyTts.onSpeechStarted = (response, obstacle) {
       _beta.metric('tts_native_start_ms', response);
       _performance.record('tts_response_ms', response);
@@ -914,6 +1027,8 @@ class LiveDetectionController extends ChangeNotifier {
       _localYolo.beginSession();
       lastResult = null;
       lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+      await _startGeoContext();
+      if (!_alive || !running) return;
 
       await camera.startImageStream(processFrame);
       if (!_alive || !running) return;
@@ -1182,11 +1297,27 @@ class LiveDetectionController extends ChangeNotifier {
       _beta.metric('camera_to_yolo_ms', cameraToResultMs);
       _beta.metric('yolo_inference_ms', result.yoloMs);
       _logFirstDetectionResult('offline');
+      final (geo, zone) = _geoForFrame();
+      final seq = ++_frameSeq;
+      final frameAgeMs = frameWatch.elapsedMicroseconds / 1000;
       final alerts = _safetyTts.onDetections(
         detections: result.detections,
         imageWidth: result.imageWidth,
         imageHeight: result.imageHeight,
-        frameAgeMs: frameWatch.elapsedMicroseconds / 1000,
+        frameAgeMs: frameAgeMs,
+        geo: geo,
+        frameSeq: seq,
+      );
+      _expLog?.frame(
+        seq: seq,
+        mode: _thresholdMode,
+        zone: zone,
+        source: 'offline',
+        detections: result.detections,
+        imageWidth: result.imageWidth,
+        imageHeight: result.imageHeight,
+        frameAgeMs: frameAgeMs,
+        alerts: alerts,
       );
       _performance.record('camera_to_result_ms', cameraToResultMs);
       _performance.record('inference_ms', result.yoloMs);
@@ -1209,7 +1340,7 @@ class LiveDetectionController extends ChangeNotifier {
           : now.difference(lastResult!).inMicroseconds;
       lastResult = now;
       _update(() {
-        detections = Detection.parseAll(result.detections);
+        detections = _shown(result.detections);
         _detectionsFromServer = false;
         imageWidth = result.imageWidth;
         imageHeight = result.imageHeight;
@@ -1323,12 +1454,29 @@ class LiveDetectionController extends ChangeNotifier {
       final frameHeight = (data['image_height'] as num?)?.toInt() ?? 0;
       // Same visual policy and same speaker in both modes. Do not forward
       // arbitrary server prose or experimental distance_m values to speech.
+      final (geo, zone) = _geoForFrame();
+      final seq = ++_frameSeq;
+      final frameAgeMs = _frameRoundTrip.elapsedMicroseconds / 1000;
       final alerts = _safetyTts.onDetections(
         detections: frameDetections,
         imageWidth: frameWidth,
         imageHeight: frameHeight,
         allowReliableDepth: data['depth_enabled'] == true,
-        frameAgeMs: _frameRoundTrip.elapsedMicroseconds / 1000,
+        frameAgeMs: frameAgeMs,
+        serverModel: true,
+        geo: geo,
+        frameSeq: seq,
+      );
+      _expLog?.frame(
+        seq: seq,
+        mode: _thresholdMode,
+        zone: zone,
+        source: 'server',
+        detections: frameDetections,
+        imageWidth: frameWidth,
+        imageHeight: frameHeight,
+        frameAgeMs: frameAgeMs,
+        alerts: alerts,
         serverModel: true,
       );
       _performance.yoloResult();
@@ -1367,7 +1515,7 @@ class LiveDetectionController extends ChangeNotifier {
       lastResult = now;
 
       _update(() {
-        detections = Detection.parseAll(frameDetections);
+        detections = _shown(frameDetections, serverModel: true);
         _detectionsFromServer = true;
 
         lastSafetyWarning = currentWarning;
@@ -1464,6 +1612,7 @@ class LiveDetectionController extends ChangeNotifier {
     responseTimeout = null;
 
     await _safetyTts.stop();
+    await _stopGeoContext();
 
     try {
       await subscription?.cancel();
@@ -1887,6 +2036,8 @@ class LiveDetectionController extends ChangeNotifier {
     _safetyTts.onSpeechStarted = null;
     _safetyTts.onLatencyMeasured = null;
     _safetyTts.onMessageStarted = null;
+    _safetyTts.onAlertSpoken = null;
+    unawaited(_stopGeoContext());
     _vosk.onStateChanged = null;
     _vosk.onMeasured = null;
     unawaited(_vosk.dispose());

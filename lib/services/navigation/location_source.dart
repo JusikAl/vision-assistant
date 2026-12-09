@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'dgis_client.dart';
@@ -16,10 +17,34 @@ abstract interface class LocationSource {
 
 /// Foreground-only GPS through the geolocator plugin.
 class GeolocatorLocationSource implements LocationSource {
-  static const _settings = LocationSettings(
-    accuracy: LocationAccuracy.best,
-    distanceFilter: 3,
-  );
+  /// Route guidance: a new fix after every 3 m of movement.
+  GeolocatorLocationSource()
+    : settings = const LocationSettings(
+        accuracy: LocationAccuracy.best,
+        distanceFilter: 3,
+      );
+
+  /// A fix every [interval] whether the user moves or not. For the geo
+  /// zones: GeoZoneService treats a fix older than `max_fix_age_s` (10 s) as
+  /// stale, so a distance filter would drop the zone exactly while the user
+  /// stands at a crossing. On Android geolocator otherwise asks for a fix
+  /// every 5 s at most.
+  GeolocatorLocationSource.continuous({
+    Duration interval = const Duration(seconds: 1),
+    TargetPlatform? platform,
+  }) : settings = (platform ?? defaultTargetPlatform) == TargetPlatform.android
+           ? AndroidSettings(
+               accuracy: LocationAccuracy.best,
+               distanceFilter: 0,
+               intervalDuration: interval,
+             )
+           : const LocationSettings(
+               accuracy: LocationAccuracy.best,
+               distanceFilter: 0,
+             );
+
+  @visibleForTesting
+  final LocationSettings settings;
 
   Future<void> _ensureAccess() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
@@ -52,7 +77,7 @@ class GeolocatorLocationSource implements LocationSource {
     await _ensureAccess();
     try {
       final position = await Geolocator.getCurrentPosition(
-        locationSettings: _settings,
+        locationSettings: settings,
       ).timeout(const Duration(seconds: 15));
       return _fix(position);
     } catch (_) {
@@ -64,5 +89,5 @@ class GeolocatorLocationSource implements LocationSource {
 
   @override
   Stream<LocationFix> fixes() =>
-      Geolocator.getPositionStream(locationSettings: _settings).map(_fix);
+      Geolocator.getPositionStream(locationSettings: settings).map(_fix);
 }

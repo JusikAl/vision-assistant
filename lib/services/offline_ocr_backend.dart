@@ -27,8 +27,9 @@ class OfflineOcrBackend implements VlmBackend {
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
-    Future<void> abort,
-  ) async {
+    Future<void> abort, {
+    VlmSentenceSink? onSentence,
+  }) async {
     if (!supports(frame.task)) {
       throw UnsupportedError('Offline OCR cannot describe a scene');
     }

@@ -1,10 +1,129 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:navisense/core/vlm_filter_rules.dart';
 import 'package:navisense/services/vlm_answer_filter.dart';
 import 'package:navisense/services/vlm_service.dart';
 
 void main() {
   String? describe(String text) =>
       VlmAnswerFilter.clean(text, VlmTask.describe).text;
+
+  // Shared with backend/tests/test_vlm_answer_filter.py: both filters must
+  // give the same answer for every case.
+  final cases =
+      jsonDecode(
+            File('test/fixtures/vlm_filter_cases.json').readAsStringSync(),
+          )
+          as Map<String, dynamic>;
+  final rules = VlmFilterRules.current;
+  final category = {for (final r in rules.rules) r.id: r.category};
+  VlmTask task(Object? name) => VlmTask.values.byName(name as String);
+
+  test('rules load from the shared file, not the fallback', () {
+    expect(rules.fallback, isFalse);
+    expect(rules.rules.length, greaterThanOrEqualTo(8));
+    expect(
+      (cases['sentences'] as List).length + (cases['answers'] as List).length,
+      greaterThanOrEqualTo(30),
+    );
+  });
+
+  group('shared sentence cases', () {
+    for (final raw in (cases['sentences'] as List).cast<Map>()) {
+      test('${raw['expect']}: ${raw['text']}', () {
+        final rule = VlmAnswerFilter.matchingRule(
+          raw['text'] as String,
+          task(raw['task']),
+        );
+        if (raw['expect'] == 'keep') {
+          expect(rule, isNull, reason: 'dropped by $rule');
+        } else {
+          expect(rule, isNotNull);
+          if (raw['category'] != null) {
+            expect(category[rule], raw['category']);
+          }
+        }
+      });
+    }
+  });
+
+  group('shared grounding cases', () {
+    for (final raw in (cases['grounding'] as List).cast<Map>()) {
+      test('${raw['expect']}: ${raw['text']} ${raw['evidence']}', () {
+        final evidence = (raw['evidence'] as List?)?.cast<String>().toSet();
+        final rule = VlmAnswerFilter.matchingRule(
+          raw['text'] as String,
+          task(raw['task']),
+          null,
+          evidence,
+        );
+        if (raw['expect'] == 'keep') {
+          expect(rule, isNull, reason: 'dropped by $rule');
+        } else {
+          expect(rule, 'grounding_${raw['class']}');
+        }
+        if (raw['mentions'] != null) {
+          expect(
+            VlmAnswerFilter.mentions(raw['text'] as String),
+            (raw['mentions'] as List).cast<String>(),
+          );
+        }
+      });
+    }
+  });
+
+  group('shared answer cases', () {
+    for (final raw in (cases['answers'] as List).cast<Map>()) {
+      test('${raw['task']}: ${raw['text']}', () {
+        final filtered = VlmAnswerFilter.clean(
+          raw['text'] as String,
+          task(raw['task']),
+        );
+        expect(
+          VlmAnswerFilter.spoken(filtered, task(raw['task'])),
+          raw['spoken'],
+        );
+        expect(filtered.dropped, raw['dropped']);
+      });
+    }
+  });
+
+  test('an unreadable rules file withholds every answer', () async {
+    final good = VlmFilterRules.current;
+    addTearDown(() => VlmFilterRules.current = good);
+    expect(
+      () => VlmFilterRules.parse('{"schema": 2}'),
+      throwsA(isA<FormatException>()),
+    );
+    final fallback = await VlmFilterRules.load(_MissingBundle());
+    expect(fallback.fallback, isTrue);
+    final result = VlmAnswerFilter.clean(
+      'Справа стоит машина.',
+      VlmTask.describe,
+    );
+    expect(result.text, isNull);
+    expect(
+      VlmAnswerFilter.spoken(result, VlmTask.describe),
+      'Описание недоступно',
+    );
+  });
+
+  test('filter latency is small enough to measure per answer', () {
+    const answer =
+        'На снимке тротуар, слева припаркован автомобиль. Путь впереди '
+        'свободен. Справа дерево, у входа скамейка. До двери 3 метра.';
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < 200; i++) {
+      VlmAnswerFilter.clean(answer, VlmTask.describe);
+    }
+    // Generous bound for CI; the phone figure comes from
+    // tool/vlm_filter_benchmark.dart.
+    expect(watch.elapsedMilliseconds / 200, lessThan(20));
+  });
 
   test('drops movement advice and free-path claims, keeps the scene', () {
     expect(
@@ -77,4 +196,9 @@ void main() {
       '«Вход. Выход» рядом!',
     ]);
   });
+}
+
+class _MissingBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => Future.error(FlutterError('missing'));
 }
