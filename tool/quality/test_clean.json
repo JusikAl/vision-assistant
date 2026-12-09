@@ -1,0 +1,2432 @@
+{
+  "hash": "imagehash.phash, 64 bit (8x8 DCT)",
+  "threshold_bits": 8,
+  "rule": "test image removed if Hamming distance <= threshold to any train or valid image",
+  "counts": {
+    "test": 1629,
+    "reference": {
+      "train": 19186,
+      "valid": 3511
+    },
+    "removed": 400,
+    "kept": 1229,
+    "sha256_exact": 23,
+    "removed_nearest_in": {
+      "train": 321,
+      "valid": 79
+    }
+  },
+  "distance_histogram": {
+    "0": 166,
+    "2": 74,
+    "4": 60,
+    "6": 46,
+    "8": 54,
+    "10": 59,
+    "12": 144,
+    "14": 422,
+    "16": 529
+  },
+  "removed": [
+    {
+      "name": "test/IMG_19187.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_20821.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19189.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00021.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19190.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_20825.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19191.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00025.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19195.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00202.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19196.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00217.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19199.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00263.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19202.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00313.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19217.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00452.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19218.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_00484.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19239.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23439.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19247.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01465.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19248.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01455.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19249.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01888.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19254.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_05117.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19255.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21439.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19260.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01588.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19262.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01618.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19268.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01701.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19270.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01740.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19273.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01756.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19274.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01748.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19278.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01794.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19281.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01820.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19285.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01851.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19291.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01882.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19297.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01954.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19303.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02006.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19304.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02036.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19305.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02064.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19310.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_15329.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19314.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01500.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19316.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02222.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19317.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02226.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19318.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02232.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19333.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21138.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19334.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02367.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19335.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02370.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19338.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21147.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19339.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02391.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19344.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04422.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19355.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02573.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19357.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02607.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19358.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02610.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19359.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01888.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19360.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02643.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19388.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02924.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19419.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03337.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19422.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03423.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19424.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04690.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19425.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03402.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19426.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01698.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19431.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03442.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19441.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21444.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19443.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_20963.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19454.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03613.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19455.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03613.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19457.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_05150.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19460.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04190.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19472.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_05240.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19473.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03818.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19474.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04490.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19475.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03840.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19477.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03840.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19483.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03878.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19485.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01450.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19490.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04140.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19494.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03983.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19522.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21427.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19527.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04460.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19528.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04244.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19530.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04247.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19532.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21423.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19535.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_03322.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19542.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21108.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19547.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02055.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19548.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01474.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19551.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21732.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19555.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04592.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19569.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04142.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19573.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04470.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19575.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04978.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19577.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04768.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19583.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21662.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19589.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02161.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19594.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04421.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19600.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04690.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19601.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_01501.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19602.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_04930.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19607.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_05008.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19618.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_05103.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19621.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_21748.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19628.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_05169.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19739.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22053.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19740.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06304.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19742.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06307.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19772.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06878.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19774.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22208.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19775.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06885.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19777.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22214.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19778.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06898.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19780.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06911.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19781.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06924.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19782.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06925.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19783.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06936.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19784.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06950.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19786.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06952.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19787.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06954.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19788.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22255.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19789.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22256.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19790.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06961.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19791.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22271.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19795.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_06980.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19797.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22300.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19798.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_07000.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19799.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22307.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19800.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22310.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19801.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_07008.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_19823.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_07254.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19833.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_15212.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19888.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_08083.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19889.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_08089.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19890.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_08116.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19891.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_08119.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19893.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_08121.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19895.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_08135.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19977.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_08951.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20147.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11066.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20168.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11216.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20199.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11104.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20213.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11640.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20214.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11626.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20216.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_22890.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20217.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11637.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20218.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11618.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20219.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11621.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20221.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11615.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20222.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11617.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20223.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11619.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20241.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_11712.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20357.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23212.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20410.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_15675.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20413.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14647.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20414.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14668.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20415.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14670.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20416.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23435.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20417.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14685.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20418.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14702.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20419.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23443.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20421.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23444.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20422.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14718.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20423.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14721.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20424.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14710.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20425.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23447.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20426.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14728.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20427.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14738.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20429.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14751.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20431.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23457.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20432.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23458.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20433.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23459.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20434.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_23464.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20435.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14771.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20436.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14790.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20475.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_14634.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20734.jpg",
+      "distance": 0,
+      "nearest": "train/IMG_02789.jpg",
+      "sha256_exact": true
+    },
+    {
+      "name": "test/IMG_20813.jpg",
+      "distance": 0,
+      "nearest": "valid/IMG_24322.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19213.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_20899.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19214.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_00419.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19250.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04799.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19257.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_01539.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19264.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_01632.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19271.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_01738.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19272.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_01740.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19277.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_01783.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19292.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_01905.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19315.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02184.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19332.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02335.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19347.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02490.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19348.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02490.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19349.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02522.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19351.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_21185.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19354.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02563.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19356.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02596.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19367.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02708.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19368.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_02708.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19418.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_03327.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19488.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_21485.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19496.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04005.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19497.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04005.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19511.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04126.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19514.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04152.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19518.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04179.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19534.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04321.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19539.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04416.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19544.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_01896.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19554.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04593.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19564.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04661.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19566.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04694.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19571.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_21656.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19574.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04238.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19581.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04786.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19598.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_03950.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19599.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04916.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19609.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_05028.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19613.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_05060.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19624.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_05127.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19625.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_05127.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19714.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_06161.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19785.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_06950.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19796.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_06984.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19806.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_07061.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19815.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_22352.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19822.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_07245.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19826.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_07257.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19972.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_08830.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20142.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_11056.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20151.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_11047.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20154.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_11080.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20172.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_11207.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20179.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_11251.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20237.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_11704.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20342.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23191.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20348.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23198.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20353.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23215.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20354.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23215.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20360.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23222.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20361.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23224.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20364.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23226.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20420.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_14690.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20428.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23450.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20430.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_14760.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20482.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_15298.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20491.jpg",
+      "distance": 2,
+      "nearest": "valid/IMG_23756.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20496.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_04265.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20505.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_15585.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20626.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_17838.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20752.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_18628.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20799.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_11109.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20814.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_19178.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20815.jpg",
+      "distance": 2,
+      "nearest": "train/IMG_19179.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19204.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_00346.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19215.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_00411.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19251.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_01482.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19253.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_20971.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19290.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_01875.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19294.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_01926.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19308.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_02069.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19312.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_21093.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19353.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_02558.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19432.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_03437.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19444.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_03548.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19445.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_03553.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19498.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04005.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19500.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04017.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19524.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04201.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19525.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04204.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19540.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04416.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19543.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_01921.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19550.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04525.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19561.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04630.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19563.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04659.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19568.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_01884.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19576.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04768.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19603.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_01544.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19608.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_04734.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19615.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_05085.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19627.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_05160.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19640.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_05416.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19773.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_06880.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19805.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_07057.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19814.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_07218.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19824.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_07255.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19830.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_07290.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19831.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_22361.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19850.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_07535.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19878.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_07792.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19882.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_07840.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19921.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_22473.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19927.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_22480.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19928.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_08347.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19943.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_22502.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19949.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_08625.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19978.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_08961.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19979.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_08963.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20017.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_22580.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20021.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_09530.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20091.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_10627.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20130.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_10983.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20140.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_11047.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20141.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_11047.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20175.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_11227.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20178.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_11250.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20220.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_11639.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20297.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_12459.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20311.jpg",
+      "distance": 4,
+      "nearest": "train/IMG_12635.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20355.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_23215.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20356.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_23215.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20720.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_24121.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20777.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_24211.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20778.jpg",
+      "distance": 4,
+      "nearest": "valid/IMG_24214.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19209.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_00389.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19210.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_00393.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19212.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_00409.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19224.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_01160.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19232.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_00870.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19280.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_01795.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19296.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_01937.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19301.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_01986.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19307.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_02067.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19320.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_12457.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19327.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_02317.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19343.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_02425.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19352.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_02381.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19373.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_02825.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19487.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_03930.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19510.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_04102.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19682.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_05833.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19712.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_06159.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19730.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_06252.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19804.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_07055.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19807.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_07065.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19821.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_07243.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19825.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_07257.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19838.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_07380.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19881.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_07839.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19883.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_07846.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19909.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_08191.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19912.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_08195.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19939.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_08492.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19942.jpg",
+      "distance": 6,
+      "nearest": "valid/IMG_22494.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19950.jpg",
+      "distance": 6,
+      "nearest": "valid/IMG_22506.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19969.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_08826.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19991.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_09073.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20092.jpg",
+      "distance": 6,
+      "nearest": "valid/IMG_22679.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20144.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_11070.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20146.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_11075.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20176.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_11237.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20238.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_11703.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20337.jpg",
+      "distance": 6,
+      "nearest": "valid/IMG_23210.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20343.jpg",
+      "distance": 6,
+      "nearest": "valid/IMG_23193.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20347.jpg",
+      "distance": 6,
+      "nearest": "valid/IMG_23196.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20595.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_16860.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20727.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_18516.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20730.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_18575.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20732.jpg",
+      "distance": 6,
+      "nearest": "valid/IMG_24135.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20804.jpg",
+      "distance": 6,
+      "nearest": "train/IMG_18955.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19208.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_00414.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19229.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_00859.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19258.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_20976.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19269.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_21219.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19286.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_01856.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19302.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_05262.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19361.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_02644.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19362.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_02178.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19376.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_02859.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19430.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_00632.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19557.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_21694.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19578.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_05356.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19591.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_03939.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19631.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_01997.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19633.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_05232.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19696.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_05973.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19727.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_20927.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19779.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_06903.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19869.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_07755.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19874.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_07763.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19906.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_08171.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19911.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_08194.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19936.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_08412.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19938.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_08484.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19951.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_08640.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19956.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_08700.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_19975.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_08888.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20013.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_09443.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20016.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_09473.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20019.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_09479.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20121.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_02980.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20128.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_10982.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20139.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_11051.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20148.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_22756.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20161.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_05162.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20170.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_11204.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20171.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_11204.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20207.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_11541.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20233.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_11663.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20240.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_11677.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20243.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_11666.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20295.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_12388.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20346.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_23184.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20352.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_23208.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20358.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_23217.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20359.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_23225.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20375.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_23094.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20474.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_15188.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20477.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_15188.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20556.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_12434.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20597.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_23794.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20628.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_17836.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20774.jpg",
+      "distance": 8,
+      "nearest": "train/IMG_18787.jpg",
+      "sha256_exact": false
+    },
+    {
+      "name": "test/IMG_20776.jpg",
+      "distance": 8,
+      "nearest": "valid/IMG_24260.jpg",
+      "sha256_exact": false
+    }
+  ]
+}

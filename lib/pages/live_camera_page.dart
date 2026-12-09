@@ -179,12 +179,37 @@ class LiveCameraPageState extends State<LiveCameraPage>
         excludeSemantics: true,
         child: CameraPreview(
           camera,
-          child: CustomPaint(
-            painter: LiveDetectionPainter(
-              detections: c.detections,
-              imageWidth: c.imageWidth,
-              imageHeight: c.imageHeight,
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                painter: LiveDetectionPainter(
+                  detections: c.detections,
+                  imageWidth: c.imageWidth,
+                  imageHeight: c.imageHeight,
+                ),
+              ),
+              // Frame number and zone in screen recordings of the
+              // experiment, to match each warning in the log to its frame.
+              if (c.experimentLogActive)
+                Positioned(
+                  left: 8,
+                  top: 8,
+                  child: Container(
+                    color: Colors.black54,
+                    padding: const EdgeInsets.all(4),
+                    child: Text(
+                      '#${c.frameSeq} ${c.zoneEstimate.zone.name} '
+                      '${c.geoAdaptive ? 'geo' : 'uniform'}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -343,6 +368,21 @@ class LiveCameraPageState extends State<LiveCameraPage>
 
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
+                        title: const Text('Краткие предупреждения'),
+                        subtitle: Text(
+                          c.briefWarnings
+                              ? 'Говорить «препятствие» или «транспорт». '
+                                    'Лестницу, люк, человека и собаку — '
+                                    'по названию'
+                              : 'Называть каждый объект',
+                        ),
+                        secondary: const Icon(Icons.short_text),
+                        value: c.briefWarnings,
+                        onChanged: c.setBriefWarnings,
+                      ),
+
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
                         title: const Text('Вибрация'),
                         subtitle: const Text(
                           'Дублировать важные предупреждения вибрацией',
@@ -351,6 +391,8 @@ class LiveCameraPageState extends State<LiveCameraPage>
                         value: c.hapticsEnabled,
                         onChanged: c.setHapticsEnabled,
                       ),
+
+                      _DeveloperSettings(controller: c),
 
                       if (c.systemWarning.isNotEmpty)
                         Semantics(
@@ -581,6 +623,61 @@ class LiveCameraPageState extends State<LiveCameraPage>
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Experiment switches for the geo-context study (block 2 of the SIST2027
+/// plan). Both are fixed for one Start..Stop, so a log has a single mode.
+class _DeveloperSettings extends StatelessWidget {
+  const _DeveloperSettings({required this.controller});
+  final LiveDetectionController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final locked = c.running || c.starting || c.stopping;
+    final zone = c.zoneEstimate;
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      leading: const Icon(Icons.developer_mode),
+      title: const Text('Для разработчика'),
+      subtitle: Text(
+        c.geoAdaptive ? 'Порог: геоадаптивный' : 'Порог: единый',
+      ),
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Геоадаптивный порог'),
+          subtitle: const Text(
+            'У проезжей части, переходов, остановок и входов порог '
+            'опасных классов ниже на 0,10. Без GPS или сети — единый.',
+          ),
+          value: c.geoAdaptive,
+          onChanged: locked ? null : c.setGeoAdaptive,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Журнал эксперимента'),
+          subtitle: Text(
+            c.experimentLogPath == null
+                ? 'Каждый кадр, зона и предупреждения в JSONL. '
+                      'Включает GPS на время обнаружения.'
+                : 'Файл: ${c.experimentLogPath}',
+          ),
+          value: c.experimentLog,
+          onChanged: locked ? null : c.setExperimentLog,
+        ),
+        if (c.running && (c.geoAdaptive || c.experimentLog))
+          ExcludeSemantics(
+            child: Text(
+              'Зона: ${zone.zone.spoken} (${zone.reason.name})'
+              '${zone.accuracyM == null ? '' : ', GPS ±${zone.accuracyM!.round()} м'}'
+              ' · кадр #${c.frameSeq}',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+      ],
     );
   }
 }

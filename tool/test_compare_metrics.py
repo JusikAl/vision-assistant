@@ -35,6 +35,9 @@ def test_thresholds_from_number_file_and_bad_input(tmp_path):
                      "  'person': _Rule('человек', 1, 0.25),\n  'car': _Rule('автомобиль', 2),\n",
                      encoding="utf-8")
     assert cm.thresholds_from(str(rules))[0] == {"Person": 0.25, "Car": 0.55}
+    config = tmp_path / "safety_thresholds.json"
+    config.write_text(json.dumps({"classes": {"person": 0.15, "traffic barrel": 0.35}}), encoding="utf-8")
+    assert cm.thresholds_from(str(config))[0] == {"Person": 0.15, "Teraffic Barrel": 0.35}
     with pytest.raises(ValueError, match="not a number, file or git revision"):
         cm.thresholds_from("no-such-revision-xyz")
 
@@ -55,7 +58,7 @@ def test_before_and_now_rows_deltas_and_micro_total():
     assert person["class"] == "Person" and total["class"] == "all classes"
     assert (person["before"]["tp"], person["before"]["fp"]) == (20, 0)
     assert (person["now"]["tp"], person["now"]["fp"]) == (30, 1)
-    assert person["best_usable"]["threshold"] == 0.3  # tie with 0.25 goes to the higher threshold
+    assert person["best_usable"]["threshold"] == 0.25  # tie with 0.30: the config's rule picks the lower
     assert not person["best_below_floor"]
     assert car["low_support"] and car["before"] == car["now"]
     # Micro total sums counts over classes, each at its own threshold.

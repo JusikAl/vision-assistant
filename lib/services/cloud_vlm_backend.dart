@@ -24,8 +24,9 @@ class CloudVlmBackend implements VlmBackend {
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
-    Future<void> abort,
-  ) async {
+    Future<void> abort, {
+    VlmSentenceSink? onSentence,
+  }) async {
     if (!access.configured) throw StateError('Cloud access is not set up');
     final request =
         http.AbortableMultipartRequest(
@@ -144,7 +145,8 @@ class CloudVlmException implements Exception, SpokenVlmError {
 ///
 /// With [hedgeAfter], a primary that is still silent after that time does not
 /// lose its work: the secondary starts alongside it and the first good answer
-/// is spoken, the other request is aborted.
+/// is spoken, the other request is aborted. With streaming backends the first
+/// to deliver a sentence wins.
 class FallbackVlmBackend implements VlmBackend {
   FallbackVlmBackend({
     required this.primary,
@@ -179,15 +181,18 @@ class FallbackVlmBackend implements VlmBackend {
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
-    Future<void> abort,
-  ) async {
+    Future<void> abort, {
+    VlmSentenceSink? onSentence,
+  }) async {
     final secondaryOk = secondaryAvailable() && secondaryAccepts(frame);
     if (!primaryEnabled()) {
-      if (secondaryOk) return _secondary(frame, requestId, abort);
+      if (secondaryOk) {
+        return _secondary(frame, requestId, abort, onSentence);
+      }
       throw StateError('No description backend is available');
     }
     if (hedgeAfter != null && secondaryOk) {
-      return _hedged(frame, requestId, abort, hedgeAfter!);
+      return _hedged(frame, requestId, abort, hedgeAfter!, onSentence);
     }
     // The primary gets its own abort signal: the caller's abort, or the
     // timeout. A plain Future.timeout would leave the request running (and
@@ -210,9 +215,22 @@ class FallbackVlmBackend implements VlmBackend {
         },
       ),
     );
+    // Once the primary has spoken a sentence it owns the answer: a later
+    // failure ends it instead of starting a second answer.
+    var spoke = false;
     try {
       final result = await primary
-          .describe(frame, requestId, cut.future)
+          .describe(
+            frame,
+            requestId,
+            cut.future,
+            onSentence: onSentence == null
+                ? null
+                : (sentence) {
+                    spoke = true;
+                    onSentence(sentence);
+                  },
+          )
           .timeout(
             primaryTimeout,
             onTimeout: () {
@@ -224,8 +242,8 @@ class FallbackVlmBackend implements VlmBackend {
       return result;
     } catch (_) {
       // A cancel by the caller is final; the timeout abort falls back.
-      if (callerAborted || !secondaryOk) rethrow;
-      return _fallback(frame, requestId, abort);
+      if (callerAborted || !secondaryOk || spoke) rethrow;
+      return _fallback(frame, requestId, abort, onSentence);
     } finally {
       stop();
     }
@@ -236,6 +254,7 @@ class FallbackVlmBackend implements VlmBackend {
     String requestId,
     Future<void> abort,
     Duration hedge,
+    VlmSentenceSink? onSentence,
   ) {
     final done = Completer<Map<String, dynamic>>();
     final cutPrimary = Completer<void>(), cutSecondary = Completer<void>();
@@ -246,6 +265,9 @@ class FallbackVlmBackend implements VlmBackend {
     var callerAborted = false, primaryFailed = false, secondaryFailed = false;
     Timer? timer;
     var secondaryStarted = false;
+    // 1: primary, 2: secondary. The first backend to speak a sentence (or,
+    // without streaming, to answer) owns the request; the other is stopped.
+    var winner = 0;
     void fail(Object error, StackTrace stack) {
       if (done.isCompleted) return;
       timer?.cancel();
@@ -254,22 +276,51 @@ class FallbackVlmBackend implements VlmBackend {
       done.completeError(error, stack);
     }
 
+    void win(int who) {
+      if (winner != 0) return;
+      winner = who;
+      timer?.cancel();
+      if (who == 1) {
+        if (secondaryStarted) {
+          stop(cutSecondary);
+          unawaited(secondary.cancel(requestId));
+        }
+      } else {
+        stop(cutPrimary);
+      }
+    }
+
+    VlmSentenceSink? relay(int who) => onSentence == null
+        ? null
+        : (sentence) {
+            if (done.isCompleted || callerAborted) return;
+            win(who);
+            if (winner == who) onSentence(sentence);
+          };
+
     void startSecondary() {
-      if (secondaryStarted || callerAborted || done.isCompleted) return;
+      if (secondaryStarted ||
+          callerAborted ||
+          done.isCompleted ||
+          winner == 1) {
+        return;
+      }
       secondaryStarted = true;
       timer?.cancel();
       secondary
-          .describe(frame, requestId, cutSecondary.future)
+          .describe(frame, requestId, cutSecondary.future, onSentence: relay(2))
           .then(
             (result) {
-              if (done.isCompleted) return;
+              if (done.isCompleted || winner == 1) return;
+              win(2);
               lastProvider = secondaryName;
-              stop(cutPrimary);
               done.complete({...result, 'fallback_from': primaryName});
             },
             onError: (Object error, StackTrace stack) {
               secondaryFailed = true;
-              if (primaryFailed || callerAborted) fail(error, stack);
+              if (primaryFailed || callerAborted || winner == 2) {
+                fail(error, stack);
+              }
             },
           );
     }
@@ -284,7 +335,7 @@ class FallbackVlmBackend implements VlmBackend {
     unawaited(abort.then((_) => abortAll(), onError: (Object _) => abortAll()));
     timer = Timer(hedge, startSecondary);
     primary
-        .describe(frame, requestId, cutPrimary.future)
+        .describe(frame, requestId, cutPrimary.future, onSentence: relay(1))
         .timeout(
           primaryTimeout,
           onTimeout: () {
@@ -294,18 +345,14 @@ class FallbackVlmBackend implements VlmBackend {
         )
         .then(
           (result) {
-            if (done.isCompleted) return;
-            timer?.cancel();
+            if (done.isCompleted || winner == 2) return;
+            win(1);
             lastProvider = primaryName;
-            if (secondaryStarted) {
-              stop(cutSecondary);
-              unawaited(secondary.cancel(requestId));
-            }
             done.complete(result);
           },
           onError: (Object error, StackTrace stack) {
             primaryFailed = true;
-            if (callerAborted || secondaryFailed) {
+            if (callerAborted || secondaryFailed || winner == 1) {
               fail(error, stack);
             } else {
               startSecondary(); // no-op when it already runs
@@ -319,8 +366,9 @@ class FallbackVlmBackend implements VlmBackend {
     VlmFrame frame,
     String requestId,
     Future<void> abort,
+    VlmSentenceSink? onSentence,
   ) async => {
-    ...await _secondary(frame, requestId, abort),
+    ...await _secondary(frame, requestId, abort, onSentence),
     'fallback_from': primaryName,
   };
 
@@ -328,8 +376,14 @@ class FallbackVlmBackend implements VlmBackend {
     VlmFrame frame,
     String requestId,
     Future<void> abort,
+    VlmSentenceSink? onSentence,
   ) async {
-    final result = await secondary.describe(frame, requestId, abort);
+    final result = await secondary.describe(
+      frame,
+      requestId,
+      abort,
+      onSentence: onSentence,
+    );
     lastProvider = secondaryName;
     return result;
   }

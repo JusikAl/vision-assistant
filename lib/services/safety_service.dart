@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../core/safety_config.dart';
 import 'smart_scene_analyzer.dart';
 import 'safety_diagnostics.dart';
 import 'yolo_postprocessor.dart';
@@ -22,7 +23,17 @@ class SafetyAlert {
     this.detectedAtUs,
     this.decisionAtUs,
     this.approaching = false,
+    this.namedText,
+    this.frameSeq,
+    this.evidence = const [],
   });
+
+  /// Detection result that produced this alert (SafetyService.evaluate's
+  /// frameSeq), so a spoken warning can be matched to its frame in a log.
+  final int? frameSeq;
+
+  /// The objects behind this alert, with the threshold each one passed.
+  final List<AlertEvidence> evidence;
 
   String get cooldownKey => cooldownKeys.first;
   List<String> get cooldownKeys => identities.isEmpty ? [key] : identities;
@@ -38,17 +49,74 @@ class SafetyAlert {
   final DateTime? distanceValidUntil;
   final String? qualitativeText;
 
+  /// [text] with every object's own name, when [text] uses a shared word
+  /// ([WarningDetail.brief]); the scene description on request says this.
+  final String? namedText;
+
   /// The tracked box has grown steadily: the object and the user are getting
   /// closer. A relative cue from box growth, never a distance claim.
   final bool approaching;
 }
 
+/// One confirmed object behind a [SafetyAlert].
+class AlertEvidence {
+  const AlertEvidence({
+    required this.className,
+    required this.confidence,
+    required this.threshold,
+    required this.trackId,
+    required this.side,
+  });
+  final String className, side;
+  final double confidence;
+
+  /// The warning threshold this detection passed: tau(c) or tau(c, z).
+  final double threshold;
+  final int trackId;
+
+  Map<String, Object> toJson() => {
+    'c': className,
+    'p': double.parse(confidence.toStringAsFixed(4)),
+    'thr': threshold,
+    'track': trackId,
+    'side': side,
+  };
+}
+
+/// Zone and threshold mode for one detection result.
+class GeoContext {
+  const GeoContext({
+    this.zone = GeoZone.other,
+    this.mode = ThresholdMode.uniform,
+  });
+  final GeoZone zone;
+  final ThresholdMode mode;
+  static const none = GeoContext();
+}
+
+/// How automatic warnings name objects ([SafetyService.detail]).
+enum WarningDetail {
+  /// Every object by its own name: "Слева скамейка".
+  detailed,
+
+  /// Objects that call for the same action share one word: poles, trees and
+  /// street furniture are "препятствие", vehicles are "транспорт". Stairs and
+  /// manholes (a fall), people and dogs (they move) keep their names. The
+  /// model often mixes up similar objects (a bin, an electrical box, a plant
+  /// pot); the shared word keeps that mistake from reaching the user.
+  brief,
+}
+
+class _Group {
+  const _Group(this.key, this.name);
+  final String key, name;
+}
+
 class _Rule {
-  const _Rule(this.name, this.priority, [this.confidence = 0.55]);
+  const _Rule(this.name, this.priority);
   final String name;
   // Speech priority only. Never inferred from apparent box size.
   final int priority;
-  final double confidence;
 }
 
 class _Box {
@@ -100,6 +168,9 @@ class _Track {
   int missed = 0;
   bool approaching = false;
 
+  /// Detector confidence of the latest hit.
+  double confidence = 0;
+
   /// (time, linear box size) of recent hits, oldest first.
   final List<(DateTime, double)> sizes = [];
 }
@@ -138,6 +209,10 @@ class SafetyService {
     },
   );
   final SmartSceneAnalyzer _analyzer;
+
+  /// Naming of automatic warnings. Requests ("что впереди", "сколько до
+  /// препятствия") always name the object.
+  WarningDetail detail = WarningDetail.detailed;
   int _nextTrackId = 0;
   List<SafetyAlert> _scene = const [];
   String describeScene() {
@@ -151,7 +226,8 @@ class SafetyService {
         .take(3);
     return fresh.isEmpty
         ? 'Нет свежих подтверждённых объектов'
-        : 'На последнем обработанном кадре: ${fresh.map((a) => a.text).join('; ')}';
+        : 'На последнем обработанном кадре: '
+              '${fresh.map((a) => a.namedText ?? a.text).join('; ')}';
   }
 
   final DateTime Function() _clock;
@@ -186,64 +262,103 @@ class SafetyService {
     return _rules[name == 'teraffic barrel' ? 'traffic barrel' : name]?.name;
   }
 
+  /// Shared word group of [className] in [WarningDetail.brief] ("obstacle",
+  /// "vehicle"), or null when the object keeps its own name.
+  static String? briefGroup(String className) {
+    final name = className.trim().toLowerCase();
+    return _briefGroups[name == 'teraffic barrel' ? 'traffic barrel' : name]
+        ?.key;
+  }
+
   /// Class keys that produce warnings (web/mobile_api/claude.py OBJECT_NAMES
   /// must list the same keys).
   static Iterable<String> get ruleClasses => _rules.keys;
 
-  /// Per-class confidence threshold used for warnings. [serverModel]: the
-  /// detection came from the LAN server, not the on-device model.
-  static double? minConfidence(String className, {bool serverModel = false}) {
-    final name = className.trim().toLowerCase();
-    final rule = _rules[name];
-    if (rule == null || !serverModel) return rule?.confidence;
-    return math.max(
-      rule.confidence,
-      _serverConfidence[name] ?? _serverDefaultConfidence,
+  /// Per-class confidence threshold used for warnings: tau(c), or tau(c, z)
+  /// in [ThresholdMode.geo]. [serverModel]: the detection came from the LAN
+  /// server, not the on-device model. Null for scene-context classes.
+  static double? minConfidence(
+    String className, {
+    bool serverModel = false,
+    GeoContext geo = GeoContext.none,
+  }) {
+    var name = className.trim().toLowerCase();
+    if (name == 'teraffic barrel') name = 'traffic barrel';
+    if (!_rules.containsKey(name)) return null;
+    return SafetyConfig.current.threshold(
+      name,
+      serverModel: serverModel,
+      zone: geo.zone,
+      mode: geo.mode,
     );
   }
 
-  // The thresholds in [_rules] were tuned for the on-device 320 TFLite model.
-  // The LAN server runs another model (640 input, PyTorch) whose scores were
-  // never swept, so its detections keep the thresholds used before tuning
-  // until the server model gets its own sweep.
-  static const _serverDefaultConfidence = 0.55;
-  static const _serverConfidence = <String, double>{
-    'stairs': 0.60,
-    'manhole': 0.60,
-    'person': 0.60,
-    'dog': 0.60,
-    'tree': 0.60,
-  };
+  /// Whether a raw detection is confident enough to show, crop or measure:
+  /// the class's warning threshold, or the context floor for road, building,
+  /// sign and crosswalk. The decoder keeps boxes down to 0.10, which only the
+  /// per-class thresholds of the safety loop should see.
+  static bool reportable(
+    String className,
+    double confidence, {
+    bool serverModel = false,
+  }) =>
+      confidence >=
+      (minConfidence(className, serverModel: serverModel) ??
+          SafetyConfig.current.contextMinConfidence);
 
-  // Thresholds below the 0.55 default were chosen by F2 (recall weighted 4x)
-  // on the ROD validation split and confirmed on test
-  // (tool/model_quality_gate.py --tune-thresholds; tool/quality/thresholds*.json).
-  // 0.25 is the decoder floor (YoloPostprocessor.confidenceThreshold). The
-  // 2-of-3 track confirmation removes most single-frame false positives.
-  // Traffic cones and bikes would also gain at 0.30-0.40 but are unchanged
-  // so far; the other default classes gain little or have few examples.
+  // Thresholds (tau(c)) live in assets/config/safety_thresholds.json: each
+  // is the F2 maximum (recall weighted 4x) on the ROD validation split, grid
+  // 0.10..0.70 (tool/select_thresholds.py). 0.10 is the decoder floor
+  // (YoloPostprocessor.confidenceThreshold). The 2-of-3 track confirmation
+  // removes most single-frame false positives. The LAN server model was never
+  // swept and keeps its own floor (server_model in the same file).
   static const _rules = <String, _Rule>{
-    'stairs': _Rule('лестница', 3, 0.25),
-    'manhole': _Rule('люк', 3, 0.25),
-    'car': _Rule('автомобиль', 2, 0.25),
-    'bus': _Rule('автобус', 2, 0.25),
-    'truck': _Rule('грузовик', 2, 0.25),
-    'motorcycle': _Rule('мотоцикл', 2, 0.25),
+    'stairs': _Rule('лестница', 3),
+    'manhole': _Rule('люк', 3),
+    'car': _Rule('автомобиль', 2),
+    'bus': _Rule('автобус', 2),
+    'truck': _Rule('грузовик', 2),
+    'motorcycle': _Rule('мотоцикл', 2),
     'bike': _Rule('велосипед', 2),
-    'electrical pole': _Rule('столб', 2, 0.25),
+    'electrical pole': _Rule('столб', 2),
     'traffic cone': _Rule('дорожный конус', 2),
-    'guard rail': _Rule('ограждение', 2, 0.35),
+    'guard rail': _Rule('ограждение', 2),
     'traffic barrel': _Rule('дорожное ограждение', 2),
-    'person': _Rule('человек', 1, 0.25),
-    'dog': _Rule('собака', 1, 0.60),
-    'tree': _Rule('дерево', 1, 0.25),
+    'person': _Rule('человек', 1),
+    'dog': _Rule('собака', 1),
+    'tree': _Rule('дерево', 1),
     'dustbin': _Rule('мусорный бак', 1),
     'bench': _Rule('скамейка', 1),
     'fire hydrant': _Rule('гидрант', 1),
     'plant pot': _Rule('цветочный горшок', 1),
     'electrical box': _Rule('электрический шкаф', 1),
-    'chair': _Rule('стул', 1, 0.25),
+    'chair': _Rule('стул', 1),
     'bicycle rack': _Rule('велосипедная стойка', 1),
+  };
+
+  static const _obstacle = _Group('obstacle', 'препятствие');
+  static const _vehicle = _Group('vehicle', 'транспорт');
+
+  /// [WarningDetail.brief] words. Every class of [_rules] is here except
+  /// stairs, manhole, person and dog.
+  static const _briefGroups = <String, _Group>{
+    'car': _vehicle,
+    'bus': _vehicle,
+    'truck': _vehicle,
+    'motorcycle': _vehicle,
+    'bike': _vehicle,
+    'electrical pole': _obstacle,
+    'traffic cone': _obstacle,
+    'guard rail': _obstacle,
+    'traffic barrel': _obstacle,
+    'tree': _obstacle,
+    'dustbin': _obstacle,
+    'bench': _obstacle,
+    'fire hydrant': _obstacle,
+    'plant pot': _obstacle,
+    'electrical box': _obstacle,
+    'chair': _obstacle,
+    'bicycle rack': _obstacle,
   };
 
   void reset() {
@@ -254,6 +369,28 @@ class SafetyService {
     _analyzer.reset();
     _scene = const [];
     _width = _height = 0;
+    _seenAt.clear();
+    _lastFrameAt = null;
+  }
+
+  /// Evidence for checking a scene description: when each class was last
+  /// received with a valid box at any confidence the decoder keeps (not only
+  /// above its warning threshold), and when the last frame was evaluated.
+  final Map<String, DateTime> _seenAt = {};
+  DateTime? _lastFrameAt;
+
+  /// Classes the detector reported in the last [window], or null when no frame
+  /// was evaluated in that time (then a description is not checked at all).
+  Set<String>? recentClasses(Duration window) {
+    final now = _clock();
+    final last = _lastFrameAt;
+    if (last == null || now.isBefore(last) || now.difference(last) > window) {
+      return null;
+    }
+    return {
+      for (final MapEntry(key: name, value: at) in _seenAt.entries)
+        if (!now.isBefore(at) && now.difference(at) <= window) name,
+    };
   }
 
   List<SafetyAlert> evaluate({
@@ -263,6 +400,8 @@ class SafetyService {
     bool allowReliableDepth = false,
     double frameAgeMs = 0,
     bool serverModel = false,
+    GeoContext geo = GeoContext.none,
+    int? frameSeq,
   }) {
     if (imageWidth <= 0 ||
         imageHeight <= 0 ||
@@ -284,6 +423,7 @@ class SafetyService {
     _width = imageWidth;
     _height = imageHeight;
     final now = _clock();
+    _lastFrameAt = now;
     final detectedAtUs = diagnostics.nowUs;
     final previous = List<_Track>.of(_tracks);
     _tracks.clear();
@@ -304,7 +444,7 @@ class SafetyService {
       final rule = _rules[name];
       final threshold = rule == null
           ? 1.0
-          : minConfidence(name, serverModel: serverModel)!;
+          : minConfidence(name, serverModel: serverModel, geo: geo)!;
       final confidence = detection['confidence'];
       final raw = detection['bbox'];
       if (classId is int &&
@@ -315,6 +455,16 @@ class SafetyService {
         _event('DETECTION_FILTERED', 'CLASS_ID_MISMATCH', name: name);
         _event('WARNING_SUPPRESSED', 'OTHER', name: name);
         continue;
+      }
+      if (rule != null &&
+          confidence is num &&
+          confidence.isFinite &&
+          confidence > 0 &&
+          confidence <= 1 &&
+          raw is List &&
+          raw.length == 4 &&
+          raw.every((v) => v is num && v.isFinite)) {
+        _seenAt[name] = now; // below the warning threshold too
       }
       if (rule == null ||
           confidence is! num ||
@@ -389,6 +539,7 @@ class SafetyService {
           diagnostics.nowUs,
         );
       }
+      track.confidence = confidence.toDouble();
       _updateApproach(track, now);
       _tracks.add(track);
       if (track.frames < confirmationFrames ||
@@ -410,13 +561,15 @@ class SafetyService {
         );
       }
       track.confirmedAt ??= now;
-      final key = '$name:${track.side}';
+      final group = detail == WarningDetail.brief ? _briefGroups[name] : null;
+      final key = '${group?.key ?? name}:${track.side}';
       final position = switch (track.side) {
         'left' => 'Слева',
         'right' => 'Справа',
         _ => 'Впереди',
       };
-      var text = '$position ${rule.name}';
+      var text = '$position ${group?.name ?? rule.name}';
+      var named = group == null ? null : '$position ${rule.name}';
       final qualitative = text;
       final distance = allowReliableDepth
           ? reliableDistance(detection, frameAgeMs: frameAgeMs)
@@ -440,8 +593,10 @@ class SafetyService {
         priority: priority,
       );
       if (distance != null && rule.priority < 3 && priority < 4) {
-        text +=
+        final meters =
             ', примерно ${distance.toStringAsFixed(1).replaceAll('.', ',')} метра';
+        text += meters;
+        if (named != null) named += meters;
       }
       final alert = SafetyAlert(
         key: key,
@@ -464,6 +619,17 @@ class SafetyService {
         firstCameraAt: track.firstCameraAt,
         confirmedAt: track.confirmedAt,
         qualitativeText: qualitative,
+        namedText: named,
+        frameSeq: frameSeq,
+        evidence: [
+          AlertEvidence(
+            className: name,
+            confidence: confidence.toDouble(),
+            threshold: threshold,
+            trackId: track.id,
+            side: track.side,
+          ),
+        ],
         distanceValidUntil: distance == null
             ? null
             : now.add(
@@ -481,6 +647,7 @@ class SafetyService {
         SceneObject(
           trackId: track.id,
           className: name,
+          group: group?.key,
           side: track.side,
           stability: track.frames,
           alert: alert,
@@ -563,12 +730,15 @@ class SafetyService {
 
   /// Confirmed objects present in the latest result, as (class, side): what
   /// the detector sees, for a scene description request. Only the fixed class
-  /// vocabulary of [_rules]; carried tracks without a current box are left out.
-  List<(String, String)> confirmedObjects() {
+  /// vocabulary of [_rules]; carried tracks without a current box are left out,
+  /// and so are boxes below [minConfidence] (hints to the VLM name only what
+  /// the detector is sure of).
+  List<(String, String)> confirmedObjects({double minConfidence = 0}) {
     final now = _clock();
     return [
       for (final track in _tracks)
         if (track.confirmedAt != null &&
+            track.confidence >= minConfidence &&
             track.missed == 0 &&
             !now.isBefore(track.lastSeen) &&
             now.difference(track.lastSeen) <= maxFrameGap)

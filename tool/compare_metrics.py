@@ -31,14 +31,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_quality_gate as gate  # noqa: E402
 
 DEFAULT_REPORTS = (gate.QUALITY / "thresholds.json", gate.QUALITY / "thresholds_test.json")
-SAFETY_RULES_PATH = "lib/services/safety_service.dart"
+SAFETY_RULES_PATH = "lib/services/safety_service.dart"  # thresholds before the shared config
+CONFIG_PATH = "assets/config/safety_thresholds.json"
 # Splits disagreeing by more than this (recall or precision) are flagged.
 SPLIT_GAP = 0.10
 
 
 def thresholds_from(spec: str) -> tuple[dict[str, float] | float, str]:
     """Per-class thresholds and a label. ``spec``: a number (every class),
-    ``now`` (the working tree), a safety_service.dart path or a git revision."""
+    ``now`` (the working tree), a safety_thresholds.json or safety_service.dart
+    path, or a git revision (its config file, or its Dart rules if older)."""
     try:
         value = float(spec)
     except ValueError:
@@ -51,10 +53,20 @@ def thresholds_from(spec: str) -> tuple[dict[str, float] | float, str]:
         return gate.app_thresholds(), "working tree"
     path = Path(spec)
     if path.is_file():
-        return gate.parse_app_thresholds(path.read_text(encoding="utf-8")), str(path)
+        text = path.read_text(encoding="utf-8")
+        parse = gate.parse_config_thresholds if path.suffix == ".json" else gate.parse_app_thresholds
+        return parse(text), str(path)
+
+    def show(file):
+        return subprocess.run(["git", "show", f"{spec}:{file}"], cwd=gate.ROOT, capture_output=True,
+                              text=True, encoding="utf-8", check=True).stdout
+
     try:
-        text = subprocess.run(["git", "show", f"{spec}:{SAFETY_RULES_PATH}"], cwd=gate.ROOT,
-                              capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        return gate.parse_config_thresholds(show(CONFIG_PATH)), f"git {spec}"
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    try:
+        text = show(SAFETY_RULES_PATH)
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ValueError(f"not a number, file or git revision: {spec}") from exc
     return gate.parse_app_thresholds(text), f"git {spec}"
@@ -220,9 +232,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reports", type=Path, nargs="+",
                         help="--tune-thresholds JSON reports (default: tool/quality/thresholds*.json)")
     parser.add_argument("--before", default="HEAD",
-                        help="number, git revision or safety_service.dart path (default: HEAD)")
+                        help="number, git revision, safety_thresholds.json or old safety_service.dart path (default: HEAD)")
     parser.add_argument("--now", default="now",
-                        help="same forms; default: the working tree's safety_service.dart")
+                        help="same forms; default: the working tree's assets/config/safety_thresholds.json")
     parser.add_argument("--curve", metavar="CLASS", help="print the whole curve of one class")
     parser.add_argument("--csv", type=Path, help="write every number to this CSV file")
     args = parser.parse_args(argv)

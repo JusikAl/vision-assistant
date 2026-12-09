@@ -29,7 +29,11 @@ class YoloPostprocessor {
   static const int candidatesCount = 2100;
   static const int classCount = 25;
   static const int channels = 4 + classCount;
-  static const double confidenceThreshold = 0.25;
+
+  /// Decode floor, `decode.confidence` of assets/config/safety_thresholds.json
+  /// (test/safety_config_test.dart keeps them equal). Per-class warning
+  /// thresholds are applied after decoding, in SafetyService.
+  static const double confidenceThreshold = 0.10;
   static const double iouThreshold = 0.45;
   static const int maxDetections = 40;
 

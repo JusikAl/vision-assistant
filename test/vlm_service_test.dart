@@ -12,15 +12,20 @@ class FakeVlmBackend implements VlmBackend {
   Completer<Map<String, dynamic>>? gate;
   String? lastId;
   VlmFrame? lastFrame;
+
+  /// The running request's sentence sink, for streaming tests.
+  VlmSentenceSink? sink;
   @override
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
-    Future<void> abort,
-  ) async {
+    Future<void> abort, {
+    VlmSentenceSink? onSentence,
+  }) async {
     calls++;
     lastId = requestId;
     lastFrame = frame;
+    sink = onSentence;
     return gate == null ? response() : gate!.future;
   }
 
@@ -88,8 +93,12 @@ void main() {
       speak: (text, owner, isCurrent) async => spoken.add(text),
       cancelSpeech: cancelled.add,
     );
-    expect(await refused.describe(), isNull);
-    expect(spoken.last, 'Подробное описание сейчас недоступно');
+    // Every sentence removed: the user hears that no description is
+    // available, never the removed advice.
+    expect(await refused.describe(), 'Описание недоступно');
+    expect(spoken.last, 'Описание недоступно');
+    expect(refused.lastMeasurement!['filtered_sentences'], 2);
+    expect(refused.lastMeasurement!['filter_ms'], isA<double>());
     other.dispose();
     refused.dispose();
   });
@@ -316,11 +325,285 @@ void main() {
       tracked.dispose();
     },
   );
+  group('streamed answers', () {
+    test('each sentence is spoken while the model still writes', () async {
+      backend.gate = Completer();
+      final pending = service.describe();
+      await settle();
+      backend.sink!('Слева стоит стул.');
+      await settle();
+      expect(spoken, ['На снимке: слева стоит стул.']);
+      expect(service.state, VlmState.speaking);
+      backend.sink!('Идите прямо.'); // unsafe: never spoken
+      backend.sink!('Справа окно.');
+      await settle();
+      backend.gate!.complete(backend.response());
+      expect(await pending, 'На снимке: слева стоит стул. Справа окно.');
+      expect(spoken, ['На снимке: слева стоит стул.', 'Справа окно.']);
+      expect(service.lastMeasurement!['streamed_sentences'], 2);
+      expect(service.lastMeasurement!['filtered_sentences'], 1);
+      expect(service.lastMeasurement!['first_sentence_ms'], isA<double>());
+      expect(service.state, VlmState.idle);
+    });
+
+    test('sentences that arrive during speech are joined, none lost', () async {
+      final saying = <String>[];
+      final speeches = <Completer<void>>[];
+      final joined = VlmService(
+        backend: backend,
+        capture: () async => frame,
+        clock: () => now,
+        speak: (text, owner, current) {
+          saying.add(text);
+          speeches.add(Completer<void>());
+          return speeches.last.future;
+        },
+        cancelSpeech: cancelled.add,
+      );
+      backend.gate = Completer();
+      final pending = joined.describe();
+      await settle();
+      backend.sink!('Слева стул.');
+      backend.sink!('Справа стол.');
+      backend.sink!('Впереди дверь.');
+      await settle();
+      expect(saying, ['На снимке: слева стул.']);
+      speeches.single.complete();
+      await settle();
+      expect(saying.last, 'Справа стол. Впереди дверь.');
+      backend.gate!.complete(backend.response());
+      await settle();
+      expect(joined.state, VlmState.speaking, reason: 'still saying the rest');
+      speeches.last.complete();
+      expect(
+        await pending,
+        'На снимке: слева стул. Справа стол. Впереди дверь.',
+      );
+      expect(saying, hasLength(2));
+      joined.dispose();
+    });
+
+    test(
+      'a failure after the first sentence ends the answer quietly',
+      () async {
+        backend.gate = Completer();
+        final pending = service.describe();
+        await settle();
+        backend.sink!('Слева стул.');
+        await settle();
+        backend.gate!.completeError(StateError('VLM HTTP 503'));
+        expect(await pending, 'На снимке: слева стул.');
+        expect(spoken, ['На снимке: слева стул.']);
+        expect(backend.cancels, 1);
+        expect(service.lastMeasurement!['stream_error'], contains('503'));
+      },
+    );
+
+    test('a cancel stops a streamed answer', () async {
+      backend.gate = Completer();
+      final pending = service.describe();
+      await settle();
+      backend.sink!('Слева стул.');
+      await settle();
+      service.cancel();
+      backend.sink!('Справа стол.');
+      backend.gate!.complete(backend.response());
+      expect(await pending, isNull);
+      expect(spoken, ['На снимке: слева стул.']);
+      expect(cancelled, isNotEmpty);
+    });
+  });
+
+  group('checked against what the detector saw', () {
+    VlmService withAnswer(String text) => VlmService(
+      backend: _UnsafeBackend(text),
+      capture: () async => frame,
+      clock: () => now,
+      speak: (text, owner, isCurrent) async => spoken.add(text),
+      cancelSpeech: cancelled.add,
+    );
+    const answer = 'На снимке слева виден стул. Справа стоит автобус.';
+
+    test(
+      'a sentence naming an object the detector did not see is not spoken',
+      () async {
+        frame.evidence = {'chair'};
+        final checked = withAnswer(answer);
+        expect(await checked.describe(), 'На снимке слева виден стул.');
+        expect(checked.lastMeasurement!['filter_rules'], ['grounding_bus']);
+        expect(checked.lastMeasurement!['evidence'], ['chair']);
+        checked.dispose();
+      },
+    );
+
+    test('without detector data nothing is checked', () async {
+      final unchecked = withAnswer(answer);
+      expect(await unchecked.describe(), answer);
+      expect(unchecked.lastMeasurement!['evidence'], isNull);
+      unchecked.dispose();
+    });
+
+    test("the server's detector classes count too", () async {
+      frame.evidence = {'chair'};
+      final served = _UnsafeBackend(answer, evidence: ['bus', 'chair']);
+      final checked = VlmService(
+        backend: served,
+        capture: () async => frame,
+        clock: () => now,
+        speak: (text, owner, isCurrent) async => spoken.add(text),
+        cancelSpeech: cancelled.add,
+      );
+      expect(await checked.describe(), answer);
+      expect(frame.evidence, {'bus', 'chair'});
+      checked.dispose();
+    });
+
+    test('streamed sentences are checked one by one', () async {
+      frame.evidence = {'chair'};
+      backend.gate = Completer();
+      final pending = service.describe();
+      await settle();
+      backend.sink!('Слева стоит стул.');
+      backend.sink!('Справа собака.'); // no dog box: not spoken
+      backend.sink!('Людей нет.');
+      await settle();
+      backend.gate!.complete(backend.response());
+      expect(await pending, 'На снимке: слева стоит стул. Людей нет.');
+      expect(service.lastMeasurement!['filter_rules'], ['grounding_dog']);
+    });
+
+    test('HTTP sends the phone classes and takes the server ones', () async {
+      String? body;
+      final capturedAt = frame.capturedAt.toUtc().toIso8601String();
+      final client = MockClient.streaming((request, bodyStream) async {
+        body = utf8.decode(await bodyStream.toBytes(), allowMalformed: true);
+        return http.StreamedResponse(
+          Stream.fromIterable([
+            for (final event in [
+              {
+                'type': 'start',
+                'request_id': 'ev',
+                'captured_at': capturedAt,
+                'evidence': ['bus', 'person', 7],
+              },
+              {
+                'type': 'done',
+                'request_id': 'ev',
+                'status': 'success',
+                'captured_at': capturedAt,
+                'description': 'Автобус.',
+              },
+            ])
+              utf8.encode('${jsonEncode(event)}\n'),
+          ]),
+          200,
+          headers: {'content-type': 'application/x-ndjson'},
+        );
+      });
+      final httpBackend = HttpVlmBackend(
+        Uri.parse('http://localhost:8000'),
+        client: client,
+      );
+      frame.evidence = {'person', 'traffic cone'};
+      await httpBackend.describe(frame, 'ev', Completer<void>().future);
+      expect(body, contains('name="evidence"'));
+      expect(body, contains('person,traffic cone'));
+      expect(frame.evidence, {'bus', 'person', 'traffic cone'});
+      // Text reading is never checked, so nothing is sent.
+      final read = VlmFrame(frame.jpeg, frame.capturedAt, task: VlmTask.read)
+        ..evidence = {'person'};
+      await httpBackend.describe(read, 'ev', Completer<void>().future);
+      expect(body, isNot(contains('name="evidence"')));
+      expect(read.evidence, {'person'});
+      httpBackend.dispose();
+    });
+  });
+
+  test('HTTP backend reads the sentence stream of its own request', () async {
+    var events = <Map<String, dynamic>>[];
+    String? accept, body;
+    final client = MockClient.streaming((request, bodyStream) async {
+      accept = request.headers['accept'];
+      body = utf8.decode(await bodyStream.toBytes(), allowMalformed: true);
+      return http.StreamedResponse(
+        Stream.fromIterable([
+          for (final event in events) utf8.encode('${jsonEncode(event)}\n'),
+        ]),
+        200,
+        headers: {'content-type': 'application/x-ndjson'},
+      );
+    });
+    final httpBackend = HttpVlmBackend(
+      Uri.parse('http://localhost:8000'),
+      client: client,
+    );
+    final never = Completer<void>().future;
+    final capturedAt = frame.capturedAt.toUtc().toIso8601String();
+    final start = {
+      'type': 'start',
+      'request_id': 'ndjson',
+      'captured_at': capturedAt,
+    };
+    events = [
+      start,
+      {'type': 'sentence', 'text': 'На снимке: слева стул.'},
+      {
+        'type': 'done',
+        'request_id': 'ndjson',
+        'status': 'success',
+        'captured_at': capturedAt,
+        'description': 'На снимке: слева стул.',
+      },
+    ];
+    final heard = <String>[];
+    final result = await httpBackend.describe(
+      frame,
+      'ndjson',
+      never,
+      onSentence: heard.add,
+    );
+    expect(heard, ['На снимке: слева стул.']);
+    expect(result['description'], 'На снимке: слева стул.');
+    expect(result.containsKey('type'), isFalse);
+    expect(
+      (result['client_transport'] as Map)['first_sentence_ms'],
+      isA<double>(),
+    );
+    expect(accept, contains('application/x-ndjson'));
+    expect(body, contains('name="task"'));
+    // A stream that names another request is never narrated.
+    events = [
+      {...start, 'request_id': 'other'},
+      {'type': 'sentence', 'text': 'Чужой ответ.'},
+    ];
+    heard.clear();
+    await expectLater(
+      httpBackend.describe(frame, 'ndjson', never, onSentence: heard.add),
+      throwsFormatException,
+    );
+    expect(heard, isEmpty);
+    events = [
+      start,
+      {'type': 'error', 'status': 503, 'detail': 'busy'},
+    ];
+    await expectLater(
+      httpBackend.describe(frame, 'ndjson', never),
+      throwsStateError,
+    );
+    httpBackend.dispose();
+  });
 }
 
 class _UnsafeBackend extends FakeVlmBackend {
-  _UnsafeBackend(this.text);
+  _UnsafeBackend(this.text, {this.evidence});
   final String text;
+
+  /// Detector classes a LAN server reports with its answer.
+  final List<String>? evidence;
   @override
-  Map<String, dynamic> response() => {...super.response(), 'description': text};
+  Map<String, dynamic> response() => {
+    ...super.response(),
+    'description': text,
+    'evidence': ?evidence,
+  };
 }

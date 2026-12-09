@@ -25,7 +25,7 @@ enum VlmTask {
   /// Question sent to the model with the frame (the LAN Qwen server uses it
   /// as the user message under its own scene-description system prompt).
   String get question => switch (this) {
-    describe => 'Опиши видимое окружение на русском языке в 2–4 предложениях.',
+    describe => 'Кратко опиши, что видно на снимке.',
     read =>
       'Прочитай дословно весь хорошо читаемый текст на снимке: вывески, '
           'таблички, надписи на дверях, номера. Текст приводи в кавычках на '
@@ -126,11 +126,14 @@ class ObjectHint {
 
   /// Appended to the LAN question (the server accepts at most 500
   /// characters): the list and how to use it. Drops hints past [maxLength].
+  /// The detector can be wrong, so the model is told to name a listed object
+  /// only when it sees it itself (an earlier "must not contradict" wording
+  /// pushed it to describe the detector's false positives).
   static String questionSuffix(List<ObjectHint> hints, {int maxLength = 400}) {
     const rule =
-        ' Описание не должно противоречить этому списку; '
-        'не добавляй объектов, которых не видно.';
-    const lead = ' Детектор препятствий на телефоне видит: ';
+        ' Детектор может ошибаться: упоминай эти объекты, '
+        'только если сам видишь их на снимке.';
+    const lead = ' Детектор препятствий на телефоне уверенно видит: ';
     final parts = <String>[];
     for (final hint in hints) {
       final next = [...parts, hint.spoken].join(', ');
@@ -142,19 +145,26 @@ class ObjectHint {
 }
 
 class VlmFrame {
-  const VlmFrame(
+  VlmFrame(
     this.jpeg,
     this.capturedAt, {
     this.preprocessingMs = 0,
     this.acquisitionMs = 0,
     this.task = VlmTask.describe,
     this.objects = const [],
+    this.evidence,
   });
   final Uint8List jpeg;
   final VlmTask task;
 
   /// What the detector confirmed when the frame was taken; describe only.
   final List<ObjectHint> objects;
+
+  /// Detector classes seen around this frame (any box the decoder keeps):
+  /// a description sentence naming a checked object outside this set is not
+  /// spoken. Null means no detector data, and then nothing is checked. A LAN
+  /// backend adds what the server's own detector found on the same frame.
+  Set<String>? evidence;
   final DateTime capturedAt;
   final double preprocessingMs;
   final double acquisitionMs;
@@ -165,12 +175,21 @@ abstract interface class SpokenVlmError {
   String get spokenMessage;
 }
 
+/// Called with each finished sentence of an answer while the backend is
+/// still receiving the rest. A backend calls it only after it has checked that
+/// the reply belongs to this request and frame.
+typedef VlmSentenceSink = void Function(String sentence);
+
 abstract interface class VlmBackend {
+  /// The whole result once the answer is complete. A streaming backend also
+  /// passes every sentence to [onSentence] as soon as it arrives; the others
+  /// never call it.
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
-    Future<void> abort,
-  );
+    Future<void> abort, {
+    VlmSentenceSink? onSentence,
+  });
   Future<void> cancel(String requestId);
   void dispose();
 }
@@ -190,12 +209,19 @@ class HttpVlmBackend implements VlmBackend {
   final bool Function()? canRequest;
   final void Function()? onFailure;
   final _requestUrls = <String, Uri>{};
+
+  /// The PC server streams one JSON line per event when asked for this;
+  /// an older server ignores the header and answers with one JSON object.
+  static const ndjson = 'application/x-ndjson';
+  static const _maxResponseBytes = 16384;
+
   @override
   Future<Map<String, dynamic>> describe(
     VlmFrame frame,
     String requestId,
-    Future<void> abort,
-  ) async {
+    Future<void> abort, {
+    VlmSentenceSink? onSentence,
+  }) async {
     if (canRequest?.call() == false) {
       throw StateError('LAN disabled or unavailable');
     }
@@ -210,14 +236,21 @@ class HttpVlmBackend implements VlmBackend {
               abortTrigger: abort,
             )
             ..followRedirects = false
+            ..headers['Accept'] = '$ndjson, application/json'
             ..fields.addAll({
               'request_id': requestId,
+              // Selects the server's filter rules (distances stay in signs).
+              'task': frame.task.name,
               'question':
                   frame.task.question +
                   (frame.task == VlmTask.describe
                       ? ObjectHint.questionSuffix(frame.objects)
                       : ''),
               'captured_at': frame.capturedAt.toUtc().toIso8601String(),
+              // The server checks the description against these classes
+              // together with its own detector's (describe only).
+              if (frame.task == VlmTask.describe && frame.evidence != null)
+                'evidence': (frame.evidence!.toList()..sort()).join(','),
             })
             ..files.add(
               http.MultipartFile.fromBytes(
@@ -233,10 +266,39 @@ class HttpVlmBackend implements VlmBackend {
       final response = await _client.send(request);
       final headersMs = network.elapsedMicroseconds / 1000;
       final receive = Stopwatch()..start();
+      Map<String, double> transport() => {
+        'multipart_prepare_ms': prepareMs,
+        // send() includes upload, network and backend wait; not upload-only.
+        'request_to_headers_ms': headersMs,
+        'request_body_stream_ms': ?request.bodyStreamMs,
+        if (request.bodyCompletedMs != null)
+          'body_to_headers_ms': (headersMs - request.bodyCompletedMs!).clamp(
+            0.0,
+            headersMs,
+          ),
+        'response_body_ms': receive.elapsedMicroseconds / 1000,
+      };
+      if (response.statusCode == 200 &&
+          (response.headers['content-type'] ?? '').startsWith(ndjson)) {
+        double? firstSentenceMs;
+        final result = await _readEvents(response, frame, requestId, (
+          sentence,
+        ) {
+          firstSentenceMs ??= network.elapsedMicroseconds / 1000;
+          onSentence?.call(sentence);
+        });
+        return {
+          ...result,
+          'client_transport': {
+            ...transport(),
+            'first_sentence_ms': ?firstSentenceMs,
+          },
+        };
+      }
       final bytes = <int>[];
       await for (final chunk in response.stream) {
         bytes.addAll(chunk);
-        if (bytes.length > 16384) {
+        if (bytes.length > _maxResponseBytes) {
           throw const FormatException('Oversized VLM response');
         }
       }
@@ -245,18 +307,7 @@ class HttpVlmBackend implements VlmBackend {
       }
       return {
         ...Map<String, dynamic>.from(jsonDecode(utf8.decode(bytes)) as Map),
-        'client_transport': {
-          'multipart_prepare_ms': prepareMs,
-          // send() includes upload, network and backend wait; not upload-only.
-          'request_to_headers_ms': headersMs,
-          'request_body_stream_ms': ?request.bodyStreamMs,
-          if (request.bodyCompletedMs != null)
-            'body_to_headers_ms': (headersMs - request.bodyCompletedMs!).clamp(
-              0.0,
-              headersMs,
-            ),
-          'response_body_ms': receive.elapsedMicroseconds / 1000,
-        },
+        'client_transport': transport(),
       };
     } on http.RequestAbortedException {
       rethrow; // User/lifecycle cancellation is not a failed LAN connection.
@@ -266,6 +317,68 @@ class HttpVlmBackend implements VlmBackend {
     } finally {
       _requestUrls.remove(requestId);
     }
+  }
+
+  /// Reads `start`, `sentence`… and `done` lines. A sentence is passed on
+  /// only after `start` named this request and frame; `error` throws.
+  static Future<Map<String, dynamic>> _readEvents(
+    http.StreamedResponse response,
+    VlmFrame frame,
+    String requestId,
+    VlmSentenceSink onSentence,
+  ) async {
+    var received = 0, started = false;
+    final lines = response.stream
+        .map((chunk) {
+          received += chunk.length;
+          if (received > _maxResponseBytes) {
+            throw const FormatException('Oversized VLM response');
+          }
+          return chunk;
+        })
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    await for (final line in lines) {
+      if (line.trim().isEmpty) continue;
+      final event = jsonDecode(line);
+      if (event is! Map<String, dynamic>) {
+        throw const FormatException('Invalid VLM event');
+      }
+      switch (event['type']) {
+        case 'start':
+          final capturedAt = DateTime.tryParse(
+            event['captured_at'] as String? ?? '',
+          );
+          if (event['request_id'] != requestId ||
+              capturedAt?.toUtc() != frame.capturedAt.toUtc()) {
+            throw const FormatException('Invalid or stale VLM result');
+          }
+          // What the server's detector saw (with the phone's classes): the
+          // phone checks every sentence against the same set.
+          addEvidence(frame, event['evidence']);
+          started = true;
+        case 'sentence' when started && event['text'] is String:
+          onSentence(event['text'] as String);
+        case 'done' when started:
+          return Map<String, dynamic>.of(event)..remove('type');
+        case 'error':
+          throw StateError('VLM HTTP ${event['status']}');
+        default:
+          throw const FormatException('Unexpected VLM event');
+      }
+    }
+    throw const FormatException('Incomplete VLM stream');
+  }
+
+  /// Adds the detector classes a LAN server reports for a description
+  /// (`evidence`, a list of class keys) to [frame]'s evidence.
+  static void addEvidence(VlmFrame frame, Object? evidence) {
+    if (frame.task != VlmTask.describe || evidence is! List) return;
+    frame.evidence = {
+      ...?frame.evidence,
+      for (final name in evidence.take(40))
+        if (name is String && name.length <= 40) name,
+    };
   }
 
   @override
@@ -292,6 +405,101 @@ class HttpVlmBackend implements VlmBackend {
 
   @override
   void dispose() => _client.close();
+}
+
+/// The classes a description was checked against, for measurements; null
+/// when it was not checked.
+List<String>? _evidenceList(VlmFrame frame) =>
+    frame.evidence == null ? null : (frame.evidence!.toList()..sort());
+
+/// Russian words in a description; read and bus answers may be a number.
+RegExp _language(VlmTask task) =>
+    RegExp(task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]');
+const _maxSpoken = 600;
+
+/// The sentences of a streamed answer that passed the phone filter.
+class _StreamedAnswer {
+  _StreamedAnswer(this.frame);
+  final VlmFrame frame;
+  VlmTask get task => frame.task;
+  final kept = <String>[];
+  final droppedRules = <String>[];
+  var filterUs = 0;
+  bool get started => kept.isNotEmpty;
+  String get text => kept.join(' ');
+
+  /// The sentence as spoken, or null when it is dropped. The first one of a
+  /// description gets the "На снимке" prefix.
+  String? add(String sentence) {
+    final watch = Stopwatch()..start();
+    try {
+      // Read at every sentence: the server's detector classes arrive with
+      // the stream's `start` event.
+      final filtered = VlmAnswerFilter.clean(
+        sentence,
+        task,
+        null,
+        frame.evidence,
+      );
+      droppedRules.addAll(filtered.droppedRules);
+      final own = filtered.text;
+      if (own == null || !_language(task).hasMatch(own)) return null;
+      final spoken = kept.isEmpty
+          ? VlmAnswerFilter.spoken(filtered, task)!
+          : own;
+      if ([...kept, spoken].join(' ').length > _maxSpoken) return null;
+      kept.add(spoken);
+      return spoken;
+    } finally {
+      filterUs += watch.elapsedMicroseconds;
+    }
+  }
+}
+
+/// Speaks streamed parts in order without losing one: the TTS service keeps
+/// a single queued reply and a newer reply replaces it, so the next part is
+/// handed over only when the previous one has been said, joined with
+/// everything that arrived meanwhile.
+class _SpeechQueue {
+  _SpeechQueue(this._speak);
+  final Future<void> Function(String text) _speak;
+  final _pending = <String>[];
+  var _busy = false;
+  Completer<void> _idle = Completer<void>()..complete();
+  Object? _error;
+
+  void add(String text) {
+    _pending.add(text);
+    if (_busy) return;
+    _busy = true;
+    _idle = Completer<void>();
+    unawaited(_drain());
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (_pending.isNotEmpty) {
+        final text = _pending.join(' ');
+        _pending.clear();
+        await _speak(text);
+      }
+    } catch (error) {
+      _pending.clear();
+      _error = error;
+    } finally {
+      _busy = false;
+      _idle.complete();
+    }
+  }
+
+  /// Completes when every part has been said; rethrows a speech failure.
+  Future<void> get done async {
+    while (_busy) {
+      await _idle.future;
+    }
+    final error = _error;
+    if (error != null) throw error;
+  }
 }
 
 class VlmService {
@@ -341,7 +549,10 @@ class VlmService {
     if (owner != null &&
         identical(owner, _speechOwner) &&
         lastMeasurement != null) {
-      lastMeasurement!.addAll(metrics);
+      // A streamed answer is spoken in parts; the first part's start counts.
+      for (final metric in metrics.entries) {
+        lastMeasurement!.putIfAbsent(metric.key, () => metric.value);
+      }
       onChanged?.call();
     }
   }
@@ -382,38 +593,101 @@ class VlmService {
       }
       _state(VlmState.processing, task.progress);
       final httpWatch = Stopwatch()..start();
-      final result = await Future.any<Map<String, dynamic>?>([
-        backend.describe(frame, id, abort.future),
-        abort.future.then((_) => null),
-      ]).timeout(timeout);
-      if (!current() || result == null) return null;
+      bool fresh() =>
+          current() && _clock().difference(frame.capturedAt) <= maxSnapshotAge;
+      // A streaming backend hands over finished sentences while the model
+      // still writes; each passes the phone filter and is spoken at once.
+      final streamed = _StreamedAnswer(frame);
+      final speech = _SpeechQueue(
+        (text) => fresh() ? speak(text, owner, fresh) : Future<void>.value(),
+      );
+      DateTime? firstQueuedAt;
+      void onSentence(String sentence) {
+        if (!fresh()) return;
+        final text = streamed.add(sentence);
+        if (text == null) return;
+        if (firstQueuedAt == null) {
+          firstQueuedAt = _clock();
+          lastMeasurement = {
+            'first_sentence_ms': watch.elapsedMicroseconds / 1000,
+            'tts_queued_at': firstQueuedAt!.toUtc().toIso8601String(),
+          };
+        }
+        description = streamed.text;
+        _state(VlmState.speaking, description);
+        speech.add(text);
+      }
+
+      Map<String, dynamic>? result;
+      Object? streamError;
+      try {
+        result = await Future.any<Map<String, dynamic>?>([
+          backend.describe(frame, id, abort.future, onSentence: onSentence),
+          abort.future.then((_) => null),
+        ]).timeout(timeout);
+      } catch (error) {
+        // Sentences already spoken stand: an answer cut short is not
+        // followed by "unavailable".
+        if (!current() || !streamed.started) rethrow;
+        streamError = error;
+        if (!abort.isCompleted) abort.complete();
+        unawaited(backend.cancel(id));
+      }
+      if (!current()) return null;
+      if (streamed.started) {
+        lastMeasurement = {
+          ...?result,
+          // First-sentence and speech-start times measured meanwhile.
+          ...lastMeasurement!,
+          'http_ms': httpWatch.elapsedMicroseconds / 1000,
+          'capture_preprocessing_ms': frame.preprocessingMs,
+          'frame_acquisition_ms': frame.acquisitionMs,
+          'jpeg_bytes': frame.jpeg.length,
+          'streamed_sentences': streamed.kept.length,
+          'filtered_sentences': streamed.droppedRules.length,
+          'filter_rules': streamed.droppedRules,
+          'filter_ms': streamed.filterUs / 1000,
+          'evidence': _evidenceList(frame),
+          'full_response_ms': watch.elapsedMicroseconds / 1000,
+          if (streamError != null) 'stream_error': '$streamError',
+        };
+        await speech.done;
+        if (!current()) return null;
+        lastMeasurement!['tts_queue_and_speech_ms'] =
+            _clock().difference(firstQueuedAt!).inMicroseconds / 1000;
+        _state(VlmState.idle, description);
+        return description;
+      }
+      if (result == null) return null;
       if (_clock().difference(frame.capturedAt) > maxSnapshotAge) {
         throw const FormatException('Expired VLM snapshot');
       }
-      // Every backend's answer passes the same phone-side safety filter.
-      final filtered = VlmAnswerFilter.clean(
-        (result['description'] as String?)?.trim() ?? '',
-        task,
-      );
-      final text = filtered.text ?? '';
+      final raw = (result['description'] as String?)?.trim() ?? '';
       if (result['request_id'] != id ||
           result['status'] != 'success' ||
           DateTime.tryParse(result['captured_at'] as String? ?? '')?.toUtc() !=
               frame.capturedAt.toUtc() ||
-          text.isEmpty ||
-          text.length > 600 ||
-          !RegExp(task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]')
-              .hasMatch(text)) {
+          raw.isEmpty ||
+          raw.length > 1200) {
         throw const FormatException('Invalid or stale VLM result');
       }
-      description = task != VlmTask.describe
-          ? text
-          : RegExp(
-              r'^На (снимке|момент съ[её]мки)',
-              caseSensitive: false,
-            ).hasMatch(text)
-          ? text
-          : 'На снимке: $text';
+      // A LAN server checked its answer with its own detector's classes too.
+      HttpVlmBackend.addEvidence(frame, result['evidence']);
+      // Every backend's answer passes the same phone-side safety filter,
+      // right before speech; its time is part of the measured response.
+      final filterWatch = Stopwatch()..start();
+      final filtered = VlmAnswerFilter.clean(raw, task, null, frame.evidence);
+      final spoken = VlmAnswerFilter.spoken(filtered, task);
+      filterWatch.stop();
+      final text = filtered.text;
+      // A description with every sentence removed is still an answer:
+      // "Описание недоступно". Text reading with nothing left is an error.
+      if (spoken == null ||
+          (text != null &&
+              (text.length > _maxSpoken || !_language(task).hasMatch(text)))) {
+        throw const FormatException('Invalid or stale VLM result');
+      }
+      description = spoken;
       lastMeasurement = {
         ...result,
         'http_ms': httpWatch.elapsedMicroseconds / 1000,
@@ -421,6 +695,9 @@ class VlmService {
         'frame_acquisition_ms': frame.acquisitionMs,
         'jpeg_bytes': frame.jpeg.length,
         'filtered_sentences': filtered.dropped,
+        'filter_rules': filtered.droppedRules,
+        'filter_ms': filterWatch.elapsedMicroseconds / 1000,
+        'evidence': _evidenceList(frame),
         'full_response_ms': watch.elapsedMicroseconds / 1000,
       };
       _state(VlmState.speaking, description);

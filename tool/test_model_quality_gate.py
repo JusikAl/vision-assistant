@@ -120,26 +120,47 @@ def test_metrics_at_threshold():
     assert gate.metrics_at([], gt=0, threshold=0.5)["f2"] is None
 
 
-def test_recommend_prefers_higher_threshold_on_tie_and_respects_precision():
+def test_recommend_breaks_ties_by_the_config_rule_and_respects_precision():
     curve = [
         {"threshold": 0.2, "f2": 0.8, "precision": 0.4},
         {"threshold": 0.3, "f2": 0.8, "precision": 0.6},
         {"threshold": 0.4, "f2": 0.7, "precision": 0.9},
         {"threshold": 0.5, "f2": None, "precision": None},
     ]
-    assert gate.recommend(curve)["threshold"] == 0.3
+    assert gate.TIE == "lower"
+    assert gate.recommend(curve)["threshold"] == 0.2
+    assert gate.recommend(curve, tie="higher")["threshold"] == 0.3
+    assert gate.recommend(curve, min_precision=0.5)["threshold"] == 0.3
     assert gate.recommend(curve, min_precision=0.8)["threshold"] == 0.4
     assert gate.recommend(curve, min_precision=0.95) is None
 
 
-def test_app_thresholds_come_from_safety_rules():
+def test_app_thresholds_come_from_the_shared_config():
+    import safety_config
+
+    config = safety_config.load_config()
     rules = gate.app_thresholds()
-    assert rules["Person"] == 0.25 and rules["Guard rail"] == 0.35 and rules["Dog"] == 0.6
-    assert rules["Bike"] == 0.55  # the _Rule default
-    assert rules["Teraffic Barrel"] == 0.55  # the model's spelling of "traffic barrel"
+    assert rules["Person"] == config["classes"]["person"]
+    assert rules["Teraffic Barrel"] == config["classes"]["traffic barrel"]  # the model's spelling
     for context in ("Road", "Building", "Traffic sign", "Pedestrian crosswalk"):
         assert context not in rules
     assert len(rules) == 21 and set(rules) <= set(gate.CLASS_NAMES)
+    assert gate.CONFIDENCE == config["decode"]["confidence"] == 0.1
+    assert (gate.NMS_IOU, gate.MAX_DETECTIONS) == (0.45, 40)
+    assert gate.SWEEP == tuple(round(0.10 + 0.05 * i, 2) for i in range(13))
+    operating = gate.operating_thresholds()
+    assert operating[gate.CLASS_NAMES.index("Road")] == config["context_min_confidence"]
+    assert gate.parse_config_thresholds(json.dumps(config)) == rules
+
+
+def test_old_dart_rules_still_parse_for_git_history():
+    text = """
+    const _Rule(this.name, this.priority, [this.confidence = 0.55]);
+    'person': _Rule('человек', 1, 0.25),
+    'guard rail': _Rule('ограждение', 2, 0.35),
+    'traffic barrel': _Rule('дорожное ограждение', 2),
+    """
+    assert gate.parse_app_thresholds(text) == {"Person": 0.25, "Guard rail": 0.35, "Teraffic Barrel": 0.55}
 
 
 def test_tune_report_flags_low_support_and_lower_decode():
@@ -148,15 +169,19 @@ def test_tune_report_flags_low_support_and_lower_decode():
                    "Car": [(0.8, True), (0.6, False)]},
         gt_count={"Person": 30, "Car": 1},
         rules={"Person": 0.6, "Car": 0.55, "Bus": 0.55},
+        tie="higher",
     )
     person, car, bus = report["Person"], report["Car"], report["Bus"]
     assert person["current"]["recall"] == 0.6667 and not person["low_support"]
     assert person["recommended"]["threshold"] == 0.15
-    assert person["needs_lower_decode_threshold"]
+    assert not person["needs_lower_decode_threshold"]  # 0.15 is above the 0.10 decode floor
     # 0.65 and 0.70 both drop the false alarm; the tie goes to the higher one.
     assert car["low_support"] and car["recommended"]["threshold"] == 0.7
     assert bus["gt"] == 0 and bus["recommended"] is None
     assert [row["threshold"] for row in person["curve"]] == list(gate.SWEEP)
+    lower = gate.tune_report(per_class={"Car": [(0.8, True), (0.6, False)]}, gt_count={"Car": 1},
+                             rules={"Car": 0.55}, tie="lower")
+    assert lower["Car"]["recommended"]["threshold"] == 0.65
 
 
 def test_decode_floor_keeps_low_scores_only_when_asked():
@@ -165,9 +190,9 @@ def test_decode_floor_keeps_low_scores_only_when_asked():
     channels = 4 + len(gate.CLASS_NAMES)
     output = np.zeros((1, channels, 2100), dtype=np.float32)
     output[0, :4, 0] = [0.5, 0.5, 0.25, 0.5]
-    output[0, 4 + gate.CLASS_NAMES.index("Person"), 0] = 0.2
+    output[0, 4 + gate.CLASS_NAMES.index("Person"), 0] = 0.05
     assert gate.decode(output, 1, 0, 0, 320, 320) == []
-    assert len(gate.decode(output, 1, 0, 0, 320, 320, confidence_floor=0.1)) == 1
+    assert len(gate.decode(output, 1, 0, 0, 320, 320, confidence_floor=0.01)) == 1
 
 
 def test_gate_and_tuning_count_the_same_matches(monkeypatch, tmp_path):
@@ -190,5 +215,105 @@ def test_gate_and_tuning_count_the_same_matches(monkeypatch, tmp_path):
     tuned = gate.tune(args)
     assert floors[1] < min(gate.SWEEP)
     entry = tuned["classes"]["Person"]
-    assert entry["gt"] == 3 and entry["current"]["tp"] == 1
+    assert entry["gt"] == 3 and entry["current"]["tp"] == 2  # both hits are above Person's 0.15
     assert tuned["images"] == 2 and tuned["subset"] == "all"
+
+
+# ---------------------------------------------------------------- mAP and lists
+
+def test_fast_nms_equals_the_simple_loop():
+    import random
+
+    random.seed(3)
+    candidates = []
+    for _ in range(400):
+        x, y = random.uniform(0, 280), random.uniform(0, 280)
+        w, h = random.uniform(5, 40), random.uniform(5, 40)
+        candidates.append((random.random(), random.randrange(3), [x, y, x + w, y + h]))
+    candidates.sort(key=lambda c: -c[0])
+    simple = []
+    for candidate in candidates:
+        if all(p[1] != candidate[1] or gate.iou(p[2], candidate[2]) <= 0.45 for p in simple):
+            simple.append(candidate)
+            if len(simple) == 300:
+                break
+    assert gate._nms_fast(candidates, 0.45, 300) == simple
+
+
+def test_map_matches_ultralytics():
+    import numpy as np
+    import pytest
+
+    metrics = pytest.importorskip("ultralytics.utils.metrics")
+    rng = np.random.default_rng(7)
+    records = []
+    for _ in range(30):
+        truth = []
+        for _ in range(rng.integers(1, 5)):
+            x, y = rng.uniform(0, 250, 2)
+            truth.append((int(rng.integers(0, 3)), [x, y, x + rng.uniform(10, 60), y + rng.uniform(10, 60)]))
+        predictions = []
+        for cls, box in truth:
+            if rng.random() < 0.8:
+                jitter = rng.normal(0, 4, 4)
+                predictions.append((float(rng.uniform(0.3, 1)), cls, [b + j for b, j in zip(box, jitter)]))
+        for _ in range(rng.integers(0, 3)):
+            x, y = rng.uniform(0, 250, 2)
+            predictions.append((float(rng.uniform(0, 0.6)), int(rng.integers(0, 3)), [x, y, x + 30, y + 30]))
+        predictions.sort(key=lambda p: -p[0])
+        records.append((predictions, truth))
+    ours = gate.map_from(records)
+    tp = np.concatenate([gate.match_map(p, t) for p, t in records])
+    conf = np.array([q[0] for p, _ in records for q in p])
+    pred_cls = np.array([q[1] for p, _ in records for q in p])
+    target = np.array([cls for _, t in records for cls, _ in t])
+    result = metrics.ap_per_class(tp, conf, pred_cls, target)
+    ap = result[5]  # (classes x 10 IoU thresholds)
+    assert abs(ours["map50"] - ap[:, 0].mean()) < 1e-3
+    assert abs(ours["map50_95"] - ap.mean()) < 1e-3
+
+
+def test_image_list_skips_comments_and_folders(tmp_path):
+    listing = tmp_path / "list.txt"
+    listing.write_text("# cleaned test\na.jpg\n\nimages/b.jpg  # kept\n", encoding="utf-8")
+    assert gate.read_image_list(listing) == ["a.jpg", "b.jpg"]
+
+
+# ---------------------------------------------------------------- tables III/IV
+
+def test_tables_person_curve_per_class_rows_and_all_row():
+    person, car = gate.CLASS_NAMES.index("Person"), gate.CLASS_NAMES.index("Car")
+    box, other = [0, 0, 10, 10], [50, 50, 60, 60]
+    rules = {"Person": 0.15, "Car": 0.10}
+    records = [
+        # matched at the floor, truth classes, mAP predictions, truth boxes
+        ([(0.9, person, True), (0.12, person, False), (0.5, car, True)], [person, car],
+         [(0.9, person, box), (0.12, person, other), (0.5, car, other)], [(person, box), (car, other)]),
+        ([(0.3, person, False)], [person],
+         [(0.3, person, other)], [(person, box)]),
+    ]
+    report = gate.tables_from(records, rules, thresholds=(0.10, 0.15, 0.50))
+    rows = {r["threshold"]: r for r in report["table3"]["rows"]}
+    assert (rows[0.10]["tp"], rows[0.10]["fp"], rows[0.10]["fn"]) == (1, 2, 1)
+    assert rows[0.15]["operating"] and not rows[0.10]["operating"]
+    assert (rows[0.15]["fp"], rows[0.50]["fp"], rows[0.50]["fp_per_image"]) == (1, 0, 0.0)
+    assert rows[0.15]["f1"] == 0.5  # 2*1 / (2*1 + 1 + 1)
+    by_class = {r["class"]: r for r in report["table4"]}
+    assert by_class["Person"]["gt"] == 2 and by_class["Car"]["recall"] == 1.0
+    total = by_class["all 2 classes"]
+    assert (total["tp"], total["fp"], total["fn"]) == (2, 1, 1)
+    assert total["ap50"] == round((by_class["Person"]["ap50"] + by_class["Car"]["ap50"]) / 2, 4)
+    assert report["images"] == 2 and report["map_all_classes"]["classes"] == 2
+    text = gate.tables_markdown({**report, "split": "valid", "subset": "all", "pipeline": "dart",
+                                 "model_sha256": "0" * 64})
+    assert "| 0.15 **(app)** |" in text and "| all 2 classes |" in text
+
+
+def test_tables_refuse_a_second_test_run(tmp_path, monkeypatch):
+    dataset = tmp_path / "data"
+    (dataset / "test" / "images").mkdir(parents=True)
+    out = tmp_path / "final"
+    out.with_suffix(".json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(gate, "tables", lambda args: (_ for _ in ()).throw(AssertionError("must not run")))
+    assert gate.main(["--tables", str(out), "--split", "test", "--dataset", str(dataset),
+                      "--pipeline", "python"]) == 2

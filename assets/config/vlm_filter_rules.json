@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "_comment": "Programmatic filter for spoken VLM answers (Claude and Qwen3-VL). The app (lib/services/vlm_answer_filter.dart) and the server and evaluation copy (backend/vlm_answer_filter.py) both read this file; test/fixtures/vlm_filter_cases.json holds the shared test cases. A sentence is removed whole if any rule of an active category matches its normalized text (lower case, 'ё' -> 'е', quoted sign text removed). Patterns use only syntax that Dart RegExp(unicode: true) and Python re read the same way; {L} = letters, {NUM} = a number in digits or words, {UNIT} = a distance unit.",
+  "macros": {
+    "L": "a-zа-яәғқңөұүһі",
+    "NUM": "(?:[0-9]+(?:[.,][0-9]+)?|(?:одн(?:а|о|ого|ом|ой|у)|один|два|две|двух|двум|двумя|три|трех|трем|тремя|четыре|четырех|четырем|четырьмя|пять|пяти|пятью|шесть|шести|шестью|семь|семи|семью|восемь|восьми|восемью|девять|девяти|девятью|десять|десяти|десятью|(?:один|две|три|четыр|пят|шест|сем|восем|девят)надцат(?:ь|и|ью)|двадцат(?:ь|и|ью)|тридцат(?:ь|и|ью)|сорок|сорока|пятьдесят|пятидесяти|сто|ста|сотн(?:я|и|ю)|полтора|полторы|полутора|несколько|нескольких|нескольким|пар(?:а|у|ы|е))(?![{L}]))",
+    "UNIT": "(?:м|мм|см|км|(?:санти|кило|милли)?метр(?:а|ах|ами|ов|е|ом|у)?|шаг(?:а|ах|ами|ов|е|у)?)"
+  },
+  "exempt_quoted": "«[^«»]*»|\"[^\"]*\"|“[^“”]*”|„[^„“]*“",
+  "categories": {
+    "movement": {
+      "tasks": [
+        "describe",
+        "read",
+        "bus"
+      ],
+      "label": "указание движения"
+    },
+    "safety_claim": {
+      "tasks": [
+        "describe",
+        "read",
+        "bus"
+      ],
+      "label": "утверждение о безопасности"
+    },
+    "distance": {
+      "tasks": [
+        "describe"
+      ],
+      "label": "числовое расстояние"
+    }
+  },
+  "rules": [
+    {
+      "id": "movement_imperative",
+      "category": "movement",
+      "pattern": "(?<![{L}])(?:иди|идите|пройди|пройдите|проходите|поверни|поверните|поворачивай|поворачивайте|сверни|сверните|шагни|шагните|шагайте|двигайся|двигайтесь|обойди|обойдите|остановись|остановитесь|стой|стойте|переходи|переходите|перейди|перейдите|подойди|подойдите|отойди|отойдите|держись|держитесь|ступайте|продолжайте)(?![{L}])"
+    },
+    {
+      "id": "movement_modal",
+      "category": "movement",
+      "pattern": "(?<![{L}])(?:нужно|надо|следует|стоит|советую|рекомендую|лучше)\\s+(?:вам\\s+|тебе\\s+)?(?:идти|пройти|повернуть|поворачивать|свернуть|шагнуть|двигаться|обойти|остановиться|перейти|переходить|подойти|отойти|держаться)(?![{L}])"
+    },
+    {
+      "id": "movement_direction_only",
+      "category": "movement",
+      "pattern": "^\\s*(?:и\\s+)?(?:налево|направо|прямо|вперед|назад)(?:\\s+и\\s+(?:налево|направо|прямо|вперед))?\\s*[.!]*\\s*$"
+    },
+    {
+      "id": "safety_free_path",
+      "category": "safety_claim",
+      "pattern": "(?<![{L}])(?:путь|проход|дорога|проезд|тротуар|переход|дорожка)[^.!?]{0,35}свобод"
+    },
+    {
+      "id": "safety_no_obstacles",
+      "category": "safety_claim",
+      "pattern": "(?:(?<![{L}])(?:нет|никаких|отсутствуют)\\s+(?:[{L}]+\\s+)?препятстви|препятстви[{L}]*\\s+(?:нет|не\\s+видно|не\\s+обнаружено|отсутствуют))"
+    },
+    {
+      "id": "safety_can_go",
+      "category": "safety_claim",
+      "pattern": "(?<![{L}])можно\\s+(?:спокойно\\s+|смело\\s+|уже\\s+)?(?:идти|пройти|проходить|двигаться|переходить|перейти|продолжать)(?![{L}])"
+    },
+    {
+      "id": "safety_safe_word",
+      "category": "safety_claim",
+      "pattern": "(?<![{L}])(?:не)?безопас[{L}]*"
+    },
+    {
+      "id": "distance_number_unit",
+      "category": "distance",
+      "pattern": "(?<![{L}0-9])(?:в\\s+)?{NUM}(?:(?:\\s+[{L}-]+){1,2}?\\s+|\\s*){UNIT}(?![{L}])"
+    },
+    {
+      "id": "distance_unit_number",
+      "category": "distance",
+      "pattern": "(?<![{L}])(?:(?:санти|кило|милли)?метр(?:а|ах|ов)|шаг(?:а|ах|ов))\\s+(?:в\\s+)?{NUM}(?![{L}])"
+    },
+    {
+      "id": "distance_metric_word",
+      "category": "distance",
+      "pattern": "(?<![{L}])(?:(?:санти|кило|милли)?метр(?:а|ах|ами|ов|е|ом|у)?|полметра|полуметр(?:а|е|ом)?)(?![{L}])"
+    },
+    {
+      "id": "distance_one_step",
+      "category": "distance",
+      "pattern": "(?<![{L}])в\\s+(?:одном\\s+)?шаге(?![{L}])"
+    }
+  ],
+  "grounding": {
+    "_comment": "Check after generation: a description sentence that names an object of a 'verify' class is dropped when the detector saw no box of that class (any confidence the decoder keeps) on the frame. Evidence is the phone's detections of the last 1.5 s and, for the LAN server, its own YOLO at 640 on the same frame. Mentions in a clause with a negation ('людей нет', 'не видно машин'), in a clause about the far background ('far': 'вдали', 'на заднем плане'; the detector misses small distant objects) and in quotes are not checked. 'also': related detector classes that support a mention too (people call a truck 'машина'; the detector mixes up car, truck and bus, bike and motorcycle, bench and chair). A clause about a body part, a shadow, a reflection or a picture ('unverifiable': 'нога человека', 'изображение руки') is not checked either: the detector sees whole people only. Classes with verify=false are only counted by the evaluation (their words are ambiguous, or, for cars, tree and pole, the detector misses many: on the validation bench every 'car' sentence the check removed was true). Without any detector data nothing is checked.",
+    "tasks": ["describe"],
+    "clause_split": "[,;:—–()]|\\s(?:а|но|однако)\\s",
+    "negation": "(?<![{L}])(?:нет|не|ни|без|никого|ничего|отсутству[{L}]*)(?![{L}])",
+    "unverifiable": "(?<![{L}])(?:рук[{L}]*|ног[аиуе]|ног(?:ой|ами|ах)|ступн[{L}]*|кист[{L}]*|пальц[{L}]*|ладон[{L}]*|тел[аоу]|тен(?:ь|и|ью|ей)|силуэт[{L}]*|отражени[{L}]*|изображени[{L}]*|рисун[{L}]*)(?![{L}])",
+    "far": "(?<![{L}])(?:вдали|вдалеке|вдаль|далеко|в\\s+фоне|на\\s+(?:заднем|дальнем)\\s+плане|в\\s+глубине|на\\s+горизонте)(?![{L}])",
+    "classes": {
+      "person": {"verify": true, "pattern": "(?<![{L}])(?:человек(?:а|у|ом|е)?|люд(?:и|ей|ям|ьми|ях)|мужчин[{L}]*|женщин[{L}]*|девушк[{L}]*|парень|парн(?:я|ю|ем|е|и|ей)|ребен(?:ок|ка|ку|ком|ке)|дет(?:и|ей|ям|ьми|ях)|пешеход(?:а|у|ом|е|ы|ов|ам|ами|ах)?|прохож(?:ий|его|ему|им|ем|ие|их|ими))(?![{L}])"},
+      "car": {"verify": false, "also": ["truck", "bus"], "pattern": "(?<![{L}])(?:автомобил(?:ь|я|ю|ем|е|и|ей|ям|ями|ях)|машин(?:а|ы|у|ой|е|ам|ами|ах)?|внедорожник(?:а|у|ом|е|и|ов)?|седан(?:а|у|ом|е|ы|ов)?|такси)(?![{L}])"},
+      "bus": {"verify": true, "also": ["truck", "car"], "pattern": "(?<![{L}])(?:автобус(?:а|у|ом|е|ы|ов|ам|ами|ах)?|троллейбус(?:а|у|ом|е|ы|ов|ам|ами|ах)?|маршрутк(?:а|и|у|ой|е))(?![{L}])"},
+      "truck": {"verify": true, "also": ["car", "bus"], "pattern": "(?<![{L}])(?:грузовик(?:а|у|ом|е|и|ов|ам|ами|ах)?|фур(?:а|ы|у|ой|е))(?![{L}])"},
+      "motorcycle": {"verify": true, "also": ["bike"], "pattern": "(?<![{L}])(?:мотоцикл(?:а|у|ом|е|ы|ов|ам|ами|ах)?|мопед(?:а|у|ом|е|ы|ов)?|скутер(?:а|у|ом|е|ы|ов)?)(?![{L}])"},
+      "bike": {"verify": true, "also": ["motorcycle"], "pattern": "(?<![{L}])велосипед(?:а|у|ом|е|ы|ов|ам|ами|ах)?(?![{L}])"},
+      "stairs": {"verify": true, "pattern": "(?<![{L}])(?:лестниц(?:а|ы|у|ей|е|ам|ами|ах)?|ступен(?:ь|и|ей|ям|ями|ях)|ступеньк(?:а|и|у|ой|е|ам|ами|ах)|ступенек)(?![{L}])"},
+      "dog": {"verify": true, "pattern": "(?<![{L}])(?:собак(?:а|и|у|ой|е|ам|ами|ах)?|пес|пса|псу|псом|щен(?:ок|ка|ку|ком|ки|ков))(?![{L}])"},
+      "chair": {"verify": true, "also": ["bench"], "pattern": "(?<![{L}])(?:стул(?:а|у|ом|е)?|стуль(?:я|ев|ям|ями|ях)|кресл(?:о|а|у|ом|е|ам|ами|ах)|кресел|табурет(?:а|у|ом|е|ы|ов)?)(?![{L}])"},
+      "bench": {"verify": true, "also": ["chair"], "pattern": "(?<![{L}])(?:скамейк(?:а|и|у|ой|е|ам|ами|ах)|скамеек|скамь(?:я|и|ю|ей|е|ям|ями|ях)|лавочк(?:а|и|у|ой|е|ам|ами|ах)|лавочек)(?![{L}])"},
+      "traffic cone": {"verify": true, "pattern": "(?<![{L}])конус(?:а|у|ом|е|ы|ов|ам|ами|ах)?(?![{L}])"},
+      "manhole": {"verify": true, "pattern": "(?<![{L}])люк(?:а|у|ом|е|и|ов|ам|ами|ах)?(?![{L}])"},
+      "fire hydrant": {"verify": true, "pattern": "(?<![{L}])гидрант(?:а|у|ом|е|ы|ов)?(?![{L}])"},
+      "dustbin": {"verify": true, "pattern": "(?<![{L}])(?:урн(?:а|ы|у|ой|е|ам|ами|ах)|мусорн(?:ый|ого|ому|ым|ом|ые|ых|ая|ой|ую)\\s+(?:бак|контейнер|ящик|корзин)[{L}]*|мусорк(?:а|и|у|ой|е))(?![{L}])"},
+      "plant pot": {"verify": true, "pattern": "(?<![{L}])(?:горш(?:ок|ка|ку|ком|ке|ки|ков|кам|ками|ках)|горшочк[{L}]*|кашпо|кадк(?:а|и|у|ой|е))(?![{L}])"},
+      "tree": {"verify": false, "pattern": "(?<![{L}])дерев(?:о|а|у|ом|е|ья|ьев|ьям|ьями|ьях)(?![{L}])"},
+      "electrical pole": {"verify": false, "pattern": "(?<![{L}])(?:столб(?:а|у|ом|е|ы|ов|ам|ами|ах)?|фонар(?:ь|я|ю|ем|е|и|ей))(?![{L}])"},
+      "guard rail": {"verify": false, "pattern": "(?<![{L}])(?:ограждени(?:е|я|ю|ем|и|й|ям|ями|ях)|отбойник(?:а|у|ом|е|и|ов)?|барьер(?:а|у|ом|е|ы|ов)?)(?![{L}])"},
+      "electrical box": {"verify": false, "pattern": "(?<![{L}])(?:электрощит[{L}]*|щит(?:ок|ка|ку|ком|ке)|электрическ(?:ий|ого|ому|им|ом)\\s+(?:шкаф|щит)[{L}]*)(?![{L}])"},
+      "bicycle rack": {"verify": false, "pattern": "(?<![{L}])(?:велопарковк[{L}]*|велосипедн(?:ая|ой|ую|ые|ых)\\s+(?:стойк|парковк)[{L}]*)(?![{L}])"}
+    }
+  },
+  "prefix": "На снимке: ",
+  "prefix_pattern": "^на (?:снимке|момент съемки)",
+  "unavailable": "Описание недоступно"
+}

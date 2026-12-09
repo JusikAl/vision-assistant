@@ -55,8 +55,11 @@ void main() {
       final question =
           VlmTask.describe.question + ObjectHint.questionSuffix(hints);
       expect(question.length, lessThanOrEqualTo(500));
-      expect(question, contains('Детектор препятствий на телефоне видит: '));
-      expect(question, contains('не должно противоречить'));
+      expect(
+        question,
+        contains('Детектор препятствий на телефоне уверенно видит: '),
+      );
+      expect(question, contains('только если сам видишь'));
     });
 
     test('describe sends the list in the question, reading does not', () async {

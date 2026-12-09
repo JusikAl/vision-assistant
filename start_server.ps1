@@ -59,12 +59,17 @@ $ollamaListeners = @(Get-NetTCPConnection -State Listen -LocalPort 11434 -ErrorA
 if (@($ollamaListeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1', '::1') }).Count -gt 0) {
     throw 'Ollama is exposed beyond loopback. Set OLLAMA_HOST=127.0.0.1:11434 and restart Ollama.'
 }
-try {
-    $tags = Invoke-RestMethod -Uri "$env:OLLAMA_BASE_URL/api/tags" -TimeoutSec 2
-    if (@($tags.models | Where-Object { $_.name -eq 'qwen3-vl:2b-instruct' }).Count -eq 0) {
-        Write-Warning 'qwen3-vl:2b-instruct is missing. Backend will start with vlm_available=false. No download performed.'
-    } else { Write-Output 'Ollama and qwen3-vl:2b-instruct are available.' }
-} catch { Write-Warning 'Ollama unavailable. Start the installed Ollama application. Backend will remain available.' }
+if ($env:VLM_ENGINE -eq 'ollama') {
+    try {
+        $tags = Invoke-RestMethod -Uri "$env:OLLAMA_BASE_URL/api/tags" -TimeoutSec 2
+        if (@($tags.models | Where-Object { $_.name -eq 'qwen3-vl:2b-instruct' }).Count -eq 0) {
+            Write-Warning 'qwen3-vl:2b-instruct is missing. Backend will start with vlm_available=false. No download performed.'
+        } else { Write-Output 'Ollama and qwen3-vl:2b-instruct are available.' }
+    } catch { Write-Warning 'Ollama unavailable. Start the installed Ollama application. Backend will remain available.' }
+} else {
+    # backend/llama_runner.py starts llama-server from Ollama's files; Ollama itself need not run.
+    Write-Output 'VLM: the backend starts llama-server from the Ollama install (log: backend/llama-server.log). Set VLM_ENGINE=ollama to use Ollama itself.'
+}
 
 if ($ConfigureFirewall) {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()

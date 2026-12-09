@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:navisense/services/safety_service.dart';
 import 'package:navisense/services/yolo_postprocessor.dart';
 import 'package:navisense/services/yolo_preprocessor.dart';
 
@@ -104,21 +105,23 @@ void main() {
     expect((result.single['bbox'] as List).first, 0);
     expect(decisions.any((d) => d['reason'] == 'SUBPIXEL_BOX'), isTrue);
   });
-  test('YOLO floor is strictly greater than .25 and Safety cutoff is a separate stage', () {
+  test('YOLO floor is strictly greater than .10 and Safety cutoff is a separate stage', () {
+    // The decoder keeps every box above 0.10 (decode.confidence in
+    // assets/config/safety_thresholds.json); the per-class warning
+    // threshold is applied later, in SafetyService.
     final output = Float32List(29 * 2100);
-    put(output, 0, 3, .25);
+    put(output, 0, 3, .09);
     expect(
       YoloPostprocessor.decodeFromFloat32(output, [1, 29, 2100], geometry),
       isEmpty,
     );
-    put(output, 0, 3, .45);
-    expect(
-      YoloPostprocessor.decodeFromFloat32(output, [
-        1,
-        29,
-        2100,
-      ], geometry).single['class_name'],
-      'Person',
-    );
+    put(output, 0, 3, .12);
+    final kept = YoloPostprocessor.decodeFromFloat32(output, [
+      1,
+      29,
+      2100,
+    ], geometry).single;
+    expect(kept['class_name'], 'Person');
+    expect(SafetyService.minConfidence('Person'), greaterThan(.12));
   });
 }
