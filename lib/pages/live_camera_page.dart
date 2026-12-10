@@ -642,9 +642,7 @@ class _DeveloperSettings extends StatelessWidget {
       tilePadding: EdgeInsets.zero,
       leading: const Icon(Icons.developer_mode),
       title: const Text('Для разработчика'),
-      subtitle: Text(
-        c.geoAdaptive ? 'Порог: геоадаптивный' : 'Порог: единый',
-      ),
+      subtitle: Text(c.geoAdaptive ? 'Порог: геоадаптивный' : 'Порог: единый'),
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

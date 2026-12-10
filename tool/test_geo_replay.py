@@ -117,10 +117,11 @@ def test_cli_scores_both_modes_from_an_app_log(tmp_path, capsys):
     out = tmp_path / "out"
     assert replay.main(["--app-log", str(path), "--events", str(events), "--out", str(out)]) == 0
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
-    uniform, geo = summary["total"]["uniform"], summary["total"]["geo"]
-    assert uniform["events"] == geo["events"] == 2
+    uniform, geo = summary["total"]["uniform"], summary["total"]["geo-threshold"]
+    confirm = summary["total"]["geo-confirm"]
+    assert uniform["events"] == geo["events"] == confirm["events"] == 2
     assert geo["by_zone"] and "roadway" in geo["by_zone"]
-    geo_warnings = (out / "geo-test.geo.warnings.jsonl").read_text(encoding="utf-8").splitlines()
+    geo_warnings = (out / "geo-test.geo-threshold.warnings.jsonl").read_text(encoding="utf-8").splitlines()
     uniform_warnings = (out / "geo-test.uniform.warnings.jsonl").read_text(encoding="utf-8").splitlines()
     # The truck is mostly between its uniform (0.20) and roadway (0.10)
     # thresholds: the geo mode warns about it no later than the uniform one.
@@ -129,6 +130,8 @@ def test_cli_scores_both_modes_from_an_app_log(tmp_path, capsys):
         return min((json.loads(w)["t_s"] for w in lines if "truck" in json.loads(w)["classes"]), default=1e9)
 
     assert first_truck(geo_warnings) < first_truck(uniform_warnings)
+    confirm_warnings = (out / "geo-test.geo-confirm.warnings.jsonl").read_text(encoding="utf-8").splitlines()
+    assert first_truck(confirm_warnings) <= first_truck(uniform_warnings)
     assert "by zone" in capsys.readouterr().out
 
 

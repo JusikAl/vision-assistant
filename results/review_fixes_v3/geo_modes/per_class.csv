@@ -1,0 +1,86 @@
+mode,zone,class,objects_warned,new_objects,lost_objects,earlier,gain_earlier_median_s,single_frame,single_frame_checked
+A,-,bench,1,0,0,0,,0,1
+A,-,bus,2,0,0,0,,1,2
+A,-,car,10,0,0,0,,4,9
+A,-,chair,3,0,0,0,,2,3
+A,-,dustbin,1,0,0,0,,0,1
+A,-,electrical box,2,0,0,0,,0,2
+A,-,manhole,2,0,0,0,,0,2
+A,-,person,37,0,0,0,,17,37
+A,-,stairs,12,0,0,0,,4,10
+B,roadway,bench,1,0,0,0,,0,1
+B,roadway,bus,3,1,0,1,0.262,2,3
+B,roadway,car,10,0,0,0,,4,9
+B,roadway,chair,3,0,0,0,,2,3
+B,roadway,dustbin,1,0,0,0,,0,1
+B,roadway,electrical box,2,0,0,0,,0,2
+B,roadway,manhole,2,0,0,0,,0,2
+B,roadway,person,37,0,0,0,,17,37
+B,roadway,stairs,12,0,0,0,,4,10
+C,roadway,bench,1,0,0,0,,0,1
+C,roadway,bus,5,3,0,2,0.507,3,5
+C,roadway,car,46,36,0,10,0.617,30,38
+C,roadway,chair,3,0,0,0,,2,3
+C,roadway,dustbin,1,0,0,0,,0,1
+C,roadway,electrical box,2,0,0,0,,0,2
+C,roadway,manhole,2,0,0,0,,0,2
+C,roadway,person,37,0,0,0,,17,37
+C,roadway,stairs,12,0,0,0,,4,10
+C,roadway,truck,1,1,0,0,,1,1
+B,crossing,bench,1,0,0,0,,0,1
+B,crossing,bus,3,1,0,1,0.262,2,3
+B,crossing,car,10,0,0,0,,4,9
+B,crossing,chair,3,0,0,0,,2,3
+B,crossing,dustbin,1,0,0,0,,0,1
+B,crossing,electrical box,2,0,0,0,,0,2
+B,crossing,manhole,2,0,0,0,,0,2
+B,crossing,person,40,4,0,6,0.719,19,40
+B,crossing,stairs,12,0,0,0,,4,10
+C,crossing,bench,1,0,0,0,,0,1
+C,crossing,bus,5,3,0,2,0.507,3,5
+C,crossing,car,46,36,0,10,0.617,30,38
+C,crossing,chair,3,0,0,0,,2,3
+C,crossing,dustbin,1,0,0,0,,0,1
+C,crossing,electrical box,2,0,0,0,,0,2
+C,crossing,manhole,2,0,0,0,,0,2
+C,crossing,person,67,30,0,37,0.351,33,67
+C,crossing,stairs,12,0,0,0,,4,10
+C,crossing,truck,1,1,0,0,,1,1
+B,stop,bench,1,0,0,0,,0,1
+B,stop,bus,3,1,0,1,0.262,2,3
+B,stop,car,10,0,0,0,,4,9
+B,stop,chair,3,0,0,0,,2,3
+B,stop,dustbin,1,0,0,0,,0,1
+B,stop,electrical box,2,0,0,0,,0,2
+B,stop,manhole,2,0,0,0,,0,2
+B,stop,person,40,4,0,6,0.719,19,40
+B,stop,stairs,12,0,0,0,,4,10
+C,stop,bench,1,0,0,0,,0,1
+C,stop,bus,5,3,0,2,0.507,3,5
+C,stop,car,46,36,0,10,0.617,30,38
+C,stop,chair,3,0,0,0,,2,3
+C,stop,dustbin,1,0,0,0,,0,1
+C,stop,electrical box,2,0,0,0,,0,2
+C,stop,manhole,2,0,0,0,,0,2
+C,stop,person,67,30,0,37,0.351,33,67
+C,stop,stairs,12,0,0,0,,4,10
+C,stop,truck,1,1,0,0,,1,1
+B,entrance,bench,1,0,0,0,,0,1
+B,entrance,bus,2,0,0,0,,1,2
+B,entrance,car,10,0,0,0,,4,9
+B,entrance,chair,3,0,0,0,,2,3
+B,entrance,dustbin,1,0,0,0,,0,1
+B,entrance,electrical box,2,0,0,0,,0,2
+B,entrance,manhole,2,0,0,0,,0,2
+B,entrance,person,37,0,0,0,,17,37
+B,entrance,stairs,12,0,0,0,,4,10
+C,entrance,bench,1,0,0,0,,0,1
+C,entrance,bus,2,0,0,0,,1,2
+C,entrance,car,10,0,0,0,,4,9
+C,entrance,chair,3,0,0,0,,2,3
+C,entrance,dustbin,1,0,0,0,,0,1
+C,entrance,electrical box,2,0,0,0,,0,2
+C,entrance,guard rail,2,2,0,0,,1,1
+C,entrance,manhole,2,0,0,0,,0,2
+C,entrance,person,37,0,0,0,,17,37
+C,entrance,stairs,22,10,0,12,0.344,13,22

@@ -1,0 +1,57 @@
+{
+  "model": "Depth Anything V2 Metric Indoor-Small",
+  "estimate": "eroded_p25",
+  "sets": {
+    "nyu_v2/indoor": {
+      "objects": 3507,
+      "mae_m": 0.496,
+      "abs_rel": 0.18,
+      "spearman": 0.804,
+      "pairs_within": "one image",
+      "pair_accuracy": {
+        "pairs": 9457,
+        "groups": 637,
+        "accuracy": 0.8655
+      },
+      "pair_accuracy_ge_0_5m": {
+        "pairs": 6027,
+        "groups": 637,
+        "accuracy": 0.9252
+      }
+    },
+    "diode/indoor": {
+      "objects": 35,
+      "mae_m": 0.56,
+      "abs_rel": 0.259,
+      "spearman": 0.644,
+      "pairs_within": "one image",
+      "pair_accuracy": {
+        "pairs": 9,
+        "groups": 7,
+        "accuracy": 1.0
+      },
+      "pair_accuracy_ge_0_5m": {
+        "pairs": 3,
+        "groups": 7,
+        "accuracy": 1.0
+      }
+    },
+    "own_phone_tape/indoor": {
+      "objects": 150,
+      "mae_m": 0.477,
+      "abs_rel": 0.618,
+      "spearman": 0.799,
+      "pairs_within": "frames of one scene",
+      "pair_accuracy": {
+        "pairs": 7499,
+        "groups": 1,
+        "accuracy": 0.8984
+      },
+      "pair_accuracy_ge_0_5m": {
+        "pairs": 2450,
+        "groups": 1,
+        "accuracy": 1.0
+      }
+    }
+  }
+}

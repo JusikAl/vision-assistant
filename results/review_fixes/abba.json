@@ -1,0 +1,63 @@
+{
+  "windows": [
+    {
+      "phase": "performance-1-baseline",
+      "window_ms": 20013,
+      "results": 66,
+      "results_per_second": 3.3,
+      "camera_p50_ms": 249.095,
+      "camera_p95_ms": 514.864,
+      "vlm_active": false,
+      "requests_attempted": 0
+    },
+    {
+      "phase": "performance-2-vlm",
+      "window_ms": 20019,
+      "results": 69,
+      "results_per_second": 3.45,
+      "camera_p50_ms": 236.15,
+      "camera_p95_ms": 411.787,
+      "vlm_active": true,
+      "requests_attempted": 1
+    },
+    {
+      "phase": "performance-3-vlm",
+      "window_ms": 20000,
+      "results": 68,
+      "results_per_second": 3.4,
+      "camera_p50_ms": 234.493,
+      "camera_p95_ms": 459.595,
+      "vlm_active": true,
+      "requests_attempted": 1
+    },
+    {
+      "phase": "performance-4-baseline",
+      "window_ms": 20003,
+      "results": 84,
+      "results_per_second": 4.2,
+      "camera_p50_ms": 201.535,
+      "camera_p95_ms": 265.656,
+      "vlm_active": false,
+      "requests_attempted": 0
+    }
+  ],
+  "baseline_mean": 3.75,
+  "vlm_mean": 3.425,
+  "difference": -0.325,
+  "difference_pct": -8.7,
+  "baseline_spread": 0.9,
+  "vlm_spread": 0.05,
+  "baseline_ci95_df1": [
+    -1.97,
+    9.47
+  ],
+  "vlm_ci95_df1": [
+    3.11,
+    3.74
+  ],
+  "difference_ci95_df1": [
+    -6.05,
+    5.4
+  ],
+  "conclusion": "two windows per condition; the baseline windows differ by more than the effect, so the drop is not distinguishable from window-to-window variation"
+}
