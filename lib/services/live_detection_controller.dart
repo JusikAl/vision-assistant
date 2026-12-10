@@ -343,7 +343,12 @@ class LiveDetectionController extends ChangeNotifier {
         final log = await GeoExperimentLog.open();
         _expLog = log;
         experimentLogPath = log.file.path;
-        log.session(mode: _thresholdMode, source: _modeName);
+        log.session(
+          mode: _thresholdMode,
+          source: _modeName,
+          // The replay tool needs it: brief mode groups vehicle/obstacle keys.
+          extra: {'detail': _safetyTts.warningDetail.name},
+        );
         diagnosticLog('GEO LOG ${log.file.path}');
       } catch (error) {
         debugPrint('GEO LOG unavailable: $error');

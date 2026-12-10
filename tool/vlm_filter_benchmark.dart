@@ -3,10 +3,14 @@
 // assets. Answers come from the collected responses when pushed, otherwise
 // from a few built-in samples.
 //
-//   adb push experiments/vlm_filter/responses.jsonl /sdcard/Android/data/kz.navisense.app/files/geo-experiment/vlm_filter/
+//   adb push results/review_fixes/vlm_filter/responses.jsonl /sdcard/Android/data/kz.navisense.app/files/geo-experiment/vlm_filter/
 //   flutter run --profile -d <device> -t tool/vlm_filter_benchmark.dart
-//   adb pull /sdcard/Android/data/kz.navisense.app/files/geo-experiment/vlm_filter/phone_latency.json experiments/vlm_filter/
+//   adb pull /sdcard/Android/data/kz.navisense.app/files/geo-experiment/vlm_filter/phone_latency.json results/review_fixes/vlm_filter/
 //
+// Besides the whole-answer figure it times the streaming path of the app
+// (VlmService: clean() per finished sentence with the frame's detector
+// evidence, spoken() for the first one): per sentence and per answer (sum of
+// its sentences), median of the repeats, then median and p90 over the set.
 // The JSON is read by `python tool/vlm_filter_eval.py score --phone-latency`.
 import 'dart:async';
 import 'dart:convert';
@@ -84,17 +88,25 @@ Future<void> _run() async {
     final responses = File('${dir.path}/responses.jsonl');
     var source = 'built-in samples';
     var answers = _samples;
+    var evidence = List<Set<String>?>.filled(_samples.length, null);
     if (responses.existsSync()) {
       final served = <String>[];
+      final servedEvidence = <Set<String>?>[];
       for (final line in await responses.readAsLines()) {
         if (line.trim().isEmpty) continue;
         try {
-          final text = (jsonDecode(line) as Map<String, dynamic>)['served'];
-          if (text is String && text.isNotEmpty) served.add(text);
+          final record = jsonDecode(line) as Map<String, dynamic>;
+          final text = record['served'];
+          if (text is String && text.isNotEmpty) {
+            served.add(text);
+            final e = record['evidence'];
+            servedEvidence.add(e is List ? {for (final c in e) '$c'} : null);
+          }
         } catch (_) {}
       }
       if (served.isNotEmpty) {
         answers = served;
+        evidence = servedEvidence;
         source = 'responses.jsonl';
       }
     }
@@ -125,6 +137,48 @@ Future<void> _run() async {
       await Future<void>.delayed(Duration.zero); // keep the UI responsive
     }
     timings.sort();
+    // Streaming path: one clean() per sentence, as VlmService does.
+    final perSentence = <double>[], perAnswer = <double>[];
+    for (var a = 0; a < answers.length; a++) {
+      final parts = VlmAnswerFilter.sentences(answers[a]);
+      final runs = [for (final _ in parts) <double>[]];
+      final totals = <double>[];
+      for (var i = 0; i < _repeat; i++) {
+        var total = 0.0;
+        for (var k = 0; k < parts.length; k++) {
+          watch
+            ..reset()
+            ..start();
+          final filtered = VlmAnswerFilter.clean(
+            parts[k],
+            task,
+            rules,
+            evidence[a],
+          );
+          if (k == 0 && filtered.text != null) {
+            VlmAnswerFilter.spoken(filtered, task, rules);
+          }
+          watch.stop();
+          final ms = watch.elapsedMicroseconds / 1000;
+          runs[k].add(ms);
+          total += ms;
+        }
+        totals.add(total);
+      }
+      for (final r in runs) {
+        perSentence.add(_percentile(r..sort(), 0.5));
+      }
+      perAnswer.add(_percentile(totals..sort(), 0.5));
+      if (a % 10 == 0) await Future<void>.delayed(Duration.zero);
+    }
+    perSentence.sort();
+    perAnswer.sort();
+    Map<String, Object?> summary(List<double> v) => {
+      'n': v.length,
+      'median': _r(_percentile(v, 0.5)),
+      'p90': _r(_percentile(v, 0.9)),
+      'max': v.isEmpty ? null : _r(v.last),
+    };
     const meta = MethodChannel('navigation/beta');
     Map<Object?, Object?> device = const {};
     try {
@@ -144,6 +198,8 @@ Future<void> _run() async {
       'median_ms': _r(_percentile(timings, 0.5)),
       'p95_ms': _r(_percentile(timings, 0.95)),
       'max_ms': _r(timings.last),
+      'streaming_per_sentence_ms': summary(perSentence),
+      'streaming_per_answer_ms': summary(perAnswer),
       'build': kReleaseMode
           ? 'release'
           : kProfileMode

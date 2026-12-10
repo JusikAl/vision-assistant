@@ -11,7 +11,11 @@ Block 4.2 of the SIST2027 plan. Per clip:
   * safety loop: tool/safety_loop.py, a frame-exact port of SafetyService and
     SmartSceneAnalyzer (checked against Dart by tool/test_safety_loop.py),
     plus the speech queue and cooldowns;
-  * the same detections and zones go through "uniform" and "geo" modes.
+  * the same detections and zones go through "uniform" and "geo" modes; for
+    "geo" both strategies of the config flag geo.strategy can be compared in
+    one run: geo-threshold (lower tau near danger) and geo-confirm (one-frame
+    confirmation of dangerous classes in dangerous zones). Plain "geo" uses
+    the strategy written in the config file, as the app does.
 
 Events CSV (seconds from the clip start; class = app class, e.g. person, car):
     start_s,end_s,class,note
@@ -309,8 +313,25 @@ def _video_frames(video, model, fps, start_ms, frame_age_ms, rotate, threads, da
 
 # ---------------------------------------------------------------- replay and scoring
 
-def replay(frames: list[Frame], zone_of, mode: str, config: dict, speech_cps: float) -> dict:
-    loop, speech = SafetyLoop(config), SpeechModel(config, chars_per_second=speech_cps)
+REPLAY_MODES = ("uniform", "geo", "geo-threshold", "geo-confirm")
+
+
+def mode_config(mode: str, config: dict) -> tuple[str, dict]:
+    """Replay mode -> (safety loop mode, config with geo.strategy set)."""
+    if mode not in REPLAY_MODES:
+        raise ValueError(f"mode must be one of {REPLAY_MODES}")
+    if mode.startswith("geo-"):
+        return "geo", safety_config.with_strategy(config, mode[len("geo-"):])
+    return mode, config
+
+
+def replay(frames: list[Frame], zone_of, mode: str, config: dict, speech_cps: float,
+           detail: str = "detailed", track_offset: int = 0) -> dict:
+    mode, config = mode_config(mode, config)
+    loop, speech = SafetyLoop(config, detail=detail), SpeechModel(config, chars_per_second=speech_cps)
+    # The app numbers tracks from its start, not from the log's: a log that
+    # began while the service was running starts at a higher id.
+    loop.next_track_id = track_offset
     per_frame = []
     for frame in frames:
         zone = zone_of(frame)
@@ -318,7 +339,13 @@ def replay(frames: list[Frame], zone_of, mode: str, config: dict, speech_cps: fl
                                zone=zone, mode=mode, frame_seq=frame.seq)
         speech.on_frame(alerts, frame.loop_us)
         per_frame.append({"seq": frame.seq, "t_ms": frame.t_ms, "zone": zone,
-                          "alerts": [{"key": a.key, "priority": a.priority} for a in alerts]})
+                          "alerts": [{"key": a.key, "priority": a.priority} for a in alerts],
+                          "evidence_tracks": [[e["track"] for e in a.evidence] for a in alerts],
+                          # Track id -> camera time (loop clock, us) of its first frame.
+                          "tracks": {t.id: t.first_camera_at for t in loop.tracks},
+                          # Tracks with a box above their threshold in this frame: id -> [class, x1, y1, x2, y2].
+                          "seen": {t.id: [t.name, t.box.x1, t.box.y1, t.box.x2, t.box.y2]
+                                   for t in loop.tracks if t.last_seen == frame.loop_us}})
     if frames:
         speech.advance(frames[-1].loop_us + 10_000 * MS)
     # Speech times back on the wall clock of the clip.
@@ -397,12 +424,36 @@ def by_zone(result: dict, minutes: dict[str, float], zone_at, start_ms: float) -
 
 # ---------------------------------------------------------------- parity with the app log
 
+def track_offset(frames: list[Frame], result: dict) -> int:
+    """App track id minus replay track id on the first alert both have."""
+    for frame, replayed in zip(frames, result["frames"]):
+        app = [[e.get("track") for e in a.get("evidence") or []] for a in (frame.logged or {}).get("alerts", [])]
+        for mine, theirs in zip(replayed["evidence_tracks"], app):
+            if mine and theirs and theirs[0] is not None:
+                return theirs[0] - mine[0]
+    return 0
+
+
+def log_detail(records: list[dict]) -> str:
+    """Warning detail of an app log: the session record (logged since
+    2026-12-10), else inferred from brief-mode keys (vehicle:..., obstacle:...)."""
+    session = next((r for r in records if r.get("type") == "session"), {})
+    if session.get("detail") in ("detailed", "brief"):
+        return session["detail"]
+    keys = [a.get("key", "") for r in records if r.get("type") == "frame" for a in r.get("alerts") or []]
+    return "brief" if any(k.split(":")[0] in ("vehicle", "obstacle") for k in keys) else "detailed"
+
+
 def parity(frames: list[Frame], records: list[dict], config: dict, zones: ZoneTimeline, speech_cps: float) -> dict:
     """Replays the app's own detections with the app's own zone per frame and
     compares the alerts frame by frame, the zone estimate, and the speech."""
     mode = next((r.get("mode") for r in records if r.get("type") == "session"), None) or "uniform"
+    detail = log_detail(records)
     logged_zone = {f.seq: (f.logged or {}).get("zone", "other") for f in frames}
-    result = replay(frames, lambda f: logged_zone[f.seq], mode, config, speech_cps)
+    result = replay(frames, lambda f: logged_zone[f.seq], mode, config, speech_cps, detail)
+    offset = track_offset(frames, result)
+    if offset:
+        result = replay(frames, lambda f: logged_zone[f.seq], mode, config, speech_cps, detail, offset)
     same_alerts = same_zone = 0
     mismatches = []
     for frame, replayed in zip(frames, result["frames"]):
@@ -422,7 +473,7 @@ def parity(frames: list[Frame], records: list[dict], config: dict, zones: ZoneTi
                 matched += 1
                 break
     n = len(frames)
-    return {"mode": mode, "frames": n,
+    return {"mode": mode, "detail": detail, "track_offset": offset, "frames": n,
             "alerts_identical": same_alerts, "alerts_identical_rate": round(same_alerts / n, 4) if n else None,
             "zone_agreement_rate": round(same_zone / n, 4) if n else None,
             "speech_app": len(app_speech), "speech_replay": len(result["warnings"]), "speech_matched": matched,
@@ -517,11 +568,11 @@ def print_table(total: dict) -> None:
     def pct(v):
         return "   -" if v is None else f"{v * 100:5.1f}%"
 
-    print(f"{'mode':8} {'events':>6} {'missed':>6} {'miss':>6} {'false':>5} {'min':>6} {'false/min':>9} {'1st, s':>7}")
+    print(f"{'mode':13} {'events':>6} {'missed':>6} {'miss':>6} {'false':>5} {'min':>6} {'false/min':>9} {'1st, s':>7}")
     for mode, t in total.items():
         first = "-" if t["first_warning_s_median"] is None else f"{t['first_warning_s_median']:.2f}"
         fpm = "-" if t["false_per_min"] is None else f"{t['false_per_min']:.2f}"
-        print(f"{mode:8} {t['events']:6} {t['missed']:6} {pct(t['miss_rate']):>6} {t['false_warnings']:5} "
+        print(f"{mode:13} {t['events']:6} {t['missed']:6} {pct(t['miss_rate']):>6} {t['false_warnings']:5} "
               f"{t['minutes']:6.2f} {fpm:>9} {first:>7}")
     print("\nby zone (events missed / false per minute):")
     zones = sorted({z for t in total.values() for z in t["by_zone"]}, key=safety_config.ZONES.index)
@@ -547,7 +598,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", help="clip name (default: the video or log file name)")
     parser.add_argument("--manifest", type=Path, help="JSON list of clips")
     parser.add_argument("--from-app-log", type=Path, help="parity: replay the app's logged detections")
-    parser.add_argument("--modes", nargs="+", default=["uniform", "geo"], choices=safety_config.MODES)
+    parser.add_argument("--modes", nargs="+", default=["uniform", "geo-threshold", "geo-confirm"],
+                        choices=REPLAY_MODES)
     parser.add_argument("--model", type=Path, default=ROOT / "assets/models/yolo11n_rod.tflite")
     parser.add_argument("--fps", type=float, help="frames per second (default: the app's rate from its log)")
     parser.add_argument("--frame-age-ms", type=float, help="camera-to-result time (default: from the app log)")

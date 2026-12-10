@@ -21,10 +21,12 @@ def test_fixture_uses_the_current_thresholds():
     assert FIXTURE["config_sha_classes"] == safety_config.load_config()["classes"]
 
 
-@pytest.mark.parametrize("run", FIXTURE["runs"], ids=lambda r: f"{r['mode']}-{r['detail']}")
+@pytest.mark.parametrize("run", FIXTURE["runs"],
+                         ids=lambda r: f"{r['mode']}-{r['detail']}-{r.get('strategy', 'threshold')}")
 def test_port_matches_dart_frame_by_frame(run):
     width, height = FIXTURE["image"]
-    loop = SafetyLoop(detail=run["detail"])
+    config = safety_config.with_strategy(safety_config.load_config(), run.get("strategy", "threshold"))
+    loop = SafetyLoop(config=config, detail=run["detail"])
     for frame, expected in zip(FIXTURE["frames"], run["alerts"], strict=True):
         alerts = loop.evaluate(frame["detections"], width, height, frame["t_us"], frame["frame_age_ms"],
                                zone=frame["zone"], mode=run["mode"], frame_seq=frame["seq"])
@@ -57,3 +59,29 @@ def test_speech_respects_cooldown_priority_and_interruption():
     again = t + 31_000 * MS
     speech.on_frame([alert("person:left", 1, again)], again)
     assert [s["key"] for s in speech.spoken].count("person:left") == 2
+
+
+def test_strategy_flag_switches_threshold_and_confirmation():
+    config = safety_config.load_config()
+    threshold = safety_config.with_strategy(config, "threshold")
+    confirm = safety_config.with_strategy(config, "confirm")
+    # threshold: bus near a road drops by only 0.05 (0.15 -> decode floor 0.10), car not at all.
+    assert safety_config.class_threshold(threshold, "bus", zone="roadway", mode="geo") == 0.1
+    assert safety_config.effective_delta(threshold, "bus", "roadway") == 0.05
+    assert safety_config.class_threshold(threshold, "car", zone="roadway", mode="geo") == 0.1
+    assert safety_config.effective_delta(threshold, "car", "roadway") == 0.0
+    assert safety_config.effective_delta(threshold, "electrical pole", "entrance") == 0.1
+    # confirm: tau unchanged, the pair is confirmed early instead.
+    assert safety_config.class_threshold(confirm, "bus", zone="roadway", mode="geo") == 0.15
+    assert safety_config.fast_confirm(confirm, "car", zone="roadway", mode="geo")
+    assert not safety_config.fast_confirm(confirm, "car", zone="other", mode="geo")
+    assert not safety_config.fast_confirm(confirm, "car", zone="roadway", mode="uniform")
+    assert not safety_config.fast_confirm(threshold, "car", zone="roadway", mode="geo")
+
+
+def test_confirm_strategy_warns_on_the_first_frame_in_a_dangerous_zone():
+    config = safety_config.with_strategy(safety_config.load_config(), "confirm")
+    car = [{"class_name": "Car", "confidence": 0.5, "bbox": [220, 100, 420, 300]}]
+    near_road = SafetyLoop(config=config).evaluate(car, 640, 480, 1_000_000, zone="roadway", mode="geo")
+    elsewhere = SafetyLoop(config=config).evaluate(car, 640, 480, 1_000_000, zone="other", mode="geo")
+    assert [a.key for a in near_road] == ["car:center"] and elsewhere == []

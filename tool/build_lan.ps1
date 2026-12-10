@@ -1,11 +1,15 @@
-param([string]$Destination = 'release/lan')
+# -CloudUrl https://.../ : website address for map zones, cloud description and routes
+# (NAVI_CLOUD_URL; https only). Without it the geo-context mode gets no map data.
+param([string]$Destination = 'release/lan', [string]$CloudUrl = '')
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
 try {
 $ErrorActionPreference = 'Continue' # Native tools also write informational messages to stderr.
+if ($CloudUrl -and -not $CloudUrl.StartsWith('https://')) { throw 'CloudUrl must start with https://' }
+$cloudDefine = if ($CloudUrl) { @("--dart-define=NAVI_CLOUD_URL=$CloudUrl") } else { @() }
 & flutter build apk --release --target-platform android-arm64 -t lib/main.dart `
     --dart-define=OFFLINE_ONLY=false --dart-define=SERVER_DETECTION=false `
-    --dart-define=OWW_ENABLED=true --dart-define=OWW_ACTIONS_ENABLED=true
+    --dart-define=OWW_ENABLED=true --dart-define=OWW_ACTIONS_ENABLED=true @cloudDefine
 $buildExit = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 if ($buildExit -ne 0) { throw 'LAN release build failed.' }

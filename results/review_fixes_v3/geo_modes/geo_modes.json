@@ -1,0 +1,302 @@
+{
+  "speed_m_s": 1.4,
+  "zones": "forced, one zone for the whole log",
+  "matching": "shared detection (same frame, class and box), fallback IoU >= 0.5",
+  "logs": [
+    {
+      "log": "experiments\\field\\2026-12-09\\geo-20261209-084558Z.jsonl",
+      "recorded_mode": "geo",
+      "recorded_strategy": "threshold (no flag yet)",
+      "detail": "brief",
+      "parity_alerts_identical": "172/172",
+      "parity_speech_matched": "23/24",
+      "frames": 172,
+      "duration_s": 79.1,
+      "zone_used": {
+        "other": 172
+      },
+      "logged_reason": {
+        "other:noData": 113,
+        "other:gpsStale": 58,
+        "other:noGps": 1
+      },
+      "map_requests": {
+        "Bad state: cloud key not configured": 11
+      },
+      "map_features_max": 0
+    },
+    {
+      "log": "experiments\\field\\2026-12-10\\geo-20261210-113428Z.jsonl",
+      "recorded_mode": "geo",
+      "recorded_strategy": "threshold (no flag yet)",
+      "detail": "brief",
+      "parity_alerts_identical": "82/82",
+      "parity_speech_matched": "8/9",
+      "frames": 82,
+      "duration_s": 84.6,
+      "zone_used": {
+        "other": 82
+      },
+      "logged_reason": {
+        "other:noData": 81,
+        "other:noGps": 1
+      },
+      "map_requests": {
+        "Bad state: cloud key not configured": 17
+      },
+      "map_features_max": 0
+    },
+    {
+      "log": "experiments\\field\\2026-12-10\\geo-20261210-113600Z.jsonl",
+      "recorded_mode": "geo",
+      "recorded_strategy": "threshold (no flag yet)",
+      "detail": "brief",
+      "parity_alerts_identical": "349/349",
+      "parity_speech_matched": "25/26",
+      "frames": 349,
+      "duration_s": 159.0,
+      "zone_used": {
+        "other": 349
+      },
+      "logged_reason": {
+        "other:noData": 348,
+        "other:noGps": 1
+      },
+      "map_requests": {
+        "Bad state: cloud key not configured": 31
+      },
+      "map_features_max": 0
+    }
+  ],
+  "modes": [
+    {
+      "mode": "A",
+      "zone": "-",
+      "objects_warned": 70,
+      "spoken_model": 60,
+      "single_frame": 28,
+      "single_frame_checked": 67,
+      "single_frame_share": 0.4179,
+      "spoken_app": 59,
+      "delay_first_frame_to_alert": {
+        "n": 70,
+        "median_s": 0.786,
+        "p90_s": 2.009,
+        "median_m": 1.1,
+        "p90_m": 2.81
+      }
+    },
+    {
+      "mode": "B",
+      "zone": "roadway",
+      "objects_warned": 71,
+      "spoken_model": 62,
+      "matched": 70,
+      "earlier": 1,
+      "new_objects": 1,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.0,
+        "p90_s": 0.0,
+        "median_m": 0.0,
+        "p90_m": 0.0
+      },
+      "gain_earlier_only": {
+        "n": 1,
+        "median_s": 0.262,
+        "p90_s": 0.262,
+        "median_m": 0.37,
+        "p90_m": 0.37
+      },
+      "single_frame": 29,
+      "single_frame_checked": 68,
+      "single_frame_share": 0.4265
+    },
+    {
+      "mode": "C",
+      "zone": "roadway",
+      "objects_warned": 110,
+      "spoken_model": 74,
+      "matched": 70,
+      "earlier": 12,
+      "new_objects": 40,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.0,
+        "p90_s": 0.285,
+        "median_m": 0.0,
+        "p90_m": 0.4
+      },
+      "gain_earlier_only": {
+        "n": 12,
+        "median_s": 0.617,
+        "p90_s": 1.4,
+        "median_m": 0.86,
+        "p90_m": 1.96
+      },
+      "single_frame": 57,
+      "single_frame_checked": 100,
+      "single_frame_share": 0.57
+    },
+    {
+      "mode": "B",
+      "zone": "crossing",
+      "objects_warned": 74,
+      "spoken_model": 59,
+      "matched": 70,
+      "earlier": 7,
+      "new_objects": 5,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.0,
+        "p90_s": 0.0,
+        "median_m": 0.0,
+        "p90_m": 0.0
+      },
+      "gain_earlier_only": {
+        "n": 7,
+        "median_s": 0.652,
+        "p90_s": 1.902,
+        "median_m": 0.91,
+        "p90_m": 2.66
+      },
+      "single_frame": 31,
+      "single_frame_checked": 71,
+      "single_frame_share": 0.4366
+    },
+    {
+      "mode": "C",
+      "zone": "crossing",
+      "objects_warned": 140,
+      "spoken_model": 77,
+      "matched": 70,
+      "earlier": 49,
+      "new_objects": 70,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.277,
+        "p90_s": 0.786,
+        "median_m": 0.39,
+        "p90_m": 1.1
+      },
+      "gain_earlier_only": {
+        "n": 49,
+        "median_s": 0.364,
+        "p90_s": 1.122,
+        "median_m": 0.51,
+        "p90_m": 1.57
+      },
+      "single_frame": 73,
+      "single_frame_checked": 130,
+      "single_frame_share": 0.5615
+    },
+    {
+      "mode": "B",
+      "zone": "stop",
+      "objects_warned": 74,
+      "spoken_model": 59,
+      "matched": 70,
+      "earlier": 7,
+      "new_objects": 5,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.0,
+        "p90_s": 0.0,
+        "median_m": 0.0,
+        "p90_m": 0.0
+      },
+      "gain_earlier_only": {
+        "n": 7,
+        "median_s": 0.652,
+        "p90_s": 1.902,
+        "median_m": 0.91,
+        "p90_m": 2.66
+      },
+      "single_frame": 31,
+      "single_frame_checked": 71,
+      "single_frame_share": 0.4366
+    },
+    {
+      "mode": "C",
+      "zone": "stop",
+      "objects_warned": 140,
+      "spoken_model": 77,
+      "matched": 70,
+      "earlier": 49,
+      "new_objects": 70,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.277,
+        "p90_s": 0.786,
+        "median_m": 0.39,
+        "p90_m": 1.1
+      },
+      "gain_earlier_only": {
+        "n": 49,
+        "median_s": 0.364,
+        "p90_s": 1.122,
+        "median_m": 0.51,
+        "p90_m": 1.57
+      },
+      "single_frame": 73,
+      "single_frame_checked": 130,
+      "single_frame_share": 0.5615
+    },
+    {
+      "mode": "B",
+      "zone": "entrance",
+      "objects_warned": 70,
+      "spoken_model": 60,
+      "matched": 70,
+      "earlier": 0,
+      "new_objects": 0,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.0,
+        "p90_s": 0.0,
+        "median_m": 0.0,
+        "p90_m": 0.0
+      },
+      "gain_earlier_only": {
+        "n": 0
+      },
+      "single_frame": 28,
+      "single_frame_checked": 67,
+      "single_frame_share": 0.4179
+    },
+    {
+      "mode": "C",
+      "zone": "entrance",
+      "objects_warned": 82,
+      "spoken_model": 67,
+      "matched": 70,
+      "earlier": 12,
+      "new_objects": 12,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 70,
+        "median_s": 0.0,
+        "p90_s": 0.304,
+        "median_m": 0.0,
+        "p90_m": 0.43
+      },
+      "gain_earlier_only": {
+        "n": 12,
+        "median_s": 0.344,
+        "p90_s": 1.418,
+        "median_m": 0.48,
+        "p90_m": 1.99
+      },
+      "single_frame": 38,
+      "single_frame_checked": 80,
+      "single_frame_share": 0.475
+    }
+  ]
+}

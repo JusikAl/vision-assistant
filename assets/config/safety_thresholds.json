@@ -56,7 +56,9 @@
     }
   },
   "geo": {
-    "_comment": "tau(c, z) = max(decode.confidence, tau(c) - delta) for the pairs listed in 'lowered'; every other pair keeps tau(c). Without GPS or zone data the zone is 'other'.",
+    "_comment": "'lowered' lists the dangerous classes of each zone. strategy 'threshold': tau(c, z) = max(decode.confidence, tau(c) - delta) for those pairs. strategy 'confirm': tau(c) unchanged, the pair is confirmed after zone_confirmation_frames results with no minimum time (instead of safety_loop.confirmation_frames and min_confirmation_ms). Every other pair keeps tau(c) and two-frame confirmation. Without GPS or zone data the zone is 'other'.",
+    "strategy": "threshold",
+    "zone_confirmation_frames": 1,
     "radius_m": 30,
     "delta": 0.1,
     "zone_priority": [

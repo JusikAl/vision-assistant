@@ -1,0 +1,17 @@
+{
+  "path": "backend/vlm_service.py SpokenAnswer.add per finished sentence (server, streaming)",
+  "repeat": 50,
+  "machine": "development laptop (the article's server)",
+  "per_sentence_ms": {
+    "n": 435,
+    "median": 0.0335,
+    "p90": 0.0738,
+    "max": 0.1426
+  },
+  "per_answer_ms": {
+    "n": 120,
+    "median": 0.1504,
+    "p90": 0.2285,
+    "max": 0.3369
+  }
+}
