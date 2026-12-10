@@ -135,6 +135,77 @@ void main() {
         }
       }
     });
+
+    test('geo.strategy switches threshold lowering and early confirmation', () {
+      SafetyConfig withStrategy(String? strategy) {
+        final json = jsonDecode(
+          File(SafetyConfig.assetPath).readAsStringSync(),
+        ) as Map<String, dynamic>;
+        final geo = json['geo'] as Map<String, dynamic>;
+        if (strategy == null) {
+          geo.remove('strategy');
+        } else {
+          geo['strategy'] = strategy;
+        }
+        return SafetyConfig.fromJson(json);
+      }
+
+      expect(config.geo.strategy, GeoStrategy.threshold);
+      expect(withStrategy(null).geo.strategy, GeoStrategy.threshold);
+      expect(() => withStrategy('faster'), throwsFormatException);
+      final threshold = withStrategy('threshold');
+      final confirm = withStrategy('confirm');
+      expect(
+        threshold.threshold(
+          'bus',
+          zone: GeoZone.roadway,
+          mode: ThresholdMode.geo,
+        ),
+        .10,
+      );
+      expect(
+        confirm.threshold(
+          'bus',
+          zone: GeoZone.roadway,
+          mode: ThresholdMode.geo,
+        ),
+        .15,
+      );
+      expect(
+        confirm.fastConfirm(
+          'car',
+          zone: GeoZone.roadway,
+          mode: ThresholdMode.geo,
+        ),
+        isTrue,
+      );
+      expect(
+        confirm.fastConfirm(
+          'car',
+          zone: GeoZone.other,
+          mode: ThresholdMode.geo,
+        ),
+        isFalse,
+      );
+      expect(
+        confirm.fastConfirm(
+          'car',
+          zone: GeoZone.roadway,
+          mode: ThresholdMode.geo,
+          serverModel: true,
+        ),
+        isFalse,
+      );
+      expect(
+        threshold.fastConfirm(
+          'car',
+          zone: GeoZone.roadway,
+          mode: ThresholdMode.geo,
+        ),
+        isFalse,
+      );
+      expect(confirm.geo.zoneConfirmationFrames, 1);
+    });
   });
 
   group('zone classification', () {

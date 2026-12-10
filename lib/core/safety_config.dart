@@ -38,6 +38,26 @@ enum ThresholdMode {
   String get jsonName => this == uniform ? 'uniform' : 'geo';
 }
 
+/// What [ThresholdMode.geo] changes for a dangerous class in a dangerous
+/// zone (the pairs of [GeoConfig.lowered]). One flag in the config file
+/// (`geo.strategy`), read the same way by tool/safety_config.py.
+enum GeoStrategy {
+  /// tau(c, z) = max(decode, tau(c) - delta): a lower threshold. Where tau(c)
+  /// already equals the decode floor nothing changes.
+  threshold,
+
+  /// tau(c) unchanged, but the track is confirmed after
+  /// [GeoConfig.zoneConfirmationFrames] results (1) with no minimum time,
+  /// instead of two results at least 120 ms apart.
+  confirm;
+
+  static GeoStrategy parse(Object? value) => switch (value) {
+    null || 'threshold' => threshold,
+    'confirm' => confirm,
+    _ => throw FormatException('Unknown geo strategy $value'),
+  };
+}
+
 @immutable
 class GeoConfig {
   const GeoConfig({
@@ -51,6 +71,8 @@ class GeoConfig {
     required this.maxFixAge,
     required this.maxGpsAccuracyM,
     required this.maxDataAge,
+    this.strategy = GeoStrategy.threshold,
+    this.zoneConfirmationFrames = 1,
   });
 
   final double radiusM, delta, queryMoveM, fetchMarginM, maxGpsAccuracyM;
@@ -59,6 +81,10 @@ class GeoConfig {
   /// Zone -> classes whose threshold is lowered by [delta] there.
   final Map<GeoZone, Set<String>> lowered;
   final Duration queryInterval, maxFixAge, maxDataAge;
+  final GeoStrategy strategy;
+
+  /// Results that confirm a track of a dangerous pair in [GeoStrategy.confirm].
+  final int zoneConfirmationFrames;
 
   factory GeoConfig.fromJson(Map<String, dynamic> json) {
     final priority = [
@@ -66,6 +92,10 @@ class GeoConfig {
     ];
     if (priority.toSet().length != GeoZone.values.length) {
       throw const FormatException('zone_priority must list every zone once');
+    }
+    final zoneFrames = (json['zone_confirmation_frames'] as num?)?.toInt() ?? 1;
+    if (zoneFrames < 1 || zoneFrames > 2) {
+      throw const FormatException('zone_confirmation_frames must be 1 or 2');
     }
     return GeoConfig(
       radiusM: (json['radius_m'] as num).toDouble(),
@@ -83,15 +113,23 @@ class GeoConfig {
       maxFixAge: _seconds(json['max_fix_age_s']),
       maxGpsAccuracyM: (json['max_gps_accuracy_m'] as num).toDouble(),
       maxDataAge: _seconds(json['max_data_age_s']),
+      strategy: GeoStrategy.parse(json['strategy']),
+      zoneConfirmationFrames: zoneFrames,
     );
   }
 
   static Duration _seconds(Object? value) =>
       Duration(milliseconds: ((value as num) * 1000).round());
 
-  /// delta(c, z) before the decode floor.
+  /// Whether [className] is one of the dangerous classes of [zone].
+  bool dangerous(String className, GeoZone zone) =>
+      lowered[zone]?.contains(className) == true;
+
+  /// delta(c, z) before the decode floor ([GeoStrategy.threshold] only).
   double deltaFor(String className, GeoZone zone) =>
-      lowered[zone]?.contains(className) == true ? delta : 0;
+      strategy == GeoStrategy.threshold && dangerous(className, zone)
+      ? delta
+      : 0;
 }
 
 /// Thresholds and geo-context parameters from
@@ -251,9 +289,24 @@ class SafetyConfig {
     if (serverModel) {
       return math.max(base, serverThresholds[className] ?? serverDefault);
     }
-    if (mode != ThresholdMode.geo) return base;
+    if (mode != ThresholdMode.geo || geo.strategy != GeoStrategy.threshold) {
+      return base;
+    }
     final lowered = base - geo.deltaFor(className, zone);
     // Rounded like tool/safety_config.py, so 0.25 - 0.10 is 0.15, not 0.1499.
     return (math.max(decodeConfidence, lowered) * 10000).round() / 10000;
   }
+
+  /// Whether a track of [className] in [zone] is confirmed early
+  /// ([GeoStrategy.confirm]). Never for the LAN server model.
+  bool fastConfirm(
+    String className, {
+    bool serverModel = false,
+    GeoZone zone = GeoZone.other,
+    ThresholdMode mode = ThresholdMode.uniform,
+  }) =>
+      !serverModel &&
+      mode == ThresholdMode.geo &&
+      geo.strategy == GeoStrategy.confirm &&
+      geo.dangerous(className, zone);
 }

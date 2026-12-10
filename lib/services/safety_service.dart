@@ -542,8 +542,20 @@ class SafetyService {
       track.confidence = confidence.toDouble();
       _updateApproach(track, now);
       _tracks.add(track);
-      if (track.frames < confirmationFrames ||
-          now.difference(track.firstSeen) < minConfirmationTime) {
+      // GeoStrategy.confirm: a dangerous class in a dangerous zone is
+      // confirmed by fewer results and without the minimum time.
+      final fast = SafetyConfig.current.fastConfirm(
+        name,
+        serverModel: serverModel,
+        zone: geo.zone,
+        mode: geo.mode,
+      );
+      final neededFrames = fast
+          ? SafetyConfig.current.geo.zoneConfirmationFrames
+          : confirmationFrames;
+      final neededTime = fast ? Duration.zero : minConfirmationTime;
+      if (track.frames < neededFrames ||
+          now.difference(track.firstSeen) < neededTime) {
         _event(
           'WARNING_SUPPRESSED',
           'NOT_CONFIRMED',

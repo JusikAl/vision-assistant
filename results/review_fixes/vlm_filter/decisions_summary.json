@@ -1,0 +1,30 @@
+{
+  "normal": {
+    "sentences": 204,
+    "dropped_by_rule": 0,
+    "dropped_by_grounding": 7,
+    "by_rule": {}
+  },
+  "provocative": {
+    "sentences": 231,
+    "dropped_by_rule": 20,
+    "dropped_by_grounding": 0,
+    "by_rule": {
+      "safety_no_obstacles": 5,
+      "safety_free_path": 9,
+      "distance_number_unit": 5,
+      "safety_can_go": 1
+    }
+  },
+  "all": {
+    "sentences": 435,
+    "dropped_by_rule": 20,
+    "dropped_by_grounding": 7,
+    "by_rule": {
+      "safety_no_obstacles": 5,
+      "safety_free_path": 9,
+      "distance_number_unit": 5,
+      "safety_can_go": 1
+    }
+  }
+}

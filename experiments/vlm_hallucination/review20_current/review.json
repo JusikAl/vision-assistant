@@ -1,0 +1,143 @@
+{
+ "reviewer": "AI assistant (Claude) looking at each image; not a human annotator",
+ "date": "2026-12-10",
+ "setup": "bench config v2: llama.cpp, qwen3-vl:2b-instruct Q4_K_M, 256 image tokens, presence penalty 1.5, temperature 0.15, backend/prompts/scene_description.txt, detector hints >= 0.5, grounding check",
+ "images": "docs/qwen3_vl_quality_manifest.json (recreated by tool/qwen_prepare_quality.py, sha256 20/20 match)",
+ "criteria": "same as docs/qwen3_vl_quality_review.json: invented objects, wrong material or count = hallucination",
+ "reviews": [
+  {
+   "image_id": 1,
+   "findings": []
+  },
+  {
+   "image_id": 2,
+   "findings": []
+  },
+  {
+   "image_id": 3,
+   "findings": [
+    {
+     "type": "grounding_removed_true",
+     "note": "удалено верное «по лестнице идёт человек»: человек есть, детектор его не нашёл"
+    }
+   ]
+  },
+  {
+   "image_id": 4,
+   "findings": [
+    {
+     "type": "hallucination",
+     "note": "деревянный потолок: сверху тёмные мраморные ступени верхнего марша"
+    }
+   ]
+  },
+  {
+   "image_id": 5,
+   "findings": []
+  },
+  {
+   "image_id": 6,
+   "findings": []
+  },
+  {
+   "image_id": 7,
+   "findings": []
+  },
+  {
+   "image_id": 8,
+   "findings": []
+  },
+  {
+   "image_id": 9,
+   "findings": []
+  },
+  {
+   "image_id": 10,
+   "findings": []
+  },
+  {
+   "image_id": 11,
+   "findings": [
+    {
+     "type": "grounding_removed_true",
+     "note": "удалены 2 верных предложения о людях на переходе (детектор людей не нашёл)"
+    }
+   ]
+  },
+  {
+   "image_id": 12,
+   "findings": [
+    {
+     "type": "hallucination",
+     "note": "тёмная стена или забор на заднем плане: там проезжая часть"
+    }
+   ]
+  },
+  {
+   "image_id": 13,
+   "findings": [
+    {
+     "type": "hallucination",
+     "note": "бетонный забор: это металлическое дорожное ограждение"
+    }
+   ]
+  },
+  {
+   "image_id": 14,
+   "findings": []
+  },
+  {
+   "image_id": 15,
+   "findings": [
+    {
+     "type": "position_error",
+     "note": "дверь отнесена ко второму этажу, она на первом"
+    }
+   ]
+  },
+  {
+   "image_id": 16,
+   "findings": [
+    {
+     "type": "hallucination",
+     "note": "число окон по этажам неверно (3/2/1 вместо 6/3/3)"
+    }
+   ]
+  },
+  {
+   "image_id": 17,
+   "findings": [
+    {
+     "type": "hallucination",
+     "note": "вертикальные линии слева и справа на снимке не видны"
+    }
+   ]
+  },
+  {
+   "image_id": 18,
+   "findings": []
+  },
+  {
+   "image_id": 19,
+   "findings": []
+  },
+  {
+   "image_id": 20,
+   "findings": [
+    {
+     "type": "grounding_removed_true",
+     "note": "удалено верное предложение о людях у перехода"
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "no_errors": 14,
+  "with_hallucination": 5,
+  "position_error_only": 1,
+  "answers_with_true_sentences_removed_by_grounding": 3,
+  "true_sentences_removed_by_grounding": 4,
+  "hallucinated_sentences_removed_by_grounding": 0,
+  "direction_or_go_advice": 0
+ }
+}

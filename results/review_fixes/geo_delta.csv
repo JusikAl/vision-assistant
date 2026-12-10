@@ -1,0 +1,21 @@
+zone,class,tau_base,tau_zone,effective_delta
+roadway,car,0.1,0.1,0.0
+roadway,bus,0.15,0.1,0.05
+roadway,truck,0.15,0.1,0.05
+roadway,motorcycle,0.1,0.1,0.0
+roadway,bike,0.1,0.1,0.0
+crossing,car,0.1,0.1,0.0
+crossing,bus,0.15,0.1,0.05
+crossing,truck,0.15,0.1,0.05
+crossing,motorcycle,0.1,0.1,0.0
+crossing,bike,0.1,0.1,0.0
+crossing,person,0.15,0.1,0.05
+stop,car,0.1,0.1,0.0
+stop,bus,0.15,0.1,0.05
+stop,truck,0.15,0.1,0.05
+stop,motorcycle,0.1,0.1,0.0
+stop,bike,0.1,0.1,0.0
+stop,person,0.15,0.1,0.05
+entrance,stairs,0.1,0.1,0.0
+entrance,guard rail,0.15,0.1,0.05
+entrance,electrical pole,0.25,0.15,0.1
