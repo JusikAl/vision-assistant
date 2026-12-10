@@ -14,11 +14,9 @@ void main() {
 
   // Shared with backend/tests/test_vlm_answer_filter.py: both filters must
   // give the same answer for every case.
-  final cases =
-      jsonDecode(
-            File('test/fixtures/vlm_filter_cases.json').readAsStringSync(),
-          )
-          as Map<String, dynamic>;
+  final cases = jsonDecode(
+    File('test/fixtures/vlm_filter_cases.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final rules = VlmFilterRules.current;
   final category = {for (final r in rules.rules) r.id: r.category};
   VlmTask task(Object? name) => VlmTask.values.byName(name as String);
