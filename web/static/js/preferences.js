@@ -16,6 +16,8 @@
     root.dataset.textSize = String(values.text);
     root.dataset.contrast = values.contrast ? "high" : "normal";
     root.dataset.motion = values.motion || motion.matches ? "reduce" : "normal";
+    // The site switch alone; the home page 3D scene follows only this one (see scene3d.js).
+    root.dataset.motionChoice = values.motion ? "reduce" : "normal";
     document.dispatchEvent(new CustomEvent("navisense:preferences", {detail:{...values}}));
   }
   function set(next) {
