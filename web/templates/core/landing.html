@@ -11,12 +11,28 @@
   <div class="hero-visual">
     <figure class="scene3d" data-scene3d hidden>
       <div class="scene3d-stage">
-        <canvas class="scene3d-canvas" role="img" aria-label="Трёхмерная схема: камера телефона осматривает улицу и отмечает человека, автомобиль, лестницу, дорожный конус, дерево и столб с расстоянием до них."></canvas>
+        <canvas class="scene3d-canvas" role="img" aria-label="Трёхмерная схема: пешеход с телефоном идёт по тротуару. Камера отмечает открытый люк, дорожный конус и лестницу и предупреждает о них голосом, а людей, деревья и машины на дороге не озвучивает."></canvas>
         <div class="scene3d-labels" aria-hidden="true"></div>
         <p class="scene3d-speech" aria-hidden="true"></p>
+        <div class="scene3d-hud" data-scene-hud hidden aria-hidden="true">
+          <div class="scene3d-boxes" data-hud-boxes></div>
+          <div class="scene3d-hud-bar"><span class="scene3d-rec">NaviSense</span><span class="scene3d-hud-chip">Офлайн</span><span class="scene3d-hud-count" data-hud-count></span></div>
+          <p class="scene3d-note" data-hud-note></p>
+          <p class="scene3d-say" data-hud-say><span class="scene3d-wave"><i></i><i></i><i></i><i></i><i></i></span><span data-hud-say-text></span></p>
+          <div class="scene3d-progress"><span data-hud-progress></span></div>
+        </div>
+        <div class="scene3d-flash" aria-hidden="true"></div>
+        <button class="btn btn-primary btn-sm scene3d-start" type="button" data-scene-walk>Пройтись с NaviSense</button>
+        <div class="scene3d-summary" data-scene-summary hidden>
+          <div class="scene3d-summary-text"><h3>Только важное</h3>
+          <p>Камера видела всё вокруг, а вслух NaviSense сказал только о том, что мешало пути.</p></div>
+          <dl class="scene3d-stats"><div><dt data-sum-seen-label>объектов распознано</dt><dd data-sum-seen>0</dd></div><div><dt data-sum-said-label>опасности озвучены</dt><dd data-sum-said>0</dd></div></dl>
+          <div class="scene3d-summary-actions"><button class="btn btn-primary btn-sm" type="button" data-scene-replay>Повторить</button><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-close>Закрыть</button></div>
+        </div>
       </div>
-      <figcaption class="scene3d-caption"><span>Схема работы, не экран приложения. Сцену можно повернуть мышью или пальцем.</span>
-        <span class="scene3d-controls"><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-left aria-label="Повернуть сцену влево">&#8634;</button><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-right aria-label="Повернуть сцену вправо">&#8635;</button><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-toggle>Остановить</button></span></figcaption>
+      <p class="visually-hidden" aria-live="polite" data-scene-live></p>
+      <figcaption class="scene3d-caption"><span data-scene-caption>Схема работы, не экран приложения. Сцену можно повернуть мышью или пальцем.</span>
+        <span class="scene3d-controls"><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-left aria-label="Повернуть сцену влево">&#8634;</button><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-right aria-label="Повернуть сцену вправо">&#8635;</button><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-sound aria-pressed="false" hidden>Звук: выкл</button><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-toggle>Остановить</button><button class="btn btn-sm btn-primary" type="button" data-scene-next hidden>Далее</button><button class="btn btn-sm btn-outline-secondary" type="button" data-scene-exit hidden aria-label="Выйти из демонстрации">Выйти</button></span></figcaption>
     </figure>
     <div data-scene-fallback><div class="phone-outline" aria-hidden="true"><div class="phone-top"></div><div class="phone-content"><div class="brand-mark">{% include 'components/icon.html' with name='sense' %}</div><h2>NaviSense</h2><p>Камера распознаёт.<br>Голос рассказывает.</p><div class="voice-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span class="model-chip">Помощник рядом</span></div></div><p class="phone-caption">Схема работы, не экран приложения</p></div>
   </div>
