@@ -87,6 +87,8 @@ class GeoExperimentLog {
       'geo': {
         'radius_m': config.geo.radiusM,
         'delta': config.geo.delta,
+        'strategy': config.geo.strategy.name,
+        'zone_confirmation_frames': config.geo.zoneConfirmationFrames,
         'lowered': {
           for (final e in config.geo.lowered.entries)
             e.key.name: e.value.toList(),

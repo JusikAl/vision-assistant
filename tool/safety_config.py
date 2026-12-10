@@ -24,6 +24,9 @@ CLASS_NAMES = ["Bike", "Building", "Car", "Person", "Stairs", "Traffic sign", "E
 
 ZONES = ("crossing", "roadway", "stop", "entrance", "other")
 MODES = ("uniform", "geo")
+# geo.strategy: what "geo" mode changes for the dangerous pairs of geo.lowered
+# (GeoStrategy in lib/core/safety_config.dart).
+STRATEGIES = ("threshold", "confirm")
 
 
 def app_key(name: str) -> str:
@@ -51,7 +54,26 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
     for zone in config["geo"]["lowered"]:
         if zone not in ZONES:
             raise ValueError(f"{path}: unknown zone {zone!r}")
+    if geo_strategy(config) not in STRATEGIES:
+        raise ValueError(f"{path}: geo.strategy must be one of {STRATEGIES}")
+    if config["geo"].get("zone_confirmation_frames", 1) not in (1, 2):
+        raise ValueError(f"{path}: geo.zone_confirmation_frames must be 1 or 2")
     return config
+
+
+def geo_strategy(config: dict) -> str:
+    return config["geo"].get("strategy", "threshold")
+
+
+def with_strategy(config: dict, strategy: str) -> dict:
+    """A copy of the config with another geo.strategy (the one flag)."""
+    if strategy not in STRATEGIES:
+        raise ValueError(f"strategy must be one of {STRATEGIES}")
+    return {**config, "geo": {**config["geo"], "strategy": strategy}}
+
+
+def dangerous(config: dict, name: str, zone: str) -> bool:
+    return app_key(name) in config["geo"]["lowered"].get(zone, ())
 
 
 def decode_threshold(config: dict) -> float:
@@ -73,11 +95,29 @@ def class_threshold(config: dict, name: str, *, zone: str = "other", mode: str =
     if server_model:
         server = config["server_model"]
         return max(base, server["classes"].get(key, server["default"]))
-    if mode == "geo" and key in config["geo"]["lowered"].get(zone, ()):
+    if mode == "geo" and geo_strategy(config) == "threshold" and dangerous(config, key, zone):
         return round(max(decode_threshold(config), base - config["geo"]["delta"]), 4)
     return base
 
 
+def fast_confirm(config: dict, name: str, *, zone: str = "other", mode: str = "uniform",
+                 server_model: bool = False) -> bool:
+    """GeoStrategy.confirm: a dangerous pair is confirmed after
+    geo.zone_confirmation_frames results with no minimum time.
+    Mirrors SafetyConfig.fastConfirm."""
+    return (not server_model and mode == "geo" and geo_strategy(config) == "confirm"
+            and dangerous(config, name, zone))
+
+
 def zone_delta(config: dict, name: str, zone: str) -> float:
     """Delta(c, z) of the geo table (before the decode floor)."""
-    return config["geo"]["delta"] if app_key(name) in config["geo"]["lowered"].get(zone, ()) else 0.0
+    return config["geo"]["delta"] if dangerous(config, name, zone) else 0.0
+
+
+def effective_delta(config: dict, name: str, zone: str) -> float:
+    """How much "threshold" strategy really lowers tau(c) in the zone:
+    tau(c) - max(decode, tau(c) - delta)."""
+    base = config["classes"].get(app_key(name))
+    if base is None or not dangerous(config, name, zone):
+        return 0.0
+    return round(base - max(decode_threshold(config), base - config["geo"]["delta"]), 4)

@@ -395,7 +395,10 @@ class SafetyLoop:
                 track = Track(self.next_track_id, name, box, self.analyzer.side(box.cx), now, now, now - age_us)
             self._update_approach(track, now)
             self.tracks.append(track)
-            if track.frames < self.confirmation_frames or now - track.first_seen < self.min_confirmation:
+            fast = safety_config.fast_confirm(self.config, name, zone=zone, mode=mode)
+            frames_needed = self.config["geo"].get("zone_confirmation_frames", 1) if fast else self.confirmation_frames
+            time_needed = 0 if fast else self.min_confirmation
+            if track.frames < frames_needed or now - track.first_seen < time_needed:
                 continue
             if track.confirmed_at is None:
                 track.confirmed_at = now

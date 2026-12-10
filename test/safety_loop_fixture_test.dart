@@ -60,14 +60,7 @@ List<Map<String, Object?>> _frames() {
     final detections = <Map<String, Object?>>[
       // A person walks from the left into the centre, confidence near 0.15.
       if (i % 7 != 3)
-        box(
-          'person',
-          0.15 + 0.5 * s,
-          0.55,
-          0.12,
-          0.35,
-          0.11 + 0.25 * random(),
-        ),
+        box('person', 0.15 + 0.5 * s, 0.55, 0.12, 0.35, 0.11 + 0.25 * random()),
       // A car on the right, weak.
       if (i > 20 && i < 140)
         box('car', 0.8, 0.5, 0.25, 0.18, 0.08 + 0.3 * random()),
@@ -87,14 +80,7 @@ List<Map<String, Object?>> _frames() {
       // Three people on the left: a group.
       if (i > 100 && i < 170)
         for (var k = 0; k < 3; k++)
-          box(
-            'person',
-            0.08 + 0.09 * k,
-            0.5,
-            0.07,
-            0.3,
-            0.4 + 0.4 * random(),
-          ),
+          box('person', 0.08 + 0.09 * k, 0.5, 0.07, 0.3, 0.4 + 0.4 * random()),
       // Bench and tree on the right (one "obstacle" group in brief mode).
       if (i > 120 && i < 200) ...[
         box('bench', 0.85, 0.7, 0.2, 0.12, 0.3 + 0.5 * random()),
@@ -102,14 +88,7 @@ List<Map<String, Object?>> _frames() {
       ],
       // The model's spelling of a traffic barrel, flickering.
       if (i > 180 && i < 230 && i % 3 != 0)
-        box(
-          'Teraffic Barrel',
-          0.45,
-          0.6,
-          0.1,
-          0.15,
-          0.3 + 0.4 * random(),
-        ),
+        box('Teraffic Barrel', 0.45, 0.6, 0.1, 0.15, 0.3 + 0.4 * random()),
       // A context class never warns.
       box('road', 0.5, 0.85, 1.0, 0.3, 0.9),
     ];
@@ -124,7 +103,31 @@ List<Map<String, Object?>> _frames() {
   return frames;
 }
 
+/// The project config with another geo.strategy (the one flag).
+SafetyConfig _withStrategy(GeoStrategy strategy) {
+  final json = jsonDecode(
+    File(SafetyConfig.assetPath).readAsStringSync(),
+  ) as Map<String, dynamic>;
+  (json['geo'] as Map<String, dynamic>)['strategy'] = strategy.name;
+  return SafetyConfig.fromJson(json);
+}
+
 List<List<Map<String, Object?>>> _run(
+  List<Map<String, Object?>> frames,
+  ThresholdMode mode,
+  WarningDetail detail, [
+  GeoStrategy strategy = GeoStrategy.threshold,
+]) {
+  final saved = SafetyConfig.current;
+  SafetyConfig.current = _withStrategy(strategy);
+  try {
+    return _runWith(frames, mode, detail);
+  } finally {
+    SafetyConfig.current = saved;
+  }
+}
+
+List<List<Map<String, Object?>>> _runWith(
   List<Map<String, Object?>> frames,
   ThresholdMode mode,
   WarningDetail detail,
@@ -143,10 +146,7 @@ List<List<Map<String, Object?>>> _run(
           imageWidth: _width,
           imageHeight: _height,
           frameAgeMs: frame['frame_age_ms'] as double,
-          geo: GeoContext(
-            zone: GeoZone.parse(frame['zone']),
-            mode: mode,
-          ),
+          geo: GeoContext(zone: GeoZone.parse(frame['zone']), mode: mode),
           frameSeq: frame['seq'] as int,
         );
         return [
@@ -167,15 +167,17 @@ void main() {
   test('safety loop fixture for the Python replay port is current', () {
     final frames = _frames();
     final runs = [
-      for (final (mode, detail) in [
-        (ThresholdMode.uniform, WarningDetail.detailed),
-        (ThresholdMode.geo, WarningDetail.detailed),
-        (ThresholdMode.geo, WarningDetail.brief),
+      for (final (mode, detail, strategy) in [
+        (ThresholdMode.uniform, WarningDetail.detailed, GeoStrategy.threshold),
+        (ThresholdMode.geo, WarningDetail.detailed, GeoStrategy.threshold),
+        (ThresholdMode.geo, WarningDetail.brief, GeoStrategy.threshold),
+        (ThresholdMode.geo, WarningDetail.detailed, GeoStrategy.confirm),
       ])
         {
           'mode': mode.jsonName,
           'detail': detail.name,
-          'alerts': _run(frames, mode, detail),
+          'strategy': strategy.name,
+          'alerts': _run(frames, mode, detail, strategy),
         },
     ];
     final fixture = {
@@ -222,6 +224,31 @@ void main() {
     final uniform = runs[0]['alerts'] as List<List<Map<String, Object?>>>;
     final geo = runs[1]['alerts'] as List<List<Map<String, Object?>>>;
     final brief = runs[2]['alerts'] as List<List<Map<String, Object?>>>;
+    final confirm = runs[3]['alerts'] as List<List<Map<String, Object?>>>;
+    // One-frame confirmation of a dangerous pair warns no later than the
+    // uniform mode and never about a box below tau(c).
+    int firstFrame(List<List<Map<String, Object?>>> run, String prefix) =>
+        run.indexWhere(
+          (f) => f.any((a) => (a['key'] as String).startsWith(prefix)),
+        );
+    for (final prefix in ['truck', 'person']) {
+      final early = firstFrame(confirm, prefix),
+          late = firstFrame(uniform, prefix);
+      expect(early, isNot(-1));
+      expect(early, lessThanOrEqualTo(late == -1 ? 1 << 30 : late));
+    }
+    for (final frame in confirm) {
+      for (final a in frame) {
+        for (final e in a['evidence'] as List) {
+          final ev = e as Map<String, Object?>;
+          expect(
+            (ev['p'] as num) >=
+                (SafetyConfig.current.baseThreshold(ev['c'] as String) ?? 1),
+            isTrue,
+          );
+        }
+      }
+    }
     Iterable<String> keys(List<List<Map<String, Object?>>> run) =>
         run.expand((f) => f).map((a) => a['key'] as String);
     expect(keys(uniform).toSet().length, greaterThan(5));
