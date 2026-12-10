@@ -32,6 +32,54 @@ class SceneTests(TestCase):
         self.assertIn('aria-label="Повернуть сцену влево"', html)
         self.assertIn('<script src="/static/js/scene3d.js" defer></script>', html)
 
+    def test_walk_demo_controls_and_hud(self):
+        html = self.client.get(reverse("landing")).content.decode()
+        # The walk starts from a real button (keyboard), not only a click on the canvas.
+        for control in ["data-scene-walk", "data-scene-next", "data-scene-exit", "data-scene-sound",
+                        "data-scene-replay", "data-scene-close"]:
+            button = re.search(r"<button[^>]*" + control + r"[^>]*>", html).group(0)
+            self.assertIn('type="button"', button)
+        # The phone screen is decoration; the canvas label and a polite live region speak for it.
+        self.assertIn('data-scene-hud hidden aria-hidden="true"', html)
+        self.assertIn('aria-live="polite" data-scene-live', html)
+        self.assertRegex(html, r'data-scene-sound aria-pressed="false" hidden')
+        self.assertRegex(html, r'data-scene-summary hidden')
+        self.assertIn("люк", re.search(r"<canvas[^>]*>", html).group(0))
+
+    def test_walk_sound_starts_from_the_click_and_speaks_like_the_app(self):
+        source = (STATIC / "js" / "scene3d.js").read_text(encoding="utf-8")
+        # Audio is synthesised (no files, CSP 'self') and created only inside startWalk -> audioStart.
+        self.assertEqual(source.count("new AudioCtx()"), 1)
+        start = source[source.index("function startWalk()"):source.index("function nextStep()")]
+        self.assertIn("audioStart();", start)
+        self.assertNotIn(".mp3", source)
+        self.assertIn("speechSynthesis.cancel()", source)
+        self.assertIn("const STEPS", source)
+        # The app's own words and vibration patterns (safety_service.dart, haptic_alert_service.dart).
+        self.assertIn('manhole: ["люк", 3], stairs: ["лестница", 3], cone: ["дорожный конус", 2]', source)
+        self.assertIn("danger: [0, 90, 60, 90, 60, 90, 60, 90, 60, 90], center: [0, 450]", source)
+        self.assertIn('announce("Обнаружение запущено")', source)
+
+    def test_walk_scene_has_people_live_screen_tracks_and_route_pins(self):
+        source = (STATIC / "js" / "scene3d.js").read_text(encoding="utf-8")
+        for piece in ["function drawHuman(", "function drawDog(", "function drawBike(",  # people, dog, cyclist
+                      "function renderScreen()", "gl.framebufferTexture2D",  # the phone screen shows the lens view
+                      "const CONFIRM = ", '"is-candidate"', "scene3d-box-conf",  # candidate -> confirmed tracks
+                      "function lens(s, t = -1, aim = null)",  # hand-held camera
+                      "function trafficSound(", "function drawLights(",  # traffic sound, evening light
+                      "function drawRoute("]:  # route with pins at the warnings
+            self.assertIn(piece, source)
+        # Image quality: sun shadow map, post-processing (bloom, FXAA, focus, grade) and a fallback for slow devices.
+        for piece in ["function shadowPass(", "const DEPTH_FRAGMENT", "function finishFrame(", "const COMPOSITE_FRAGMENT",
+                      "vec4 fxaa(", "function watchSpeed(", "WEBGL_depth_texture"]:
+            self.assertIn(piece, source)
+        self.assertNotIn("__sceneDebug", source)
+        # The walker stops at each warning (brake as long as the 450 ms vibration), listens, then walks on.
+        for piece in ["function stopPoints(", "const BRAKE = .45, LISTEN = ", "const speedAt = "]:
+            self.assertIn(piece, source)
+        # A warning is only spoken for a confirmed track, like the app's track confirmation.
+        self.assertIn("ranked.top && ranked.top.confirmed ? ranked.top : null", source)
+
     def test_scene_script_loads_only_on_the_home_page(self):
         html = self.client.get(reverse("community:index")).content.decode()
         self.assertNotIn("scene3d.js", html)
@@ -48,7 +96,15 @@ class SceneTests(TestCase):
             source = (STATIC / "js" / name).read_text(encoding="utf-8")
             for banned in ["eval(", "new Function", "innerHTML", "outerHTML", "document.write", "http://", "https://"]:
                 self.assertNotIn(banned, source, f"{name}: {banned}")
-            self.assertIn('dataset.motion === "reduce"', source, name)
+            # The 3D scene is the page's demonstration: it follows only the site's own switch,
+            # the rest of the page also follows the system setting.
+            self.assertIn('dataset.motionChoice === "reduce"' if name == "scene3d.js" else 'dataset.motion === "reduce"', source, name)
+
+    def test_site_switch_is_kept_apart_from_the_system_setting(self):
+        source = (STATIC / "js" / "preferences.js").read_text(encoding="utf-8")
+        self.assertIn('root.dataset.motionChoice = values.motion ? "reduce" : "normal";', source)
+        css = (STATIC / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("[data-motion-choice=reduce] .scene3d-speech{display:none}", css)
 
 
 class ReducedMotionCssTests(TestCase):
