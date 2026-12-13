@@ -458,6 +458,22 @@ def test_only_a_cut_sentence_is_unavailable():
     run_check(check, lambda request: ollama_stream("Слева стоит стул и", done_reason="length"))
 
 
+def test_a_description_stops_the_model_at_the_sentence_limit():
+    async def check(client, _):
+        fields = {**request_fields("limit"), "task": "describe"}
+        result = await client.post("/vlm/describe", data=fields, headers=NDJSON,
+                                   files={"image": ("f.jpg", jpeg(), "image/jpeg")})
+        events = ndjson(result)
+        assert [e["text"] for e in events if e["type"] == "sentence"] == [
+            "На снимке: слева стул.", "Справа стол.", "Впереди дверь."]
+        done = events[-1]
+        assert done["description"] == "На снимке: слева стул. Справа стол. Впереди дверь."
+        assert done["server_filter_rules"] == ["sentence_limit"]
+        assert done["done_reason"] is None  # stopped after the third sentence, not finished
+    run_check(check, lambda request: ollama_stream("Слева стул. Справа стол. ", "Впереди дверь. На ",
+                                                   "стене картина. Пол серый."))
+
+
 def test_the_task_selects_the_filter_rules():
     # Distances are dropped from descriptions but kept in text read from signs.
     async def check(client, _):

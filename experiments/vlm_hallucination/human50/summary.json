@@ -1,0 +1,20 @@
+{
+ "reviewer": "the user (one human, an author of the system), via review.html on 2026-12-11; not blind: the reviewer saw the detector hints and the removed sentences",
+ "unit": "whole spoken answer (after the 3-sentence limit and grounding); the notes quote the wrong sentence",
+ "answers": 50,
+ "correct": 43,
+ "with_error": 7,
+ "spoken_sentences": 141,
+ "wrong_sentences": 7,
+ "errors": [
+  {"n": 9, "sentence": 2, "type": "invented object", "text": "На стене справа видна часть светлой мебели или шкафа."},
+  {"n": 12, "sentence": 1, "type": "indoor/outdoor", "text": "На снимке видно дерево в помещении."},
+  {"n": 20, "sentence": 2, "type": "invented object", "text": "На заднем плане — вертикальные светлые панели и часть другого автомобиля."},
+  {"n": 22, "sentence": 3, "type": "side", "text": "Слева от дороги видна зелёная растительность, а справа — густой лес."},
+  {"n": 29, "sentence": 1, "type": "perspective (hard even for a person)", "text": "На снимке виден люк, закреплённый в стене."},
+  {"n": 35, "sentence": 3, "type": "invented object", "text": "Слева от стола стоит телефон."},
+  {"n": 38, "sentence": 1, "type": "material", "text": "На снимке виден высокий деревянный столб с двумя светильниками и проводами."}
+ ],
+ "checked_rule": "dropping sentences with guess words (или, возможно, похож*, вероятно, напоминающ*) would remove 1 of the 7 wrong sentences and 8 sentences marked correct: not adopted",
+ "other_notes": ["32: nonsense sentence echoing the hint caveat («Студент не видит объектов… может ошибаться»)", "16: garbled word «в кашле»", "20: brand «Mazda» despite the prompt; «жёлтая линия безопасности» removed by safety_safe_word"]
+}

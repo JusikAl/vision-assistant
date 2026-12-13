@@ -258,6 +258,9 @@ void main() {
       online = false;
       time.elapse(const Duration(seconds: 15));
       time.flushMicrotasks();
+      expect(service.state, LanState.connected); // one miss
+      time.elapse(const Duration(seconds: 2));
+      time.flushMicrotasks();
       expect(service.state, LanState.offline);
       service.dispose();
       expect(time.nonPeriodicTimerCount + time.periodicTimerCount, 0);
@@ -450,6 +453,41 @@ void main() {
     },
   );
 
+  test('one missed check keeps the connection, the second one ends it', () {
+    fakeAsync((time) {
+      var failing = 0;
+      final service = LanConnectionService(
+        store: MemoryStore(),
+        discover: discoverAt(address),
+        client: MockClient((r) async {
+          if (failing > 0) {
+            failing--;
+            throw const SocketException('Wi-Fi hiccup');
+          }
+          return health();
+        }),
+      );
+      final states = <LanState>[];
+      unawaited(service.start());
+      time.flushMicrotasks();
+      expect(service.available, isTrue);
+      service.addListener(() => states.add(service.state));
+
+      failing = 1;
+      time.elapse(const Duration(seconds: 20));
+      expect(failing, 0);
+      expect(service.available, isTrue);
+      expect(states, isEmpty);
+
+      failing = 2;
+      time.elapse(const Duration(seconds: 15));
+      time.elapse(const Duration(seconds: 2));
+      expect(states.first, LanState.offline);
+      time.elapse(const Duration(seconds: 10));
+      expect(service.available, isTrue);
+      service.dispose();
+    });
+  });
   test('changed saved IP is rediscovered after two failures', () {
     fakeAsync((time) {
       final store = MemoryStore(value: 'https://192.168.1.99:8000|$pin');

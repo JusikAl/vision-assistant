@@ -46,6 +46,10 @@ class WakeWordService {
   void Function()? onChanged;
   void Function(double)? onInferenceMeasured;
   void Function()? onActivation;
+
+  /// The last accepted activation: `score` and `elapsed_ms`
+  /// (SystemClock.elapsedRealtime), for the field-test log.
+  Map<String, dynamic>? lastDetection;
   void Function(double peak, double rms)? onSignalMeasured;
   bool retryableError = false;
   Map<String, dynamic>? metadata;
@@ -107,6 +111,7 @@ class WakeWordService {
         diagnosticLog('OWW DETECTED score=${event['score']}');
         _listening = false;
         _handoff = true;
+        lastDetection = event;
         onActivation?.call();
         onChanged?.call();
         // Do not stop AudioRecord: native worker keeps the command's pre-roll.

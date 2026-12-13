@@ -83,6 +83,9 @@ class GeoExperimentLog {
       'source': source,
       'model_sha256': config.modelSha256,
       'decode_threshold': config.decodeConfidence,
+      // Absent in logs of builds that gave every stairs track its own
+      // cooldown; tool/geo_replay.py replays those logs the old way.
+      'same_stairs_gap_ms': SafetyService.sameStairsGap.inMilliseconds,
       'class_thresholds': config.classThresholds,
       'geo': {
         'radius_m': config.geo.radiusM,

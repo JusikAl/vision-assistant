@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import '../core/vlm_filter_rules.dart';
 import 'safety_service.dart';
 import 'tls_pinning.dart';
 import 'vlm_answer_filter.dart';
@@ -417,7 +418,9 @@ RegExp _language(VlmTask task) =>
     RegExp(task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]');
 const _maxSpoken = 600;
 
-/// The sentences of a streamed answer that passed the phone filter.
+/// The sentences of a streamed answer that passed the phone filter; only
+/// the first sentences up to the task's limit count (a server that applies
+/// the same rules sends no more).
 class _StreamedAnswer {
   _StreamedAnswer(this.frame);
   final VlmFrame frame;
@@ -425,6 +428,7 @@ class _StreamedAnswer {
   final kept = <String>[];
   final droppedRules = <String>[];
   var filterUs = 0;
+  var _seen = 0;
   bool get started => kept.isNotEmpty;
   String get text => kept.join(' ');
 
@@ -433,6 +437,11 @@ class _StreamedAnswer {
   String? add(String sentence) {
     final watch = Stopwatch()..start();
     try {
+      final limit = VlmFilterRules.current.sentenceLimit(task.name);
+      if (limit != null && ++_seen > limit) {
+        droppedRules.add(VlmFilterRules.sentenceLimitRule);
+        return null;
+      }
       // Read at every sentence: the server's detector classes arrive with
       // the stream's `start` event.
       final filtered = VlmAnswerFilter.clean(
@@ -530,6 +539,11 @@ class VlmService {
   String statusText = '', description = '';
   Map<String, dynamic>? lastMeasurement;
   void Function()? onChanged;
+
+  /// Field-test log: `request` (handed to the network), `sentence` (the first
+  /// one fit to be spoken; the whole answer when the backend does not
+  /// stream), `error`. Observes only.
+  void Function(String moment, {Object? error})? onTrace;
   int _epoch = 0;
   bool _disposed = false;
   Completer<void>? _abort;
@@ -539,6 +553,10 @@ class VlmService {
       state == VlmState.capturing ||
       state == VlmState.processing ||
       state == VlmState.speaking;
+
+  /// Nothing has been received yet. Once the answer is being spoken it is on
+  /// the phone, and a lost server must not cut it short.
+  bool get isWaitingForAnswer => isBusy && state != VlmState.speaking;
   void _state(VlmState value, String message) {
     state = value;
     statusText = message;
@@ -607,6 +625,7 @@ class VlmService {
         final text = streamed.add(sentence);
         if (text == null) return;
         if (firstQueuedAt == null) {
+          onTrace?.call('sentence');
           firstQueuedAt = _clock();
           lastMeasurement = {
             'first_sentence_ms': watch.elapsedMicroseconds / 1000,
@@ -621,6 +640,7 @@ class VlmService {
       Map<String, dynamic>? result;
       Object? streamError;
       try {
+        onTrace?.call('request');
         result = await Future.any<Map<String, dynamic>?>([
           backend.describe(frame, id, abort.future, onSentence: onSentence),
           abort.future.then((_) => null),
@@ -688,6 +708,7 @@ class VlmService {
         throw const FormatException('Invalid or stale VLM result');
       }
       description = spoken;
+      onTrace?.call('sentence');
       lastMeasurement = {
         ...result,
         'http_ms': httpWatch.elapsedMicroseconds / 1000,
@@ -717,6 +738,7 @@ class VlmService {
       return description;
     } catch (error) {
       if (!current()) return null;
+      onTrace?.call('error', error: error);
       if (!abort.isCompleted) abort.complete();
       unawaited(backend.cancel(id));
       final message = error is SpokenVlmError

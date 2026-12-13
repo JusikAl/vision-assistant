@@ -13,6 +13,7 @@ import '../services/wake_word_service.dart';
 import '../widgets/cloud_settings_dialog.dart';
 import '../widgets/lan_settings_dialog.dart';
 import '../widgets/live_detection_painter.dart';
+import '../widgets/test_panel.dart';
 import 'beta_diagnostics_page.dart';
 
 /// Main screen. Rendering only: all logic lives in [LiveDetectionController].
@@ -32,6 +33,7 @@ class LiveCameraPageState extends State<LiveCameraPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _live.addListener(_onLiveChanged);
+    _live.testMode.addListener(_onLiveChanged);
     _live.start();
   }
 
@@ -47,6 +49,7 @@ class LiveCameraPageState extends State<LiveCameraPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _live.removeListener(_onLiveChanged);
+    _live.testMode.removeListener(_onLiveChanged);
     _live.dispose();
     super.dispose();
   }
@@ -106,6 +109,14 @@ class LiveCameraPageState extends State<LiveCameraPage>
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message.toString())));
+      }
+    } catch (_) {
+      // The phone refused to store the code. Without a message the screen
+      // would only stay "UNPAIRED" and the code would look wrong.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось сохранить код на телефоне')),
+        );
       }
     }
   }
@@ -191,7 +202,16 @@ class LiveCameraPageState extends State<LiveCameraPage>
               ),
               // Frame number and zone in screen recordings of the
               // experiment, to match each warning in the log to its frame.
-              if (c.experimentLogActive)
+              if (c.testMode.enabled)
+                TestOverlay(
+                  zone: c.zoneEstimate,
+                  zoneError: c.zoneError,
+                  running: c.running,
+                  frameSeq: c.frameSeq,
+                  mode: c.geoAdaptive ? 'geo' : 'uniform',
+                  phrase: c.spokenPhrase,
+                )
+              else if (c.experimentLogActive)
                 Positioned(
                   left: 8,
                   top: 8,
@@ -249,12 +269,16 @@ class LiveCameraPageState extends State<LiveCameraPage>
             Expanded(child: _buildCameraPreview(c)),
 
             Flexible(
-              flex: 2,
+              // A larger picture for screenshots in the test mode.
+              flex: c.testMode.enabled ? 1 : 2,
               child: SingleChildScrollView(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
+                      if (c.testMode.enabled)
+                        TestPanel(mode: c.testMode, running: c.running),
+
                       // Start/stop, mode switches and errors are announced by
                       // TalkBack without the user having to find this text.
                       Semantics(
@@ -665,6 +689,18 @@ class _DeveloperSettings extends StatelessWidget {
           ),
           value: c.experimentLog,
           onChanged: locked ? null : c.setExperimentLog,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Тестовый режим'),
+          subtitle: Text(
+            c.testMode.problem ??
+                'Запись теста в папку session_… : голосовые команды, кадры, '
+                    'GPS, отметки, каждый пятый кадр снимком. '
+                    'На предупреждения не влияет.',
+          ),
+          value: c.testMode.enabled,
+          onChanged: locked ? null : c.testMode.setEnabled,
         ),
         if (c.running && (c.geoAdaptive || c.experimentLog))
           ExcludeSemantics(

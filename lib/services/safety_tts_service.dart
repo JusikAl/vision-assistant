@@ -96,6 +96,29 @@ class _Speech {
   }
 }
 
+/// A phrase began to play or ended, for the field-test log. Times are the
+/// engine's callbacks, not recorded sound.
+class SpeechTrace {
+  const SpeechTrace({
+    required this.started,
+    required this.text,
+    this.owner,
+    this.alert,
+    this.reason = '',
+  });
+  final bool started;
+  final String text;
+
+  /// Set for a VLM answer; null for other replies and for warnings.
+  final Object? owner;
+
+  /// Set for a warning.
+  final SafetyAlert? alert;
+
+  /// Why it ended: `completed`, `interrupted` or `error`.
+  final String reason;
+}
+
 /// One engine and one serialized speaker for warnings and voice/VLM replies.
 /// Queue bounds: one active utterance, latest scene alerts, one manual reply.
 class SafetyTtsService {
@@ -165,6 +188,21 @@ class SafetyTtsService {
   /// A warning began to play (engine start callback, once per spoken job).
   /// Used by the geo-context experiment log to tie speech to its frame.
   void Function(SafetyAlert alert)? onAlertSpoken;
+
+  /// Start (once per spoken job) and end of every phrase; observes only.
+  void Function(SpeechTrace trace)? onSpeechTrace;
+
+  /// See [SafetyService.onTrack].
+  set onTrack(
+    void Function(
+      bool confirmed,
+      String className,
+      int trackId,
+      double threshold,
+      double confidence,
+    )?
+    value,
+  ) => _safety.onTrack = value;
   DateTime? _speakRequestedAt;
   int? _speakRequestedUs;
   final Map<String, DateTime> _confirmedAt = {};
@@ -320,6 +358,16 @@ class SafetyTtsService {
       }
       final alert = active.alert;
       if (alert != null && firstStart) onAlertSpoken?.call(alert);
+      if (firstStart) {
+        onSpeechTrace?.call(
+          SpeechTrace(
+            started: true,
+            text: active.text,
+            owner: active.owner,
+            alert: alert,
+          ),
+        );
+      }
       if (alert == null && firstStart) {
         onMessageStarted?.call(active.owner, {
           'tts_queue_ms':
@@ -699,6 +747,7 @@ class SafetyTtsService {
         );
         final watch = Stopwatch()..start();
         var resumed = false;
+        var ending = 'error'; // for onSpeechTrace only
         try {
           // Our cancellation also covers engines whose speak future never
           // resolves after stop. Native stop still precedes the next speak.
@@ -804,6 +853,7 @@ class SafetyTtsService {
               _event('TTS_RESUME_QUEUED', job, 'RETRY_AFTER_ENGINE_ERROR');
             }
           } else if (job.cancelled.isCompleted) {
+            ending = 'interrupted';
             state = SafetyTtsState.interrupting;
             _event('TTS_INTERRUPTED', job, job.cancelReason);
             if (job.cancelReason == 'HIGHER_PRIORITY' && job.alert != null) {
@@ -829,6 +879,7 @@ class SafetyTtsService {
               resumed = true;
             }
           } else if (result == 1) {
+            ending = 'completed';
             offlineVoiceReady = true;
             lastError = null;
             if (job.alert != null) {
@@ -885,6 +936,17 @@ class SafetyTtsService {
             'TTS PERF priority=${job.priority} '
             'speech_ms=${watch.elapsedMilliseconds} cancelled=${job.cancelled.isCompleted}',
           );
+          if (job.startedUs != null) {
+            onSpeechTrace?.call(
+              SpeechTrace(
+                started: false,
+                text: job.text,
+                owner: job.owner,
+                alert: job.alert,
+                reason: ending,
+              ),
+            );
+          }
           if (!resumed) job.finish();
           if (job.alert != null && _messageIds[job.alert!.key] == job.id) {
             _enqueuedUs.remove(job.alert!.key);

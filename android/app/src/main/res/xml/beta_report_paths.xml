@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-files-path name="beta_reports" path="beta-reports/" />
+    <!-- Zips of field-test sessions, shared only by the export button. -->
+    <external-files-path name="test_exports" path="test-exports/" />
 </paths>

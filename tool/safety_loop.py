@@ -220,15 +220,16 @@ class SceneAnalyzer:
             best = members[0]
             a = best.alert
             text, named = a.text, a.named_text
+            where = position(best.side)
             collective = best.group == "vehicle"
             if len(members) > 1 and best.group is not None:
-                text = f"{position(best.side)} {'транспорт' if collective else 'несколько препятствий'}"
+                text = f"{where} {'транспорт' if collective else 'несколько препятствий'}"
                 names = []
                 for o in members:
                     spoken = RULES.get(o.class_name, (None,))[0]
                     if spoken is not None and spoken not in names:
                         names.append(spoken)
-                named = f"{position(best.side)} {', '.join(names)}"
+                named = f"{where} {', '.join(names)}"
             elif len(members) > 1:
                 noun = PLURALS.get(best.class_name)
                 sides = []
@@ -246,7 +247,7 @@ class SceneAnalyzer:
             wording_key = f"{key}:{','.join(str(o.track_id) for o in members)}"
             if a.priority < 4 and "метра" not in text:
                 old = self.wording.get(wording_key)
-                if (old is None or old[0] == text
+                if (old is None or old[0] == text or not old[0].startswith(where)
                         or now - self.wording_evidence[wording_key] > self.max_gap):
                     self.wording[wording_key] = (text, text, 0)
                     self.wording_evidence[wording_key] = min(o.alert.observed_at for o in members)
@@ -303,6 +304,11 @@ class SafetyLoop:
         self.max_gap = loop["max_frame_gap_ms"] * MS
         self.max_missed_unconfirmed = loop["max_missed_unconfirmed"]
         self.max_missed_confirmed = loop["max_missed_confirmed"]
+        # 0: every stairs track has its own cooldown, as in the builds whose
+        # logs have no same_stairs_gap_ms (geo_replay.log_config).
+        self.same_stairs_gap = loop.get("same_stairs_gap_ms", 0) * MS
+        self.stairs_scene = 0
+        self.stairs_seen_at: int | None = None
         self.detail = detail
         self.analyzer = SceneAnalyzer(loop)
         self.tracks: list[Track] = []
@@ -407,9 +413,15 @@ class SafetyLoop:
             text = f"{position(track.side)} {GROUPS[group] if group else rule[0]}"
             named = None if group is None else f"{position(track.side)} {rule[0]}"
             priority = P1 if track.side == "center" else (P2 if rule[1] >= 2 else P3)
+            source = f"track:{track.id}"
+            if name == "stairs" and self.same_stairs_gap:
+                if self.stairs_seen_at is None or now - self.stairs_seen_at > self.same_stairs_gap:
+                    self.stairs_scene += 1
+                self.stairs_seen_at = now
+                source = f"scene:{self.stairs_scene}"
             alert = Alert(
                 key=key, text=text, priority=priority,
-                identities=[f"{name}:track:{track.id}:{track.side}:{priority}"
+                identities=[f"{name}:{source}:{track.side}:{priority}"
                             + (":approaching" if track.approaching else "")],
                 approaching=track.approaching, observed_at=now - age_us, confidence=float(confidence),
                 qualitative_text=text, named_text=named, frame_seq=frame_seq,

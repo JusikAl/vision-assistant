@@ -399,6 +399,18 @@ void main() {
       },
     );
 
+    test('a lost server matters only until the answer is spoken', () async {
+      backend.gate = Completer();
+      final pending = service.describe();
+      await settle();
+      expect(service.isWaitingForAnswer, isTrue);
+      backend.sink!('На снимке: слева стул.');
+      expect((service.isBusy, service.isWaitingForAnswer), (true, false));
+      backend.gate!.complete(backend.response());
+      await pending;
+      expect((service.isBusy, service.isWaitingForAnswer), (false, false));
+    });
+
     test('a cancel stops a streamed answer', () async {
       backend.gate = Completer();
       final pending = service.describe();
@@ -470,6 +482,23 @@ void main() {
       backend.gate!.complete(backend.response());
       expect(await pending, 'На снимке: слева стоит стул. Людей нет.');
       expect(service.lastMeasurement!['filter_rules'], ['grounding_dog']);
+    });
+
+    test('a description speaks only its first three sentences', () async {
+      backend.gate = Completer();
+      final pending = service.describe();
+      await settle();
+      backend.sink!('Слева стоит стул.');
+      backend.sink!('Идите прямо.'); // counted, although never spoken
+      backend.sink!('Справа окно.');
+      backend.sink!('Впереди дверь.'); // past the limit
+      await settle();
+      backend.gate!.complete(backend.response());
+      expect(await pending, 'На снимке: слева стоит стул. Справа окно.');
+      expect(service.lastMeasurement!['filter_rules'], [
+        'movement_imperative',
+        'sentence_limit',
+      ]);
     });
 
     test('HTTP sends the phone classes and takes the server ones', () async {

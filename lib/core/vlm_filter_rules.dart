@@ -68,6 +68,7 @@ class VlmFilterRules {
     required this.prefixPattern,
     required this.unavailable,
     this.grounding,
+    this.maxSentences = const {},
     this.fallback = false,
   });
 
@@ -83,6 +84,15 @@ class VlmFilterRules {
 
   /// Check against the detector after generation; null when the file has none.
   final VlmGrounding? grounding;
+
+  /// Task name -> how many sentences of an answer are considered; later
+  /// ones are dropped as [sentenceLimitRule]. A task not listed: all.
+  final Map<String, int> maxSentences;
+
+  /// Rule id of a sentence past [sentenceLimit].
+  static const sentenceLimitRule = 'sentence_limit';
+
+  int? sentenceLimit(String task) => maxSentences[task];
 
   /// The bundled rules could not be read: every answer is withheld, since an
   /// unfiltered answer must never be spoken.
@@ -159,6 +169,15 @@ class VlmFilterRules {
                 ),
             ]),
           );
+    final maxSentences = <String, int>{
+      for (final e in (json['max_sentences'] as Map? ?? const {}).entries)
+        if (!(e.key as String).startsWith('_')) e.key as String: e.value as int,
+    };
+    for (final MapEntry(:key, :value) in maxSentences.entries) {
+      if (!const {'describe', 'read', 'bus'}.contains(key) || value < 1) {
+        throw FormatException('max_sentences: bad entry $key=$value');
+      }
+    }
     return VlmFilterRules(
       rules: List.unmodifiable(rules),
       categoryTasks: Map.unmodifiable(tasks),
@@ -167,6 +186,7 @@ class VlmFilterRules {
       prefixPattern: _re(expand(json['prefix_pattern'] as String, macros)),
       unavailable: json['unavailable'] as String,
       grounding: grounding,
+      maxSentences: Map.unmodifiable(maxSentences),
     );
   }
 

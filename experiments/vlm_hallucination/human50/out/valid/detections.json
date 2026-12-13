@@ -1,0 +1,1114 @@
+{
+ "IMG_20851.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.8602,
+    "cx": 0.5625
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ },
+ "IMG_20921.jpg": {
+  "phone": [
+   {
+    "class": "motorcycle",
+    "confidence": 0.9261,
+    "cx": 0.5038
+   }
+  ],
+  "server": [
+   "motorcycle"
+  ],
+  "truth": [
+   "motorcycle"
+  ]
+ },
+ "IMG_20992.jpg": {
+  "phone": [
+   {
+    "class": "manhole",
+    "confidence": 0.9342,
+    "cx": 0.5028
+   }
+  ],
+  "server": [
+   "manhole"
+  ],
+  "truth": [
+   "manhole"
+  ]
+ },
+ "IMG_21062.jpg": {
+  "phone": [
+   {
+    "class": "tree",
+    "confidence": 0.6773,
+    "cx": 0.5872
+   },
+   {
+    "class": "tree",
+    "confidence": 0.1093,
+    "cx": 0.8277
+   }
+  ],
+  "server": [
+   "tree"
+  ],
+  "truth": [
+   "tree"
+  ]
+ },
+ "IMG_21132.jpg": {
+  "phone": [
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.7896,
+    "cx": 0.5055
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.7438,
+    "cx": 0.5306
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.6259,
+    "cx": 0.0648
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.3856,
+    "cx": 0.5296
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.3605,
+    "cx": 0.9268
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.3509,
+    "cx": 0.5515
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.221,
+    "cx": 0.2539
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.2039,
+    "cx": 0.2472
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.1466,
+    "cx": 0.7744
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.1375,
+    "cx": 0.0971
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.1111,
+    "cx": 0.8338
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.1034,
+    "cx": 0.9028
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.1022,
+    "cx": 0.6948
+   }
+  ],
+  "server": [
+   "pedestrian crosswalk"
+  ],
+  "truth": [
+   "pedestrian crosswalk"
+  ]
+ },
+ "IMG_21202.jpg": {
+  "phone": [
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.8368,
+    "cx": 0.5
+   }
+  ],
+  "server": [
+   "pedestrian crosswalk"
+  ],
+  "truth": [
+   "pedestrian crosswalk"
+  ]
+ },
+ "IMG_21272.jpg": {
+  "phone": [
+   {
+    "class": "guard rail",
+    "confidence": 0.5356,
+    "cx": 0.5845
+   },
+   {
+    "class": "road",
+    "confidence": 0.2331,
+    "cx": 0.5004
+   }
+  ],
+  "server": [
+   "guard rail",
+   "road"
+  ],
+  "truth": [
+   "guard rail"
+  ]
+ },
+ "IMG_21343.jpg": {
+  "phone": [
+   {
+    "class": "stairs",
+    "confidence": 0.3381,
+    "cx": 0.5039
+   }
+  ],
+  "server": [
+   "stairs"
+  ],
+  "truth": [
+   "stairs"
+  ]
+ },
+ "IMG_21413.jpg": {
+  "phone": [
+   {
+    "class": "chair",
+    "confidence": 0.709,
+    "cx": 0.5189
+   },
+   {
+    "class": "chair",
+    "confidence": 0.5865,
+    "cx": 0.5155
+   }
+  ],
+  "server": [
+   "chair"
+  ],
+  "truth": [
+   "chair"
+  ]
+ },
+ "IMG_21483.jpg": {
+  "phone": [
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.7727,
+    "cx": 0.5416
+   }
+  ],
+  "server": [
+   "pedestrian crosswalk"
+  ],
+  "truth": [
+   "pedestrian crosswalk"
+  ]
+ },
+ "IMG_21553.jpg": {
+  "phone": [
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.8338,
+    "cx": 0.4827
+   }
+  ],
+  "server": [
+   "pedestrian crosswalk"
+  ],
+  "truth": [
+   "pedestrian crosswalk"
+  ]
+ },
+ "IMG_21623.jpg": {
+  "phone": [
+   {
+    "class": "tree",
+    "confidence": 0.5752,
+    "cx": 0.5072
+   }
+  ],
+  "server": [
+   "tree"
+  ],
+  "truth": [
+   "tree"
+  ]
+ },
+ "IMG_21694.jpg": {
+  "phone": [
+   {
+    "class": "manhole",
+    "confidence": 0.9513,
+    "cx": 0.4692
+   }
+  ],
+  "server": [
+   "manhole"
+  ],
+  "truth": [
+   "manhole"
+  ]
+ },
+ "IMG_21764.jpg": {
+  "phone": [
+   {
+    "class": "tree",
+    "confidence": 0.7915,
+    "cx": 0.8645
+   },
+   {
+    "class": "tree",
+    "confidence": 0.2852,
+    "cx": 0.3088
+   },
+   {
+    "class": "tree",
+    "confidence": 0.1488,
+    "cx": 0.6527
+   },
+   {
+    "class": "tree",
+    "confidence": 0.1343,
+    "cx": 0.5472
+   }
+  ],
+  "server": [
+   "tree"
+  ],
+  "truth": [
+   "tree"
+  ]
+ },
+ "IMG_21834.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.8629,
+    "cx": 0.528
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ },
+ "IMG_21904.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.8566,
+    "cx": 0.532
+   },
+   {
+    "class": "car",
+    "confidence": 0.1289,
+    "cx": 0.544
+   },
+   {
+    "class": "car",
+    "confidence": 0.1145,
+    "cx": 0.6148
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car",
+   "truck"
+  ]
+ },
+ "IMG_21974.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.9068,
+    "cx": 0.5
+   },
+   {
+    "class": "car",
+    "confidence": 0.3151,
+    "cx": 0.1187
+   },
+   {
+    "class": "car",
+    "confidence": 0.2157,
+    "cx": 0.1335
+   },
+   {
+    "class": "car",
+    "confidence": 0.2156,
+    "cx": 0.9174
+   },
+   {
+    "class": "car",
+    "confidence": 0.1106,
+    "cx": 0.9284
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ },
+ "IMG_22045.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.8563,
+    "cx": 0.6683
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ },
+ "IMG_22115.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.9362,
+    "cx": 0.4983
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ },
+ "IMG_22185.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.915,
+    "cx": 0.4669
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ },
+ "IMG_22255.jpg": {
+  "phone": [
+   {
+    "class": "chair",
+    "confidence": 0.9157,
+    "cx": 0.4832
+   }
+  ],
+  "server": [
+   "chair"
+  ],
+  "truth": [
+   "chair"
+  ]
+ },
+ "IMG_22326.jpg": {
+  "phone": [
+   {
+    "class": "traffic sign",
+    "confidence": 0.7906,
+    "cx": 0.4465
+   }
+  ],
+  "server": [
+   "traffic sign"
+  ],
+  "truth": [
+   "traffic sign"
+  ]
+ },
+ "IMG_22396.jpg": {
+  "phone": [
+   {
+    "class": "stairs",
+    "confidence": 0.6007,
+    "cx": 0.2812
+   }
+  ],
+  "server": [
+   "stairs"
+  ],
+  "truth": [
+   "stairs"
+  ]
+ },
+ "IMG_22466.jpg": {
+  "phone": [
+   {
+    "class": "traffic cone",
+    "confidence": 0.821,
+    "cx": 0.514
+   }
+  ],
+  "server": [
+   "traffic cone"
+  ],
+  "truth": [
+   "traffic cone"
+  ]
+ },
+ "IMG_22536.jpg": {
+  "phone": [
+   {
+    "class": "fire hydrant",
+    "confidence": 0.9234,
+    "cx": 0.4974
+   }
+  ],
+  "server": [
+   "fire hydrant"
+  ],
+  "truth": [
+   "fire hydrant"
+  ]
+ },
+ "IMG_22606.jpg": {
+  "phone": [
+   {
+    "class": "electrical box",
+    "confidence": 0.9338,
+    "cx": 0.5885
+   },
+   {
+    "class": "electrical box",
+    "confidence": 0.2617,
+    "cx": 0.3517
+   }
+  ],
+  "server": [
+   "electrical box"
+  ],
+  "truth": [
+   "electrical box"
+  ]
+ },
+ "IMG_22677.jpg": {
+  "phone": [
+   {
+    "class": "electrical pole",
+    "confidence": 0.8565,
+    "cx": 0.519
+   }
+  ],
+  "server": [
+   "electrical pole"
+  ],
+  "truth": [
+   "electrical pole"
+  ]
+ },
+ "IMG_22747.jpg": {
+  "phone": [
+   {
+    "class": "traffic sign",
+    "confidence": 0.8619,
+    "cx": 0.5534
+   }
+  ],
+  "server": [
+   "person",
+   "traffic sign"
+  ],
+  "truth": [
+   "traffic sign"
+  ]
+ },
+ "IMG_22817.jpg": {
+  "phone": [
+   {
+    "class": "manhole",
+    "confidence": 0.9509,
+    "cx": 0.4832
+   }
+  ],
+  "server": [
+   "manhole"
+  ],
+  "truth": [
+   "manhole"
+  ]
+ },
+ "IMG_22887.jpg": {
+  "phone": [
+   {
+    "class": "traffic sign",
+    "confidence": 0.4688,
+    "cx": 0.501
+   }
+  ],
+  "server": [
+   "traffic sign"
+  ],
+  "truth": [
+   "traffic sign"
+  ]
+ },
+ "IMG_22957.jpg": {
+  "phone": [
+   {
+    "class": "truck",
+    "confidence": 0.8408,
+    "cx": 0.5538
+   }
+  ],
+  "server": [
+   "truck"
+  ],
+  "truth": [
+   "truck"
+  ]
+ },
+ "IMG_23028.jpg": {
+  "phone": [
+   {
+    "class": "chair",
+    "confidence": 0.947,
+    "cx": 0.4807
+   }
+  ],
+  "server": [
+   "chair"
+  ],
+  "truth": [
+   "chair"
+  ]
+ },
+ "IMG_23098.jpg": {
+  "phone": [
+   {
+    "class": "dog",
+    "confidence": 0.9038,
+    "cx": 0.34
+   }
+  ],
+  "server": [
+   "dog"
+  ],
+  "truth": [
+   "dog"
+  ]
+ },
+ "IMG_23168.jpg": {
+  "phone": [
+   {
+    "class": "bus",
+    "confidence": 0.8086,
+    "cx": 0.3441
+   },
+   {
+    "class": "bus",
+    "confidence": 0.7066,
+    "cx": 0.8279
+   },
+   {
+    "class": "car",
+    "confidence": 0.5476,
+    "cx": 0.3111
+   },
+   {
+    "class": "bus",
+    "confidence": 0.5332,
+    "cx": 0.3027
+   },
+   {
+    "class": "bus",
+    "confidence": 0.5273,
+    "cx": 0.1165
+   },
+   {
+    "class": "bus",
+    "confidence": 0.43,
+    "cx": 0.1852
+   },
+   {
+    "class": "car",
+    "confidence": 0.397,
+    "cx": 0.6097
+   },
+   {
+    "class": "car",
+    "confidence": 0.3966,
+    "cx": 0.643
+   },
+   {
+    "class": "car",
+    "confidence": 0.3642,
+    "cx": 0.8161
+   },
+   {
+    "class": "bus",
+    "confidence": 0.3565,
+    "cx": 0.0592
+   },
+   {
+    "class": "car",
+    "confidence": 0.3516,
+    "cx": 0.0632
+   },
+   {
+    "class": "bus",
+    "confidence": 0.3457,
+    "cx": 0.9436
+   },
+   {
+    "class": "bus",
+    "confidence": 0.3094,
+    "cx": 0.107
+   },
+   {
+    "class": "bus",
+    "confidence": 0.3039,
+    "cx": 0.6125
+   },
+   {
+    "class": "bus",
+    "confidence": 0.2725,
+    "cx": 0.472
+   },
+   {
+    "class": "bus",
+    "confidence": 0.2541,
+    "cx": 0.3128
+   },
+   {
+    "class": "bus",
+    "confidence": 0.2507,
+    "cx": 0.9391
+   },
+   {
+    "class": "bus",
+    "confidence": 0.2244,
+    "cx": 0.1726
+   },
+   {
+    "class": "car",
+    "confidence": 0.2055,
+    "cx": 0.1798
+   },
+   {
+    "class": "bus",
+    "confidence": 0.193,
+    "cx": 0.4623
+   },
+   {
+    "class": "car",
+    "confidence": 0.1865,
+    "cx": 0.3115
+   },
+   {
+    "class": "car",
+    "confidence": 0.1545,
+    "cx": 0.7326
+   },
+   {
+    "class": "bus",
+    "confidence": 0.1433,
+    "cx": 0.2146
+   },
+   {
+    "class": "bus",
+    "confidence": 0.1293,
+    "cx": 0.9451
+   },
+   {
+    "class": "bus",
+    "confidence": 0.1198,
+    "cx": 0.1877
+   },
+   {
+    "class": "bus",
+    "confidence": 0.1003,
+    "cx": 0.9724
+   }
+  ],
+  "server": [
+   "bus",
+   "car"
+  ],
+  "truth": [
+   "bus",
+   "car"
+  ]
+ },
+ "IMG_23238.jpg": {
+  "phone": [
+   {
+    "class": "chair",
+    "confidence": 0.374,
+    "cx": 0.327
+   },
+   {
+    "class": "chair",
+    "confidence": 0.1356,
+    "cx": 0.5482
+   }
+  ],
+  "server": [
+   "chair"
+  ],
+  "truth": [
+   "chair"
+  ]
+ },
+ "IMG_23308.jpg": {
+  "phone": [
+   {
+    "class": "dustbin",
+    "confidence": 0.8788,
+    "cx": 0.5061
+   }
+  ],
+  "server": [
+   "dustbin"
+  ],
+  "truth": [
+   "dustbin"
+  ]
+ },
+ "IMG_23379.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.81,
+    "cx": 0.5083
+   },
+   {
+    "class": "car",
+    "confidence": 0.4408,
+    "cx": 0.0616
+   },
+   {
+    "class": "car",
+    "confidence": 0.2453,
+    "cx": 0.9582
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ },
+ "IMG_23449.jpg": {
+  "phone": [
+   {
+    "class": "electrical pole",
+    "confidence": 0.7936,
+    "cx": 0.4509
+   }
+  ],
+  "server": [
+   "electrical pole"
+  ],
+  "truth": [
+   "electrical pole"
+  ]
+ },
+ "IMG_23519.jpg": {
+  "phone": [
+   {
+    "class": "building",
+    "confidence": 0.841,
+    "cx": 0.5013
+   }
+  ],
+  "server": [
+   "building"
+  ],
+  "truth": [
+   "building"
+  ]
+ },
+ "IMG_23589.jpg": {
+  "phone": [
+   {
+    "class": "guard rail",
+    "confidence": 0.6571,
+    "cx": 0.4964
+   }
+  ],
+  "server": [
+   "guard rail"
+  ],
+  "truth": [
+   "guard rail"
+  ]
+ },
+ "IMG_23660.jpg": {
+  "phone": [
+   {
+    "class": "traffic cone",
+    "confidence": 0.7621,
+    "cx": 0.3635
+   }
+  ],
+  "server": [
+   "traffic cone"
+  ],
+  "truth": [
+   "traffic cone"
+  ]
+ },
+ "IMG_23730.jpg": {
+  "phone": [
+   {
+    "class": "traffic cone",
+    "confidence": 0.702,
+    "cx": 0.1895
+   },
+   {
+    "class": "traffic cone",
+    "confidence": 0.6295,
+    "cx": 0.6832
+   }
+  ],
+  "server": [
+   "building",
+   "traffic cone"
+  ],
+  "truth": [
+   "traffic cone"
+  ]
+ },
+ "IMG_23800.jpg": {
+  "phone": [
+   {
+    "class": "road",
+    "confidence": 0.7016,
+    "cx": 0.5022
+   },
+   {
+    "class": "tree",
+    "confidence": 0.6702,
+    "cx": 0.5072
+   },
+   {
+    "class": "person",
+    "confidence": 0.6404,
+    "cx": 0.9763
+   },
+   {
+    "class": "tree",
+    "confidence": 0.6097,
+    "cx": 0.2997
+   },
+   {
+    "class": "person",
+    "confidence": 0.6034,
+    "cx": 0.9282
+   },
+   {
+    "class": "tree",
+    "confidence": 0.5779,
+    "cx": 0.112
+   },
+   {
+    "class": "person",
+    "confidence": 0.4449,
+    "cx": 0.8659
+   },
+   {
+    "class": "tree",
+    "confidence": 0.3465,
+    "cx": 0.9619
+   },
+   {
+    "class": "tree",
+    "confidence": 0.217,
+    "cx": 0.818
+   },
+   {
+    "class": "tree",
+    "confidence": 0.1869,
+    "cx": 0.7169
+   },
+   {
+    "class": "building",
+    "confidence": 0.1794,
+    "cx": 0.9166
+   },
+   {
+    "class": "tree",
+    "confidence": 0.1136,
+    "cx": 0.8535
+   }
+  ],
+  "server": [
+   "dustbin",
+   "person",
+   "road",
+   "tree"
+  ],
+  "truth": [
+   "dustbin",
+   "person",
+   "road",
+   "tree"
+  ]
+ },
+ "IMG_23870.jpg": {
+  "phone": [
+   {
+    "class": "road",
+    "confidence": 0.2349,
+    "cx": 0.8104
+   },
+   {
+    "class": "person",
+    "confidence": 0.1725,
+    "cx": 0.5011
+   },
+   {
+    "class": "road",
+    "confidence": 0.107,
+    "cx": 0.1358
+   }
+  ],
+  "server": [
+   "person"
+  ],
+  "truth": [
+   "person"
+  ]
+ },
+ "IMG_23940.jpg": {
+  "phone": [
+   {
+    "class": "building",
+    "confidence": 0.2523,
+    "cx": 0.4574
+   },
+   {
+    "class": "manhole",
+    "confidence": 0.1822,
+    "cx": 0.4581
+   }
+  ],
+  "server": [
+   "building"
+  ],
+  "truth": [
+   "building"
+  ]
+ },
+ "IMG_24011.jpg": {
+  "phone": [
+   {
+    "class": "stairs",
+    "confidence": 0.9156,
+    "cx": 0.5021
+   }
+  ],
+  "server": [
+   "stairs"
+  ],
+  "truth": [
+   "stairs"
+  ]
+ },
+ "IMG_24081.jpg": {
+  "phone": [
+   {
+    "class": "stairs",
+    "confidence": 0.8088,
+    "cx": 0.4857
+   }
+  ],
+  "server": [
+   "stairs"
+  ],
+  "truth": [
+   "stairs"
+  ]
+ },
+ "IMG_24151.jpg": {
+  "phone": [
+   {
+    "class": "bench",
+    "confidence": 0.6723,
+    "cx": 0.4537
+   }
+  ],
+  "server": [
+   "stairs"
+  ],
+  "truth": [
+   "stairs"
+  ]
+ },
+ "IMG_24221.jpg": {
+  "phone": [
+   {
+    "class": "building",
+    "confidence": 0.3331,
+    "cx": 0.2845
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.1877,
+    "cx": 0.4748
+   },
+   {
+    "class": "pedestrian crosswalk",
+    "confidence": 0.1094,
+    "cx": 0.015
+   }
+  ],
+  "server": [
+   "pedestrian crosswalk"
+  ],
+  "truth": [
+   "pedestrian crosswalk"
+  ]
+ },
+ "IMG_24291.jpg": {
+  "phone": [
+   {
+    "class": "car",
+    "confidence": 0.8195,
+    "cx": 0.5029
+   }
+  ],
+  "server": [
+   "car"
+  ],
+  "truth": [
+   "car"
+  ]
+ }
+}

@@ -4,14 +4,14 @@
   "machine": "development laptop (the article's server)",
   "per_sentence_ms": {
     "n": 435,
-    "median": 0.0335,
-    "p90": 0.0738,
-    "max": 0.1426
+    "median": 0.0324,
+    "p90": 0.0744,
+    "max": 0.1554
   },
   "per_answer_ms": {
     "n": 120,
-    "median": 0.1504,
-    "p90": 0.2285,
-    "max": 0.3369
+    "median": 0.1234,
+    "p90": 0.2075,
+    "max": 0.3086
   }
 }

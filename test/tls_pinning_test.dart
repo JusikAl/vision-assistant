@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show HandshakeException, InternetAddress;
+import 'dart:io' show File, HandshakeException, InternetAddress;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -109,6 +109,24 @@ void main() {
       // Old 8-character codes (40 bits) are no longer accepted.
       expect(normalizePairingCode('ABCD-EFGH'), isNull);
       expect(normalizePairingCode(null), isNull);
+    });
+
+    test('the phone storage and the server use the same code format', () {
+      // LanBridge.kt kept the old 8-character format, so saving a code failed
+      // and the app stayed UNPAIRED.
+      final kotlin = File(
+        'android/app/src/main/kotlin/kz/navisense/app/LanBridge.kt',
+      ).readAsStringSync();
+      expect(
+        kotlin,
+        contains('Regex("^[$pairingAlphabet]{$pairingCodeLength}\$")'),
+      );
+      final python = File('backend/pairing.py').readAsStringSync();
+      expect(python, contains('ALPHABET = "$pairingAlphabet"'));
+      expect(
+        python,
+        matches(RegExp('^LENGTH = $pairingCodeLength\\s*\$', multiLine: true)),
+      );
     });
 
     test('HMAC values match backend/pairing.py', () {

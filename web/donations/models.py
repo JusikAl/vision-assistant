@@ -9,10 +9,13 @@ class Donation(models.Model):
 
     DonationAlerts is an external profile link: the site never sees those
     payments, so only providers with a server-side API are recorded here.
+    DEMO rows come from the simulated payment (DONATION_DEMO_MODE, donations/demo.py):
+    no money moved and no provider was called; they are always is_test.
     """
 
     class Provider(models.TextChoices):
         FREEDOMPAY = "freedompay", "FreedomPay"
+        DEMO = "demo", "Демо-оплата (без денег)"
 
     class Status(models.TextChoices):
         CREATED = "created", "Создан"

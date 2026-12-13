@@ -85,6 +85,9 @@ even if no new frames arrive.
 Per class/direction cooldown is 12/20/30 seconds for priorities 3/2/1, measured
 from successful completion, or from the attempt if interrupted/failed. Cooldown
 survives mode changes and Stop/Start. Confirmation/scene evidence does not.
+Stairs confirmed again within 5 seconds (`SafetyService.sameStairsGap`) keep one
+cooldown per side even when the tracker starts a new track; P0 stairs and every
+other class keep a cooldown per track.
 Muting stops automatic warnings but still permits explicit command replies.
 Backgrounding clears speech and disables automatic warnings until resume.
 

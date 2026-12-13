@@ -8,6 +8,13 @@
   C  base thresholds; a class dangerous in the zone is accepted on its first
      frame (geo.strategy "confirm", geo.zone_confirmation_frames = 1)
 
+Baselines without the zone (the fair comparison: is the zone needed at all,
+or would a lower threshold everywhere do the same?):
+  B-all  the lowered threshold of B on every frame, whatever the zone, for
+         every class that is dangerous in some zone (the union of geo.lowered)
+  C-all  the first-frame confirmation of C on every frame for the same classes
+They exist only in this replay; the app has no such mode.
+
 Forced zones (default). B and C run with the whole log placed in one zone
 (roadway, crossing, stop, entrance), one zone at a time. This is an upper
 bound: on a real walk only part of the time is spent near such places.
@@ -16,7 +23,11 @@ Real zones (--real-zones). B and C take the zone each frame was logged with
 (the app's own estimate from GPS and map data), or with --zones-dir the zone
 the app's rules give for the logged GPS fix and the map data fetched after the
 walk (tool/geo_fetch_zones.py). The zone distribution and the map requests of
-every log are reported as well.
+every log are reported as well. Every object is then also tagged by where it
+was first warned (or, if lost, where A warned it): "zone" when its class is
+dangerous in the real zone of that frame, otherwise "elsewhere", and the
+summaries are split by it ("by_place"). A geo mode should gain in "zone" and
+add little "elsewhere"; B-all and C-all show what lowering everywhere costs.
 
 Safety loop: tool/safety_loop.py, the frame-exact port of
 lib/services/safety_service.dart (checked against the Dart service on
@@ -66,7 +77,9 @@ WALKS = ["experiments/field/2026-12-09/geo-20261209-084558Z.jsonl",
          "experiments/field/2026-12-10/geo-20261210-113428Z.jsonl",
          "experiments/field/2026-12-10/geo-20261210-113600Z.jsonl"]
 ZONES = ("roadway", "crossing", "stop", "entrance")
-MODES = {"A": "uniform", "B": "geo-threshold", "C": "geo-confirm"}
+MODES = {"A": "uniform", "B": "geo-threshold", "C": "geo-confirm",
+         "B-all": "geo-threshold", "C-all": "geo-confirm"}
+PLACES = ("zone", "elsewhere")
 SPEED = 1.4
 SPEECH_CPS = 14.0
 STALE_MS = 1500
@@ -82,6 +95,18 @@ def spread(values) -> dict:
         return {"n": 0}
     return {"n": len(values), "median_s": round(statistics.median(values), 3), "p90_s": round(pct(values, 0.9), 3),
             "median_m": round(statistics.median(values) * SPEED, 2), "p90_m": round(pct(values, 0.9) * SPEED, 2)}
+
+
+def everywhere_config(config: dict) -> dict:
+    """The config of B-all and C-all: every zone, "other" included, lists every
+    class that is dangerous in some zone, so the geo rule applies on every frame."""
+    union = sorted({key for keys in config["geo"]["lowered"].values() for key in keys})
+    return {**config, "geo": {**config["geo"], "lowered": {zone: union for zone in safety_config.ZONES}}}
+
+
+def place_of(config: dict, zone_of):
+    """Frame, class -> "zone" if the class is dangerous in the frame's (real) zone, else "elsewhere"."""
+    return lambda frame, name: "zone" if safety_config.dangerous(config, name, zone_of(frame)) else "elsewhere"
 
 
 def box_key(box) -> tuple:
@@ -152,6 +177,7 @@ def compare(base: Run, other: Run) -> list[dict]:
         t_base = base.t_s(obj["first_alert"])
         t_other = other.t_s(min(firsts)) if firsts else None
         rows.append({"class": obj["class"], "status": "matched" if firsts else "lost",
+                     "i_a": obj["first_alert"], "i_x": min(firsts) if firsts else None,
                      "t_a_s": round(t_base, 3), "t_x_s": None if t_other is None else round(t_other, 3),
                      "gain_s": None if t_other is None else round(t_base - t_other, 3),
                      "delay_a_s": round(t_base - obj["first_camera_us"] / 1e6, 3),
@@ -162,9 +188,32 @@ def compare(base: Run, other: Run) -> list[dict]:
     for tid, obj in other.warned().items():
         if tid not in claimed:
             rows.append({"class": obj["class"], "status": "new", "t_a_s": None,
+                         "i_a": None, "i_x": obj["first_alert"],
                          "t_x_s": round(other.t_s(obj["first_alert"]), 3), "gain_s": None, "delay_a_s": None,
                          "single_frame_x": other.single_frame(obj)})
     return rows
+
+
+def tag(rows: list[dict], frames, place) -> list[dict]:
+    """Drop the frame indices of compare(); with real zones, add where the row happened."""
+    for r in rows:
+        i_a, i_x = r.pop("i_a"), r.pop("i_x")
+        r["where"] = place(frames[i_x if i_x is not None else i_a], r["class"]) if place else ""
+    return rows
+
+
+def by_place(rows: list[dict], run_objects: list[dict]) -> dict:
+    out = {}
+    for where in PLACES:
+        objs = [o for o in run_objects if o.get("where") == where]
+        singles = [o["single"] for o in objs if o["single"] is not None]
+        part = [r for r in rows if r.get("where") == where]
+        out[where] = {"objects_warned": len(objs),
+                      "earlier": sum(r["status"] == "matched" and r["gain_s"] > 0 for r in part),
+                      "new_objects": sum(r["status"] == "new" for r in part),
+                      "lost_objects": sum(r["status"] == "lost" for r in part),
+                      "single_frame": sum(singles), "single_frame_checked": len(singles)}
+    return out
 
 
 def summarize(rows: list[dict], run_objects: list[dict], spoken: int) -> dict:
@@ -178,7 +227,8 @@ def summarize(rows: list[dict], run_objects: list[dict], spoken: int) -> dict:
             "lost_objects": sum(r["status"] == "lost" for r in rows),
             "gain_all_matched": spread(gains), "gain_earlier_only": spread(earlier),
             "single_frame": sum(singles), "single_frame_checked": len(singles),
-            "single_frame_share": round(sum(singles) / len(singles), 4) if singles else None}
+            "single_frame_share": round(sum(singles) / len(singles), 4) if singles else None,
+            **({"by_place": by_place(rows, run_objects)} if any(o.get("where") for o in run_objects) else {})}
 
 
 def frame_zone_logged(frame) -> str:
@@ -228,6 +278,7 @@ def main(argv=None) -> int:
     parser.add_argument("--zones-dir", type=Path, help="with --real-zones: <log>.zones.jsonl fetched after the walk")
     args = parser.parse_args(argv)
     config = safety_config.load_config()
+    config_all = everywhere_config(config)
     scenarios = [("logged" if args.zones_dir is None else "fetched", None)] if args.real_zones \
         else [(z, z) for z in ZONES]
 
@@ -237,8 +288,16 @@ def main(argv=None) -> int:
         path = Path(name) if Path(name).is_absolute() else ROOT / name
         records, frames, session, check, logged_zone_of = load(path, config, args.zones_dir if args.real_zones else None)
         detail, offset = check["detail"], check["track_offset"]
+        # The stairs cooldown of the build that wrote the log (spoken counts).
+        rules, rules_all = gr.log_config(records, config), gr.log_config(records, config_all)
         base_zone_of = logged_zone_of if args.real_zones else (lambda f: "other")
-        a = Run(frames, base_zone_of, MODES["A"], config, detail, offset)
+        a = Run(frames, base_zone_of, MODES["A"], rules, detail, offset)
+        place = place_of(config, logged_zone_of) if args.real_zones else None
+
+        def objects_of(run: Run) -> list[dict]:
+            return [{"class": o["class"], "single": run.single_frame(o),
+                     **({"where": place(frames[o["first_alert"]], o["class"])} if place else {})}
+                    for o in run.warned().values()]
         if not args.real_zones:
             same = sum([{"key": x["key"], "priority": x["priority"]} for x in (f.logged or {}).get("alerts", [])]
                        == r["alerts"] for f, r in zip(frames, a.result["frames"]))
@@ -251,7 +310,7 @@ def main(argv=None) -> int:
                  "parity_speech_matched": f"{check['speech_matched']}/{check['speech_app']}",
                  **zone_report(records, frames, logged_zone_of if args.real_zones else frame_zone_logged)}
         logs.append(entry)
-        a_objects = [{"class": o["class"], "single": a.single_frame(o)} for o in a.warned().values()]
+        a_objects = objects_of(a)
         cell = per.setdefault(("A", "-"), {"rows": [], "objects": [], "spoken": 0})
         cell["objects"] += a_objects
         cell["spoken"] += len(a.result["warnings"])
@@ -260,23 +319,26 @@ def main(argv=None) -> int:
                                              for o in a.warned().values())
         cell.setdefault("app_spoken", 0)
         cell["app_spoken"] += len(app_speech)
-        for label, zone in scenarios:
-            zone_of = logged_zone_of if zone is None else (lambda f, z=zone: z)
-            for mode in ("B", "C"):
-                x = Run(frames, zone_of, MODES[mode], config, detail, offset)
-                rows = compare(a, x)
-                cell = per.setdefault((mode, label), {"rows": [], "objects": [], "spoken": 0})
-                cell["rows"] += rows
-                cell["objects"] += [{"class": o["class"], "single": x.single_frame(o)} for o in x.warned().values()]
-                cell["spoken"] += len(x.result["warnings"])
-                rows_out += [{"log": path.stem, "mode": mode, "zone": label, **r} for r in rows]
+        runs = [(label, mode, logged_zone_of if zone is None else (lambda f, z=zone: z), rules)
+                for label, zone in scenarios for mode in ("B", "C")]
+        # without the zone: the same rules on every frame (the zone function no longer matters)
+        runs += [("everywhere", mode, base_zone_of, rules_all) for mode in ("B-all", "C-all")]
+        for label, mode, zone_of, mode_config in runs:
+            x = Run(frames, zone_of, MODES[mode], mode_config, detail, offset)
+            rows = tag(compare(a, x), frames, place)
+            cell = per.setdefault((mode, label), {"rows": [], "objects": [], "spoken": 0})
+            cell["rows"] += rows
+            cell["objects"] += objects_of(x)
+            cell["spoken"] += len(x.result["warnings"])
+            rows_out += [{"log": path.stem, "mode": mode, "zone": label, **r} for r in rows]
 
     table, classes = [], []
     for (mode, label), cell in per.items():
         summary = summarize(cell["rows"], cell["objects"], cell["spoken"])
         if mode == "A":
             summary = {k: summary[k] for k in ("objects_warned", "spoken_model", "single_frame",
-                                               "single_frame_checked", "single_frame_share")}
+                                               "single_frame_checked", "single_frame_share", "by_place")
+                       if k in summary}
             summary["spoken_app"] = cell["app_spoken"]
             summary["delay_first_frame_to_alert"] = spread(cell["delays"])
         table.append({"mode": mode, "zone": label, **summary})
@@ -302,7 +364,8 @@ def main(argv=None) -> int:
         writer.writeheader()
         writer.writerows(classes)
     with (args.out / "objects.csv").open("w", encoding="utf-8", newline="") as f:
-        fields = ["log", "mode", "zone", "class", "status", "t_a_s", "t_x_s", "gain_s", "delay_a_s", "single_frame_x"]
+        fields = ["log", "mode", "zone", "class", "status", "t_a_s", "t_x_s", "gain_s", "delay_a_s", "single_frame_x",
+                  "where"]
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows_out)
@@ -310,7 +373,7 @@ def main(argv=None) -> int:
         print(e["log"], e["parity_alerts_identical"], "speech", e["parity_speech_matched"], e["zone_used"])
     for row in table:
         g = row.get("gain_earlier_only", {})
-        print(f"{row['mode']} {row['zone']:9} warned {row['objects_warned']:3} spoken {row['spoken_model']:3} "
+        print(f"{row['mode']:5} {row['zone']:10} warned {row['objects_warned']:3} spoken {row['spoken_model']:3} "
               f"new {row.get('new_objects', '-')!s:3} earlier {row.get('earlier', '-')!s:3} "
               f"gain med/p90 {g.get('median_s', '-')}/{g.get('p90_s', '-')} s "
               f"single {row['single_frame']}/{row['single_frame_checked']}")

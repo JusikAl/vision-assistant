@@ -1,0 +1,84 @@
+{
+  "walks_with_zones": {
+    "frames": 1909,
+    "zones": {
+      "roadway": 1536,
+      "crossing": 284,
+      "other": 89
+    },
+    "in_zone_share": 0.9534,
+    "objects_A": 81,
+    "B": {
+      "objects_warned": 81,
+      "earlier": 0,
+      "new_objects": 0,
+      "lost_objects": 0
+    },
+    "C": {
+      "objects_warned": 122,
+      "earlier": 5,
+      "new_objects": 41,
+      "lost_objects": 0
+    },
+    "C_new_not_in_next_frame": 38,
+    "C_new_in_next_frame": 0,
+    "C_new_next_frame_unknown": 3,
+    "C_new_classes": {
+      "car": 34,
+      "truck": 2,
+      "person": 4,
+      "bus": 1
+    }
+  },
+  "all_logs": [
+    {
+      "log": "geo-20261209-084558Z.jsonl",
+      "frames": 172,
+      "last_frame_s": 80.7,
+      "frame_age_median_ms": 317.0,
+      "results_per_s": 2.16,
+      "over_1500_ms_share": 0.012
+    },
+    {
+      "log": "geo-20261209-085452Z.jsonl",
+      "frames": 530,
+      "last_frame_s": 183.7,
+      "frame_age_median_ms": 212.4,
+      "results_per_s": 2.9,
+      "over_1500_ms_share": 0.009
+    },
+    {
+      "log": "geo-20261210-113428Z.jsonl",
+      "frames": 82,
+      "last_frame_s": 86.4,
+      "frame_age_median_ms": 1072.8,
+      "results_per_s": 0.96,
+      "over_1500_ms_share": 0.244
+    },
+    {
+      "log": "geo-20261210-113600Z.jsonl",
+      "frames": 349,
+      "last_frame_s": 160.6,
+      "frame_age_median_ms": 295.0,
+      "results_per_s": 2.19,
+      "over_1500_ms_share": 0.017
+    },
+    {
+      "log": "geo-20261212-100236Z.jsonl",
+      "frames": 963,
+      "last_frame_s": 438.6,
+      "frame_age_median_ms": 287.1,
+      "results_per_s": 2.21,
+      "over_1500_ms_share": 0.02
+    },
+    {
+      "log": "geo-20261212-101455Z.jsonl",
+      "frames": 946,
+      "last_frame_s": 355.8,
+      "frame_age_median_ms": 242.0,
+      "results_per_s": 2.67,
+      "over_1500_ms_share": 0.013
+    }
+  ],
+  "logs_2_to_4_per_s": 5
+}

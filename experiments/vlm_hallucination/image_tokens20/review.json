@@ -1,0 +1,42 @@
+{
+ "reviewer": "AI assistant (Claude) looking at each image; not a human annotator",
+ "date": "2026-12-11",
+ "setup": "run.py: bench config v2 (llama.cpp, qwen3-vl:2b-instruct Q4_K_M, prompt v2, presence penalty 1.5, temperature 0.15, detector hints >= 0.5, cached detections of review20_current) with 256, 512 and 1024 image tokens; RTX 3050 Laptop 4 GB",
+ "criteria": "as review20_current: invented objects, wrong material, count or position = error; 'spoken' = after the current filter (3-sentence limit, grounding)",
+ "repeat_256": "the 256-token answers are identical, character for character, to review20_current/responses.jsonl on all 20 images: differences below come from the image tokens, not from sampling",
+ "reviews": {
+  "256": [
+   {"image_id": 4, "type": "disputed", "sentence": 3, "note": "«потолок деревянный»: сверху, вероятно, нижняя сторона верхних ступеней; материал по снимку не определить"},
+   {"image_id": 12, "type": "hallucination", "sentence": 3, "note": "тёмная стена или забор на заднем плане"},
+   {"image_id": 13, "type": "hallucination", "sentence": 1, "note": "бетонный забор вместо металлического ограждения"},
+   {"image_id": 15, "type": "position_error", "sentence": 4, "note": "дверь на втором этаже"},
+   {"image_id": 16, "type": "hallucination", "sentence": 4, "note": "окна по этажам 3/2/1 вместо 6/3/3"},
+   {"image_id": 17, "type": "hallucination", "sentence": 3, "note": "вертикальные линии слева и справа"}
+  ],
+  "512": [
+   {"image_id": 1, "type": "hallucination", "sentence": 2, "note": "вертикальные полосы слева и справа от лестницы: их нет"},
+   {"image_id": 2, "type": "hallucination", "sentence": 2, "note": "слева и справа ступени (там стены); «небольшой предмет на краю» наверху не виден"},
+   {"image_id": 4, "type": "disputed", "sentence": 3, "note": "«световой луч, исходящий из окна»: светлые линии на стене есть, окна не видно"},
+   {"image_id": 16, "type": "hallucination", "sentence": 4, "note": "два окна на втором этаже вместо трёх"}
+  ],
+  "1024": [
+   {"image_id": 3, "type": "hallucination", "sentence": 3, "note": "кабельный провод на стене справа: там чёрный поручень"},
+   {"image_id": 7, "type": "position_error", "sentence": 3, "note": "слева «человек в светлой одежде», справа «мужчина в тёмной»: наоборот, слева мужчина в чёрном, справа женщина в белом"},
+   {"image_id": 12, "type": "hallucination", "sentence": 4, "note": "«вдали видна стена»"},
+   {"image_id": 16, "type": "hallucination", "sentence": 5, "note": "окна по этажам 3/2/1"}
+  ]
+ },
+ "not_counted": [
+  "14 (512, 1024): «похожими на санчоху» — искажённое слово (сансевиерия), не выдумка",
+  "10 (512): портреты «на боковых дверях» — на задних; так же мягко, как «на крыше» у 256 в прошлом ревью",
+  "11 (512): верное «белая линия, образующая полосы для пешеходов» удалено проверкой по детектору как grounding_person — слово «пешеходов» попадает в класс person"
+ ],
+ "summary": {
+  "answers_with_error_raw": {"256": 5, "512": 3, "1024": 4},
+  "answers_with_error_spoken": {"256": 3, "512": 2, "1024": 2},
+  "disputed_spoken": {"256": 1, "512": 1, "1024": 0},
+  "latency_ms_median": {"256": 1312, "512": 1394, "1024": 1919},
+  "prompt_tokens_median": {"256": 470, "512": 599, "1024": 1094},
+  "output_tokens_median": {"256": 76, "512": 77, "1024": 78}
+ }
+}

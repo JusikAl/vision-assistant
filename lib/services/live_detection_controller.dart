@@ -46,6 +46,7 @@ import 'navigation/navigation_assistant.dart';
 import 'offline_ocr_backend.dart';
 import 'navigation/place_category.dart';
 import 'screen_awake.dart';
+import 'test_session/test_mode.dart';
 import 'voice_command_handler.dart';
 import 'voice_command_parser.dart';
 import 'voice_command_router.dart';
@@ -116,7 +117,7 @@ class LiveDetectionController extends ChangeNotifier {
     // Reading falls back to offline OCR when the server drops; keep it.
     if (!cloudDescription &&
         !_lan.available &&
-        _vlm.isBusy &&
+        _vlm.isWaitingForAnswer &&
         !OfflineOcrBackend.supports(_vlm.activeTask)) {
       cancelEnvironmentDescription();
     }
@@ -303,6 +304,10 @@ class LiveDetectionController extends ChangeNotifier {
   // GEO-CONTEXT EXPERIMENT (developer settings)
   // ======================================
 
+  /// Field-test logging (developer settings, off by default). Observes only:
+  /// every call into it returns at once while it is off.
+  final TestMode testMode = TestMode();
+
   ThresholdMode _thresholdMode = ThresholdMode.uniform;
   bool _experimentLog = false;
   GeoZoneService? _zones;
@@ -313,6 +318,14 @@ class LiveDetectionController extends ChangeNotifier {
   /// the geo-adaptive mode nor the experiment log is on).
   ZoneEstimate zoneEstimate = ZoneEstimate.off;
   String? experimentLogPath;
+
+  /// Why the map gives no zone now (test mode screen).
+  String? get zoneError => _zones?.lastError;
+
+  /// The phrase being said, or the last one said.
+  String get spokenPhrase => _safetyTts.currentText.isNotEmpty
+      ? _safetyTts.currentText
+      : _safetyTts.lastSpokenText;
 
   /// tau(c, z) near roads, crossings, stops and entrances instead of tau(c).
   bool get geoAdaptive => _thresholdMode == ThresholdMode.geo;
@@ -337,10 +350,16 @@ class LiveDetectionController extends ChangeNotifier {
 
   Future<void> _startGeoContext() async {
     _frameSeq = 0;
-    if (!geoAdaptive && !_experimentLog) return;
-    if (_experimentLog) {
+    final testing = testMode.enabled;
+    if (!geoAdaptive && !_experimentLog && !testing) return;
+    final testDirectory = testMode.beginRun(
+      mode: _thresholdMode,
+      detail: _safetyTts.warningDetail.name,
+      savedMap: TestMode.usesSavedMap(_cloud),
+    );
+    if (_experimentLog || testDirectory != null) {
       try {
-        final log = await GeoExperimentLog.open();
+        final log = await GeoExperimentLog.open(directory: testDirectory);
         _expLog = log;
         experimentLogPath = log.file.path;
         log.session(
@@ -356,8 +375,10 @@ class LiveDetectionController extends ChangeNotifier {
     }
     final zones = GeoZoneService(
       location: GeolocatorLocationSource.continuous(),
-      fetcher: CloudZoneFetcher(),
-      onResponse: (record) => _expLog?.zones(record),
+      fetcher: testing ? testMode.zoneFetcher(_cloud) : CloudZoneFetcher(),
+      onResponse: (record) => _expLog?.zones(
+        testing ? {...record, 't_ms': testMode.nowMs()} : record,
+      ),
     );
     _zones = zones;
     unawaited(zones.start());
@@ -370,6 +391,7 @@ class LiveDetectionController extends ChangeNotifier {
     zoneEstimate = ZoneEstimate.off;
     await zones?.stop();
     await log?.close();
+    testMode.endRun();
   }
 
   /// Zone and threshold mode for the result being evaluated now.
@@ -698,7 +720,13 @@ class LiveDetectionController extends ChangeNotifier {
       _beta.metric('oww_score_peak', peak);
       _beta.metric('microphone_rms', rms);
     };
+    unawaited(testMode.load());
+    _vlm.onTrace = testMode.vlm;
+    _safetyTts
+      ..onTrack = testMode.track
+      ..onSpeechTrace = testMode.speech;
     _wake.onChanged = () {
+      testMode.wakeListening(_wake.isListening);
       if (!_alive) return;
       _beta.status(
         'oww',
@@ -740,6 +768,11 @@ class LiveDetectionController extends ChangeNotifier {
       if (_alive) _update(() => recognizedVoiceText = 'Слышу речь…');
     };
     _vosk.onMeasured = (metrics) {
+      testMode.voiceRecognized(
+        _vosk.rawText,
+        cmdEndMs: (metrics['command_end_elapsed_ms'] as num?)?.toInt(),
+        finalMs: (metrics['final_elapsed_ms'] as num?)?.toInt(),
+      );
       _beta.metric('vosk_load_ms', _vosk.loadMs);
       _beta.metric('vosk_audio_ms', (metrics['audio_ms'] as num?)?.toDouble());
       _beta.metric(
@@ -896,6 +929,7 @@ class LiveDetectionController extends ChangeNotifier {
     _foreground = state == AppLifecycleState.resumed;
     _lan.setForeground(_foreground);
     if (!_foreground) {
+      testMode.background();
       _beta.interruptTrial('background');
       _voiceRouter.cancel();
       unawaited(_vosk.cancel());
@@ -1305,6 +1339,7 @@ class LiveDetectionController extends ChangeNotifier {
       final (geo, zone) = _geoForFrame();
       final seq = ++_frameSeq;
       final frameAgeMs = frameWatch.elapsedMicroseconds / 1000;
+      testMode.frameStarts(seq, zone);
       final alerts = _safetyTts.onDetections(
         detections: result.detections,
         imageWidth: result.imageWidth,
@@ -1323,6 +1358,14 @@ class LiveDetectionController extends ChangeNotifier {
         imageHeight: result.imageHeight,
         frameAgeMs: frameAgeMs,
         alerts: alerts,
+      );
+      testMode.frame(
+        detections: result.detections,
+        imageWidth: result.imageWidth,
+        imageHeight: result.imageHeight,
+        frameAgeMs: frameAgeMs,
+        image: frame,
+        rotation: rotation,
       );
       _performance.record('camera_to_result_ms', cameraToResultMs);
       _performance.record('inference_ms', result.yoloMs);
@@ -1462,6 +1505,7 @@ class LiveDetectionController extends ChangeNotifier {
       final (geo, zone) = _geoForFrame();
       final seq = ++_frameSeq;
       final frameAgeMs = _frameRoundTrip.elapsedMicroseconds / 1000;
+      testMode.frameStarts(seq, zone);
       final alerts = _safetyTts.onDetections(
         detections: frameDetections,
         imageWidth: frameWidth,
@@ -1483,6 +1527,12 @@ class LiveDetectionController extends ChangeNotifier {
         frameAgeMs: frameAgeMs,
         alerts: alerts,
         serverModel: true,
+      );
+      testMode.frame(
+        detections: frameDetections,
+        imageWidth: frameWidth,
+        imageHeight: frameHeight,
+        frameAgeMs: frameAgeMs,
       );
       _performance.yoloResult();
       _onDetectionResult(alerts);
@@ -1686,25 +1736,34 @@ class LiveDetectionController extends ChangeNotifier {
           ? 'Сеть отключена в автономном режиме'
           : 'Подробное описание недоступно. Проверьте подключение к серверу';
       _update(() => _vlmCameraMessage = message);
+      testMode.voiceError('vlm_unreachable');
       await _safetyTts.speakMessage(message);
       return null;
     }
     if (!running || cameraController?.value.isStreamingImages != true) {
       const message = 'Сначала нажмите «Начать обнаружение»';
       _update(() => _vlmCameraMessage = message);
+      testMode.voiceError('detection_off');
       await _safetyTts.speakMessage(message);
       return null;
     }
-    if (_vlm.isBusy) return null;
+    if (_vlm.isBusy) {
+      testMode.voiceError('vlm_busy');
+      return null;
+    }
     _update(() => _vlmCameraMessage = '');
-    await _safetyTts.speakMessage(switch (task) {
+    final notice = switch (task) {
       VlmTask.read => 'Читаю, подождите',
       VlmTask.bus => 'Смотрю номер автобуса, подождите',
       VlmTask.describe when cloudDescription => 'Смотрю, подождите',
       VlmTask.describe => 'Запрашиваю подробное описание на сервере',
-    });
+    };
+    testMode.voiceAck(notice);
+    await _safetyTts.speakMessage(notice);
     if (!_alive || !_foreground || !running) return null;
-    return _vlm.describe(task: task);
+    final answer = await _vlm.describe(task: task);
+    testMode.voiceAnswer(answer, _vlm.lastMeasurement);
+    return answer;
   }
 
   void cancelEnvironmentDescription() {
@@ -1774,16 +1833,30 @@ class LiveDetectionController extends ChangeNotifier {
   }
 
   Future<void> activateVoiceCommand({bool fromWake = false}) async {
-    if (!_alive || _speechOwnsAudio) return;
+    final wake = fromWake ? _wake.lastDetection : null;
+    final wakeMs = (wake?['elapsed_ms'] as num?)?.toInt();
+    final wakeScore = (wake?['score'] as num?)?.toDouble();
+    if (!_alive || _speechOwnsAudio) {
+      if (fromWake) {
+        testMode.wakeWithoutCommand(
+          'app_speaking',
+          wakeMs: wakeMs,
+          score: wakeScore,
+        );
+      }
+      return;
+    }
     if (_vosk.isListening) {
       await _vosk.stopListening();
       return;
     }
     if (processingVoiceCommand) {
+      testMode.voiceError('cancelled_by_button');
       _voiceRouter.cancel();
       await _vosk.cancel();
       return;
     }
+    testMode.voiceBegin(fromWake: fromWake, wakeMs: wakeMs, score: wakeScore);
     _update(() => processingVoiceCommand = true);
     int? id;
     try {
@@ -1794,6 +1867,7 @@ class LiveDetectionController extends ChangeNotifier {
       if (_alive && !_speechOwnsAudio && text == null && _vosk.isCurrent(id)) {
         _beta.count('no_command');
         _beta.error('vosk', 'no_command');
+        testMode.voiceError('no_command');
         if (fromWake) {
           await _safetyTts.speakMessage(
             'Команда не распознана. Повторите после «Эй, Нави».',
@@ -1805,6 +1879,7 @@ class LiveDetectionController extends ChangeNotifier {
         // A safety warning took the microphone mid-command. The warning wins,
         // but the command is no longer dropped silently.
         _beta.count('vosk_interrupted_by_warning');
+        testMode.voiceError('interrupted_by_warning');
         diagnosticLog('VOSK INTERRUPTED session=$id reason=safety_warning');
         unawaited(
           _safetyTts.speakMessage(
@@ -1814,6 +1889,7 @@ class LiveDetectionController extends ChangeNotifier {
         return;
       }
       if (!_alive || _speechOwnsAudio || text == null || !_vosk.isCurrent(id)) {
+        testMode.voiceError('cancelled');
         return;
       }
       final command = _voiceRouter.route(
@@ -1827,7 +1903,13 @@ class LiveDetectionController extends ChangeNotifier {
         'VOSK ROUTE session=$id command=${command.name} camera_active=$running',
       );
       _beta.recognized(command);
+      testMode.voiceMatched(
+        command.name,
+        // A place name is heard without the command grammar.
+        recognized: command == VoiceCommand.findPlace ? _vosk.freeText : null,
+      );
       if (command == VoiceCommand.unknown) {
+        testMode.voiceError('rejected: ${_voiceRouter.lastRejection}');
         if (_voiceRouter.lastRejection == 'primary_unknown') {
           _beta.count('vosk_primary_unknown');
         } else if (_voiceRouter.lastRejection == 'alternatives_conflict') {
@@ -1859,13 +1941,17 @@ class LiveDetectionController extends ChangeNotifier {
                 defaultValue: true,
               )));
       final execute = actionsEnabled && command != VoiceCommand.unknown;
+      if (!execute) testMode.voiceError('not_executed');
       if (fromWake && command == VoiceCommand.unknown) {
         await _safetyTts.speakMessage(
           'Команда не распознана. Повторите попытку.',
         );
       }
       if (execute) {
-        if (!_vosk.beginExecution(id)) return;
+        if (!_vosk.beginExecution(id)) {
+          testMode.voiceError('cancelled');
+          return;
+        }
         if (command == VoiceCommand.describeEnvironment) {
           await describeEnvironment();
         } else if (command == VoiceCommand.readText) {
@@ -1918,6 +2004,7 @@ class LiveDetectionController extends ChangeNotifier {
     } catch (error) {
       _beta.count('voice_errors');
       _beta.error('vosk', 'recognition_failed');
+      testMode.voiceError('$error');
       debugPrint('VOSK COMMAND ERROR code=recognition_failed');
       if (_alive) {
         _update(
@@ -1927,6 +2014,7 @@ class LiveDetectionController extends ChangeNotifier {
       }
     } finally {
       _beta.commandFinished();
+      testMode.voiceFinish();
       if (id != null) _vosk.endExecution(id);
       if (_alive) _update(() => processingVoiceCommand = false);
       _resumeWake();
@@ -2022,6 +2110,10 @@ class LiveDetectionController extends ChangeNotifier {
     _wake.onInferenceMeasured = null;
     unawaited(_wake.dispose());
     _vlm.onChanged = null;
+    _vlm.onTrace = null;
+    _safetyTts
+      ..onTrack = null
+      ..onSpeechTrace = null;
     cancelEnvironmentDescription();
     _vlm.dispose();
     unawaited(_navigation.dispose());
@@ -2062,6 +2154,7 @@ class LiveDetectionController extends ChangeNotifier {
     _watchdog.dispose();
     _deviceHealth.dispose();
     _beta.dispose();
+    testMode.dispose();
 
     super.dispose();
   }

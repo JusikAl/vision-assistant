@@ -1,16 +1,20 @@
-{% extends 'base.html' %}{% block title %}Демонстрация оплаты{% endblock %}{% block content %}
+{% extends 'base.html' %}{% block title %}Демо-оплата: подтверждение{% endblock %}{% block content %}
 <section class="panel donation-status donation-demo" aria-labelledby="demo-title">
   {% include 'donations/partials/demo_banner.html' %}
-  <div class="eyebrow">ПОДДЕРЖКА ПРОЕКТА · ДЕМОНСТРАЦИЯ</div>
-  <h1 id="demo-title">Шаг 2 из 3: страница банка</h1>
-  <p>Сумма: <strong>{{ amount }} ₸</strong></p>
-  <p>При настоящей оплате здесь была бы страница платёжной системы. Сайт NaviSense не видит номер карты и не получает его. В демонстрации карта не нужна: выберите, чем закончится оплата.</p>
+  <div class="eyebrow">ПОДДЕРЖКА ПРОЕКТА · ДЕМО-ОПЛАТА</div>
+  <h1 id="demo-title">Подтвердите оплату</h1>
   {% include 'donations/partials/demo_steps.html' with step=2 %}
+  <dl class="session-facts">
+    <dt>Получатель</dt><dd>Проект AI Navigation Assistant</dd>
+    <dt>Сумма</dt><dd><strong>{{ amount }} ₸</strong></dd>
+    <dt>Номер операции</dt><dd>{{ operation }}</dd>
+    <dt>Способ оплаты</dt><dd>Демо-карта: данные карты не нужны</dd>
+  </dl>
   <form method="post" class="demo-actions">
     {% csrf_token %}
-    <button class="btn btn-primary" type="submit" name="outcome" value="success">Показать успешную оплату</button>
-    <button class="btn btn-outline-secondary" type="submit" name="outcome" value="failure">Показать отказ банка</button>
+    <button class="btn btn-primary" type="submit" name="outcome" value="success">Оплатить {{ amount }} ₸</button>
+    <button class="btn btn-outline-secondary" type="submit" name="outcome" value="failure">Сымитировать отказ банка</button>
+    <button class="btn btn-outline-secondary" type="submit" name="outcome" value="cancel">Отменить оплату</button>
   </form>
-  <p class="mt-3 mb-0"><a href="{% url 'support' %}#project-support">Отменить демонстрацию</a></p>
 </section>
 {% endblock %}

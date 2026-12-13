@@ -17,6 +17,12 @@ not see is dropped too (the "grounding" section of the rules file):
 
     clean("Справа машина и человек.", "describe", evidence={"car"}).dropped
     # [("Справа машина и человек.", "grounding_person")]
+
+Only the first ``max_sentences`` sentences of an answer to a task are
+considered (descriptions: 3, as both prompts ask); later ones are dropped,
+reported under the rule that matches them or else as "sentence_limit". Callers that check one sentence at a time while the model
+writes (the server's SpokenAnswer, the phone's streamed answer) count them
+themselves with ``Rules.sentence_limit``.
 """
 from __future__ import annotations
 
@@ -30,6 +36,7 @@ from pathlib import Path
 RULES_PATH = Path(os.getenv("VLM_FILTER_RULES", Path(__file__).resolve().parents[1]
                             / "assets" / "config" / "vlm_filter_rules.json"))
 TASKS = ("describe", "read", "bus")
+SENTENCE_LIMIT = "sentence_limit"  # rule id of a sentence past Rules.sentence_limit(task)
 
 
 @dataclass(frozen=True)
@@ -66,9 +73,14 @@ class Rules:
     prefix_pattern: re.Pattern
     unavailable: str
     grounding: Grounding | None = None
+    max_sentences: tuple[tuple[str, int], ...] = ()  # (task, N): only the first N sentences count
 
     def active(self, task: str) -> list[Rule]:
         return [rule for rule in self.rules if task in self.tasks[rule.category]]
+
+    def sentence_limit(self, task: str) -> int | None:
+        """How many sentences of an answer to ``task`` are considered; None: all."""
+        return dict(self.max_sentences).get(task)
 
 
 @dataclass
@@ -112,8 +124,14 @@ def parse_rules(data: dict) -> Rules:
                   for name, c in raw["classes"].items()),
             re.compile(expand(raw["far"], macros)) if raw.get("far") else None,
             re.compile(expand(raw["unverifiable"], macros)) if raw.get("unverifiable") else None)
+    max_sentences = tuple((task, int(n)) for task, n in data.get("max_sentences", {}).items()
+                          if not task.startswith("_"))
+    for task, n in max_sentences:
+        if task not in TASKS or n < 1:
+            raise ValueError(f"max_sentences: bad entry {task}={n}")
     return Rules(rules, tasks, re.compile(quoted) if quoted else None, data["prefix"],
-                 re.compile(expand(data["prefix_pattern"], macros)), data["unavailable"], grounding)
+                 re.compile(expand(data["prefix_pattern"], macros)), data["unavailable"], grounding,
+                 max_sentences)
 
 
 @lru_cache(maxsize=4)
@@ -213,9 +231,12 @@ def clean(text: str, task: str = "describe", rules: Rules | None = None, evidenc
     if task not in TASKS:
         raise ValueError(f"task must be one of {TASKS}")
     rules = rules or load_rules()
+    limit = rules.sentence_limit(task)
     result = Filtered()
-    for sentence in sentences(text):
+    for index, sentence in enumerate(sentences(text)):
         rule = matching_rule(sentence, task, rules, evidence)
+        if rule is None and limit is not None and index >= limit:
+            rule = SENTENCE_LIMIT  # a rule that matches is reported first, for the evaluation
         if rule is None:
             result.kept.append(sentence)
         else:

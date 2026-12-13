@@ -138,12 +138,29 @@ void main() {
 
   test('drops distance claims in descriptions, including words', () {
     final result = VlmAnswerFilter.clean(
-      'На снимке дверь. До неё около 3 м. Столб в двух метрах. '
+      'На снимке дверь. До неё около 3 м. Столб в двух метрах.',
+      VlmTask.describe,
+    );
+    expect(result.text, 'На снимке дверь.');
+    expect(result.droppedRules, [
+      'distance_number_unit',
+      'distance_number_unit',
+    ]);
+    final words = VlmAnswerFilter.clean(
       'В нескольких шагах скамейка. Справа вход в метро.',
       VlmTask.describe,
     );
-    expect(result.text, 'На снимке дверь. Справа вход в метро.');
-    expect(result.dropped, 3);
+    expect(words.text, 'Справа вход в метро.');
+    expect(words.dropped, 1);
+  });
+
+  test('a description past three sentences is cut, a rule named first', () {
+    final result = VlmAnswerFilter.clean(
+      'Слева стул. Справа стол. Впереди дверь. До неё 2 метра. Сзади окно.',
+      VlmTask.describe,
+    );
+    expect(result.text, 'Слева стул. Справа стол. Впереди дверь.');
+    expect(result.droppedRules, ['distance_number_unit', 'sentence_limit']);
   });
 
   test('word boundaries work for Cyrillic', () {

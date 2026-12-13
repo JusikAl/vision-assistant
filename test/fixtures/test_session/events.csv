@@ -1,0 +1,51 @@
+t_ms,event,object_track_id,class,zone,threshold_used,mode,wall_ms,frame_seq,conf,priority,reason,text
+500207,above_threshold_first,1,person,other,0.15,geo-threshold,1797224400207,0,0.2271,,,
+500707,confirm,1,person,other,0.15,geo-threshold,1797224400707,2,0.3061,,,
+500707,speech_start,1,person,other,0.15,geo-threshold,1797224400707,2,0.3061,1,,Слева человек
+502051,speech_end,1,person,other,0.15,geo-threshold,1797224402051,2,0.3061,1,completed,Слева человек
+505860,above_threshold_first,2,car,other,0.1,geo-threshold,1797224405860,21,0.3621,,,
+505860,speech_start,1,person,other,0.15,geo-threshold,1797224405860,21,0.3155,1,,Слева человек
+506115,confirm,2,car,other,0.1,geo-threshold,1797224406115,22,0.2685,,,
+507254,speech_end,1,person,other,0.15,geo-threshold,1797224407254,21,0.3155,1,completed,Слева человек
+508667,above_threshold_first,3,truck,other,0.15,geo-threshold,1797224408667,31,0.1512,,,
+509163,confirm,3,truck,other,0.15,geo-threshold,1797224409163,33,0.1554,,,
+510970,speech_start,2,car,roadway,0.1,geo-threshold,1797224410970,40,0.2539,2,,Справа транспорт
+510970,speech_start,3,truck,roadway,0.1,geo-threshold,1797224410970,40,0.2056,2,,Справа транспорт
+512408,speech_end,2,car,roadway,0.1,geo-threshold,1797224412408,40,0.2539,2,completed,Справа транспорт
+512408,speech_end,3,truck,roadway,0.1,geo-threshold,1797224412408,40,0.2056,2,completed,Справа транспорт
+516065,speech_start,2,car,roadway,0.1,geo-threshold,1797224416065,60,0.2858,2,,Справа транспорт
+516065,speech_start,3,truck,roadway,0.1,geo-threshold,1797224416065,60,0.1963,2,,Справа транспорт
+516359,above_threshold_first,4,stairs,roadway,0.1,geo-threshold,1797224416359,61,0.3801,,,
+516658,confirm,4,stairs,roadway,0.1,geo-threshold,1797224416658,62,0.4292,,,
+517370,speech_end,2,car,roadway,0.1,geo-threshold,1797224417370,60,0.2858,2,completed,Справа транспорт
+517370,speech_end,3,truck,roadway,0.1,geo-threshold,1797224417370,60,0.1963,2,completed,Справа транспорт
+521078,speech_start,4,stairs,roadway,0.1,geo-threshold,1797224421078,79,0.3367,3,,"Впереди лестница, приближается"
+522533,speech_end,4,stairs,crossing,0.1,geo-threshold,1797224422533,79,0.3367,3,completed,"Впереди лестница, приближается"
+524400,above_threshold_first,5,person,crossing,0.1,geo-threshold,1797224424400,91,0.1596,,,
+524400,above_threshold_first,6,car,crossing,0.1,geo-threshold,1797224424400,91,0.374,,,
+524400,above_threshold_first,7,truck,crossing,0.1,geo-threshold,1797224424400,91,0.1259,,,
+524400,above_threshold_first,8,stairs,crossing,0.1,geo-threshold,1797224424400,91,0.4913,,,
+524622,confirm,5,person,crossing,0.1,geo-threshold,1797224424622,92,0.3189,,,
+524622,confirm,6,car,crossing,0.1,geo-threshold,1797224424622,92,0.19,,,
+524622,confirm,7,truck,crossing,0.1,geo-threshold,1797224424622,92,0.1997,,,
+524622,confirm,8,stairs,crossing,0.1,geo-threshold,1797224424622,92,0.643,,,
+526275,speech_start,8,stairs,crossing,0.1,geo-threshold,1797224426275,98,0.4177,3,,Впереди лестница
+527002,above_threshold_first,9,person,crossing,0.1,geo-threshold,1797224427002,101,0.7013,,,
+527002,above_threshold_first,10,person,crossing,0.1,geo-threshold,1797224427002,101,0.4376,,,
+527002,above_threshold_first,11,person,crossing,0.1,geo-threshold,1797224427002,101,0.707,,,
+527216,confirm,9,person,crossing,0.1,geo-threshold,1797224427216,102,0.4908,,,
+527216,confirm,10,person,crossing,0.1,geo-threshold,1797224427216,102,0.6817,,,
+527216,confirm,11,person,crossing,0.1,geo-threshold,1797224427216,102,0.6524,,,
+527730,speech_end,8,stairs,crossing,0.1,geo-threshold,1797224427730,98,0.4177,3,completed,Впереди лестница
+531413,speech_start,5,person,crossing,0.1,geo-threshold,1797224431413,118,0.2013,3,,"Впереди несколько человек, один по центру"
+531413,speech_start,10,person,crossing,0.1,geo-threshold,1797224431413,118,0.6475,3,,"Впереди несколько человек, один по центру"
+531413,speech_start,9,person,crossing,0.1,geo-threshold,1797224431413,118,0.6117,3,,"Впереди несколько человек, один по центру"
+531413,speech_start,11,person,crossing,0.1,geo-threshold,1797224431413,118,0.496,3,,"Впереди несколько человек, один по центру"
+532161,above_threshold_first,12,bench,stop,0.3,geo-threshold,1797224432161,121,0.5906,,,
+532161,above_threshold_first,13,tree,stop,0.15,geo-threshold,1797224432161,121,0.422,,,
+532377,confirm,12,bench,stop,0.3,geo-threshold,1797224432377,122,0.7378,,,
+532377,confirm,13,tree,stop,0.15,geo-threshold,1797224432377,122,0.324,,,
+532963,speech_end,5,person,stop,0.1,geo-threshold,1797224432963,118,0.2013,3,completed,"Впереди несколько человек, один по центру"
+532963,speech_end,10,person,stop,0.1,geo-threshold,1797224432963,118,0.6475,3,completed,"Впереди несколько человек, один по центру"
+532963,speech_end,9,person,stop,0.1,geo-threshold,1797224432963,118,0.6117,3,completed,"Впереди несколько человек, один по центру"
+532963,speech_end,11,person,stop,0.1,geo-threshold,1797224432963,118,0.496,3,completed,"Впереди несколько человек, один по центру"

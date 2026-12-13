@@ -1,0 +1,28 @@
+{
+  "old": {
+    "file": "SIST2027_статья_RU_v3.docx",
+    "body_words": 3203,
+    "body_chars": 22338,
+    "body_chars_no_spaces": 19340,
+    "references": 36,
+    "reference_chars": 6163,
+    "cited": 36,
+    "citation_order_ok": true
+  },
+  "new": {
+    "file": "SIST2027_статья_RU_v4.docx",
+    "body_words": 3227,
+    "body_chars": 22559,
+    "body_chars_no_spaces": 19537,
+    "references": 36,
+    "reference_chars": 6163,
+    "cited": 36,
+    "citation_order_ok": true
+  },
+  "delta": {
+    "body_words": 24,
+    "body_chars": 221,
+    "body_chars_no_spaces": 197,
+    "reference_chars": 0
+  }
+}
