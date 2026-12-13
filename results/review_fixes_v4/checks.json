@@ -1,0 +1,136 @@
+{
+ "sample50": {
+  "validation_images": 3511,
+  "excluded_valid60": 60,
+  "pool": 3451,
+  "rule": "every 69-th file of the sorted pool, starting at index 34",
+  "step": 69,
+  "offset": 34,
+  "images": 50,
+  "synthetic_dark_or_blur": 0,
+  "note": "run.py reads the dataset files as they are; the old 20 had 4 synthetic copies (tool/qwen_prepare_quality.py: dark = brightness x0.12, blur = GaussianBlur(9)). No criterion for naturally dark or blurred photos exists in the repository."
+ },
+ "overlap": {
+  "valid60": 60,
+  "human50": 50,
+  "same_name": 0,
+  "same_sha256": 0,
+  "phash_within_8_bits": [],
+  "closest_phash_bits": 16
+ },
+ "meta_rule": {
+  "valid60": {
+   "baseline": [
+    {
+     "answer": "IMG_21918.jpg",
+     "rule": "meta_detector",
+     "sentence": "Детектор препятствий на телефоне видит автомобиль впереди."
+    },
+    {
+     "answer": "IMG_22324.jpg",
+     "rule": "meta_detector",
+     "sentence": "Детектор препятствий на телефоне видит: человек впереди (2)."
+    }
+   ],
+   "sampling": [
+    {
+     "answer": "IMG_22324.jpg",
+     "rule": "meta_detector",
+     "sentence": "Детектор препятствий на телефоне видит: человек впереди (2)."
+    }
+   ],
+   "v2": [
+    {
+     "answer": "IMG_22092.jpg",
+     "rule": "meta_detector",
+     "sentence": "На переднем бампере виден детектор препятствий, который показывает автомобиль впереди."
+    },
+    {
+     "answer": "IMG_22266.jpg",
+     "rule": "meta_mention",
+     "sentence": "Структура стула четко видна, но не упоминаются какие-либо другие объекты или детали."
+    }
+   ],
+   "v2_512": [
+    {
+     "answer": "IMG_23136.jpg",
+     "rule": "meta_detector",
+     "sentence": "На переднем плане — фронтальная часть автобуса с детектором препятствий."
+    },
+    {
+     "answer": "IMG_23310.jpg",
+     "rule": "meta_mention",
+     "sentence": "Слева от них — мусорный бак, а справа — упомянутый мусорный бак."
+    },
+    {
+     "answer": "IMG_23658.jpg",
+     "rule": "meta_detector",
+     "sentence": "На самом деле, это не детектор препятствий, а обычный дорожный знак."
+    },
+    {
+     "answer": "IMG_23716.jpg",
+     "rule": "meta_detector",
+     "sentence": "Детектор препятствий может ошибаться, если он не видит конус, но в данном случае он виден."
+    }
+   ],
+   "v2_nohints": []
+  },
+  "human50": [
+   {
+    "answer": "#32 IMG_23028.jpg",
+    "rule": "meta_mistake",
+    "sentence": "Студент не видит объектов, которые могут быть впереди, но он может ошибаться, если упоминать их."
+   },
+   {
+    "answer": "#43 IMG_23800.jpg",
+    "rule": "meta_detector",
+    "sentence": "Детектор препятствий может ошибаться, если упомянуть дерево слева (2) и дерево впереди (2), но они видны на снимке."
+   }
+  ],
+  "test60_descriptions": [
+   {
+    "answer": "17-qwen-normal",
+    "rule": "meta_detector",
+    "sentence": "На переднем колесе и руле видны элементы, которые могут быть частью детектора препятствий."
+   },
+   {
+    "answer": "58-qwen-normal",
+    "rule": "meta_detector",
+    "sentence": "Детектор препятствий может ошибаться, но на снимке не видно никаких других объектов."
+   }
+  ],
+  "design_note": "results/review_fixes/README.md, section 3: patterns taken from the hint wording and the validation answers (60 + 50); test answers were looked at, a test-only variant (\"ошибочно распознаны\") was left out. Not committed: assets/config/vlm_filter_rules.json is modified in the working tree only."
+ },
+ "objects_70_58": {
+  "logs": [
+   {
+    "log": "experiments/field/2026-12-09/geo-20261209-084558Z.jsonl",
+    "frames": 172,
+    "warned": 36,
+    "spoken": 28,
+    "warned_never_spoken": 8,
+    "spoken_outside_warned": 0
+   },
+   {
+    "log": "experiments/field/2026-12-10/geo-20261210-113428Z.jsonl",
+    "frames": 82,
+    "warned": 10,
+    "spoken": 9,
+    "warned_never_spoken": 1,
+    "spoken_outside_warned": 0
+   },
+   {
+    "log": "experiments/field/2026-12-10/geo-20261210-113600Z.jsonl",
+    "frames": 349,
+    "warned": 24,
+    "spoken": 21,
+    "warned_never_spoken": 3,
+    "spoken_outside_warned": 0
+   }
+  ],
+  "warned": 70,
+  "spoken": 58,
+  "spoken_outside_warned": 0,
+  "meaning": "70 = objects in at least one warning of the safety loop (mode A replay, identical to the phone frame by frame); 58 = those of them the phone spoke a phrase about (results/review_fixes/time_to_warning.json). Same three walking logs, 603 frames."
+ }
+}

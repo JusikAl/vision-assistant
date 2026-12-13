@@ -105,6 +105,39 @@ void main() {
     expect(engine.stops, 0);
   });
 
+  scenario('a staircase whose box jumps is spoken once per cooldown', (
+    tester,
+  ) async {
+    Map<String, Object> stairs(double x) => {
+      'class_name': 'Stairs',
+      'confidence': .9,
+      'bbox': [x, 10, x + 10, 80],
+    };
+    // Ten seconds in front of one staircase; every second its box jumps to a
+    // place the tracker cannot follow (two results each, then a miss).
+    for (var second = 0; second < 10; second++) {
+      final x = second.isEven ? 37.0 : 53.0;
+      for (final objects in [
+        [stairs(x)],
+        [stairs(x)],
+        <Map<String, Object>>[],
+      ]) {
+        advance(330);
+        frame(objects);
+        await tester.pump();
+        if (speech.state == SafetyTtsState.speaking) {
+          engine.complete();
+          await tester.pump();
+        }
+      }
+    }
+    expect(engine.spoken, ['Впереди лестница']);
+    advance(3000); // the 12 s cooldown is over, the stairs are still there
+    confirm([stairs(40)]);
+    await tester.pump();
+    expect(engine.spoken, ['Впереди лестница', 'Впереди лестница']);
+  });
+
   scenario('approaching person is announced again within its cooldown', (
     tester,
   ) async {

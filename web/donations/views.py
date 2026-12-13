@@ -30,11 +30,11 @@ def _support_section():
     return redirect(reverse("support") + "#project-support")
 
 
-def _throttled(request):
-    key = "donation-start:" + request.META.get("REMOTE_ADDR", "")
+def throttled(request, scope="donation-start", limit=STARTS_PER_HOUR):
+    key = f"{scope}:" + request.META.get("REMOTE_ADDR", "")
     cache.add(key, 0, 3600)
     try:
-        return cache.incr(key) > STARTS_PER_HOUR
+        return cache.incr(key) > limit
     except ValueError:
         return False
 
@@ -52,7 +52,7 @@ def freedompay_start(request):
     if not form.is_valid():
         messages.error(request, form.errors["amount"][0])
         return _support_section()
-    if _throttled(request):
+    if throttled(request):
         messages.error(request, "Слишком много попыток. Повторите позже.")
         return _support_section()
     donation = Donation.objects.create(provider=Donation.Provider.FREEDOMPAY, amount=Decimal(form.cleaned_data["amount"]),
@@ -160,11 +160,13 @@ OPEN = {Status.CREATED, Status.PENDING}
 
 
 def _refresh(pk, update=None, open_only=False):
-    """fetch_status outside the transaction, then lock the row and apply it."""
-    snapshot = get_object_or_404(Donation, pk=pk)
+    """fetch_status outside the transaction, then lock the row and apply it.
+    FreedomPay rows only: demo rows were never sent to the provider."""
+    snapshot = get_object_or_404(Donation, pk=pk, provider=Donation.Provider.FREEDOMPAY)
     pairs = None if open_only and snapshot.status not in OPEN else fetch_status(snapshot)
     with transaction.atomic():
-        donation = get_object_or_404(Donation.objects.select_for_update(), pk=pk)
+        donation = get_object_or_404(Donation.objects.select_for_update(), pk=pk,
+                                     provider=Donation.Provider.FREEDOMPAY)
         if not open_only or donation.status in OPEN:
             apply_status(donation, pairs)
         if update is not None:

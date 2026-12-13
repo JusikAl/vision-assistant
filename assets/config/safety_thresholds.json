@@ -112,6 +112,7 @@
     "max_frame_gap_ms": 1500,
     "max_missed_unconfirmed": 1,
     "max_missed_confirmed": 2,
+    "same_stairs_gap_ms": 5000,
     "side_left": 0.35,
     "side_right": 0.65,
     "side_hysteresis": 0.03,

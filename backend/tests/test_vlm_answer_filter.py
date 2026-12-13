@@ -72,6 +72,18 @@ def test_server_keeps_safe_sentences_and_adds_prefix():
     assert checked_description("Справа стоит машина. Идите прямо.", 600) == "На снимке: справа стоит машина."
 
 
+def test_a_description_past_three_sentences_is_cut_a_rule_named_first():
+    result = f.clean("Слева стул. Справа стол. Впереди дверь. До неё 2 метра. Сзади окно.", "describe", RULES)
+    assert result.text == "Слева стул. Справа стол. Впереди дверь."
+    assert [rule for _, rule in result.dropped] == ["distance_number_unit", f.SENTENCE_LIMIT]
+
+
+def test_server_keeps_only_the_first_sentences_of_a_description():
+    text = "Слева стул. Справа стол. Впереди дверь. Сзади окно."
+    assert checked_description(text, 600) == "На снимке: слева стул. Справа стол. Впереди дверь."
+    assert checked_description(text, 600, "read") == text
+
+
 def test_server_rejects_when_nothing_safe_is_left():
     with pytest.raises(HTTPException) as error:
         checked_description("Путь свободен. Можно идти.", 600)

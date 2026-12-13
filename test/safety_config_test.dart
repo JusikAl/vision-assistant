@@ -80,6 +80,10 @@ void main() {
         SafetyService.maxMissedUnconfirmed,
       );
       expect(loop['max_missed_confirmed'], SafetyService.maxMissedConfirmed);
+      expect(
+        loop['same_stairs_gap_ms'],
+        SafetyService.sameStairsGap.inMilliseconds,
+      );
       final analyzer = SmartSceneAnalyzer();
       expect(loop['side_left'], analyzer.leftBoundary);
       expect(loop['side_right'], analyzer.rightBoundary);

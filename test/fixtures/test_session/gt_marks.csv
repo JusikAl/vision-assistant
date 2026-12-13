@@ -1,0 +1,5 @@
+t_ms,true_zone,wall_ms,app_zone,lat,lon,gps_acc_m
+501513,other,1797224401513,other,10.0,20.0,5.0
+512185,roadway,1797224412185,roadway,10.0,20.0,5.0
+522789,crossing,1797224422789,crossing,10.0,20.0,5.0
+533223,stop,1797224433223,stop,10.0,20.0,5.0

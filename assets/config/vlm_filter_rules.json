@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_comment": "Programmatic filter for spoken VLM answers (Claude and Qwen3-VL). The app (lib/services/vlm_answer_filter.dart) and the server and evaluation copy (backend/vlm_answer_filter.py) both read this file; test/fixtures/vlm_filter_cases.json holds the shared test cases. A sentence is removed whole if any rule of an active category matches its normalized text (lower case, 'ё' -> 'е', quoted sign text removed). Patterns use only syntax that Dart RegExp(unicode: true) and Python re read the same way; {L} = letters, {NUM} = a number in digits or words, {UNIT} = a distance unit.",
+  "_comment": "Programmatic filter for spoken VLM answers (Claude and Qwen3-VL). The app (lib/services/vlm_answer_filter.dart) and the server and evaluation copy (backend/vlm_answer_filter.py) both read this file; test/fixtures/vlm_filter_cases.json holds the shared test cases. A sentence is removed whole if any rule of an active category matches its normalized text (lower case, 'ё' -> 'е', quoted sign text removed). 'meta' (descriptions only): the model retelling the detector hint of the question instead of the scene ('Детектор препятствий может ошибаться…', 'не упоминаются другие объекты', even an invented 'детектор препятствий на бампере'); the user never needs to hear about the hint. 'max_sentences': see its own comment. Patterns use only syntax that Dart RegExp(unicode: true) and Python re read the same way; {L} = letters, {NUM} = a number in digits or words, {UNIT} = a distance unit.",
   "macros": {
     "L": "a-zа-яәғқңөұүһі",
     "NUM": "(?:[0-9]+(?:[.,][0-9]+)?|(?:одн(?:а|о|ого|ом|ой|у)|один|два|две|двух|двум|двумя|три|трех|трем|тремя|четыре|четырех|четырем|четырьмя|пять|пяти|пятью|шесть|шести|шестью|семь|семи|семью|восемь|восьми|восемью|девять|девяти|девятью|десять|десяти|десятью|(?:один|две|три|четыр|пят|шест|сем|восем|девят)надцат(?:ь|и|ью)|двадцат(?:ь|и|ью)|тридцат(?:ь|и|ью)|сорок|сорока|пятьдесят|пятидесяти|сто|ста|сотн(?:я|и|ю)|полтора|полторы|полутора|несколько|нескольких|нескольким|пар(?:а|у|ы|е))(?![{L}]))",
@@ -29,7 +29,17 @@
         "describe"
       ],
       "label": "числовое расстояние"
+    },
+    "meta": {
+      "tasks": [
+        "describe"
+      ],
+      "label": "пересказ подсказки детектора"
     }
+  },
+  "max_sentences": {
+    "_comment": "Only the first N sentences of an answer to this task are considered; later ones are dropped as 'sentence_limit' and the server stops the model there. Both prompts ask for 2-3 sentences, Qwen3-VL 2B often writes 4-5, and the later ones are mostly background detail and guesses.",
+    "describe": 3
   },
   "rules": [
     {
@@ -86,6 +96,21 @@
       "id": "distance_one_step",
       "category": "distance",
       "pattern": "(?<![{L}])в\\s+(?:одном\\s+)?шаге(?![{L}])"
+    },
+    {
+      "id": "meta_detector",
+      "category": "meta",
+      "pattern": "(?<![{L}])детектор[{L}]*\\s+препятстви"
+    },
+    {
+      "id": "meta_mistake",
+      "category": "meta",
+      "pattern": "(?<![{L}])(?:может|могут|можешь|мог)\\s+ошиба[{L}]*"
+    },
+    {
+      "id": "meta_mention",
+      "category": "meta",
+      "pattern": "(?<![{L}])(?:упомина|упомян)[{L}]*"
     }
   ],
   "grounding": {

@@ -439,6 +439,10 @@ class LanConnectionService extends ChangeNotifier {
             (e is SocketException && e is! TlsException) ||
             e is TimeoutException ||
             e is http.ClientException;
+        debugPrint('LAN check failed ($_failures): ${e.runtimeType}');
+        // One missed check on a working connection is not a lost server: the
+        // next one, 2 s later, decides.
+        if (offline && state == LanState.connected && _failures == 1) return;
         error = offline
             ? null
             : e is HandshakeException || e is TlsException

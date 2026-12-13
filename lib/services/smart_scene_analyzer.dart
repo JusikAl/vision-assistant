@@ -108,28 +108,23 @@ class SmartSceneAnalyzer {
       final a = best.alert;
       var text = a.text;
       var named = a.namedText;
+      var position = _position(best.side);
       // "транспорт" is a collective noun: one word for one or several.
       final collective = best.group == 'vehicle';
       if (members.length > 1 && best.group != null) {
         // One group, one side (see the grouping key above). No distance: it
         // belonged to one member only.
         text =
-            '${_position(best.side)} '
+            '$position '
             '${collective ? 'транспорт' : 'несколько препятствий'}';
         final names = {
           for (final o in members) SafetyService.spokenName(o.className),
         }.nonNulls;
-        named = '${_position(best.side)} ${names.join(', ')}';
+        named = '$position ${names.join(', ')}';
       } else if (members.length > 1) {
         final noun = _plurals[best.className];
         final sides = members.map((o) => o.side).toSet();
-        final position = sides.length == 1
-            ? switch (sides.single) {
-                'left' => 'Слева',
-                'right' => 'Справа',
-                _ => 'Впереди',
-              }
-            : 'Впереди';
+        position = _position(sides.length == 1 ? sides.single : 'center');
         text = best.className == 'person' && members.length >= 5
             ? '$position группа людей'
             : '$position несколько ${noun ?? 'объектов класса ${best.className}'}';
@@ -142,12 +137,15 @@ class SmartSceneAnalyzer {
       }
       // Require two distinct results before changing established group wording.
       // Never delay or reuse critical wording, or metric-distance updates.
+      // A new side is never delayed either: the cooldown identity already has
+      // it, so the old wording would be spoken again with the wrong side.
       final wordingKey =
           '${entry.key}:${members.map((o) => o.trackId).join(',')}';
       if (a.priority < 4 && !text.contains('метра')) {
         final old = _wording[wordingKey];
         if (old == null ||
             old.$1 == text ||
+            !old.$1.startsWith(position) ||
             now.difference(_wordingEvidence[wordingKey]!) >
                 SafetyService.maxFrameGap) {
           _wording[wordingKey] = (text, text, 0);

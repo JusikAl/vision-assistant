@@ -47,6 +47,11 @@ class DiscoveryProtocol(asyncio.DatagramProtocol):
         reply = {"service": "navi-vlm-v2", "port": self.port, "nonce": nonce, "tls_sha256": tls,
                  "auth": pairing.discovery_signature(self.code, nonce, self.port, tls)}
         self.transport.sendto(json.dumps(reply).encode(), address)
+        # The only sign in the server window that a phone got this far: with a
+        # wrong code the phone drops this reply and never sends a request.
+        logging.getLogger("uvicorn.error").info(
+            "LAN discovery: answered %s. If no GET /health follows, the pairing code on the phone is wrong.",
+            address[0])
 
 
 async def start_discovery(settings):

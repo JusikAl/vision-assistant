@@ -11,18 +11,18 @@
   },
   "new": {
     "file": "SIST2027_статья_RU_v3.docx",
-    "body_words": 3196,
-    "body_chars": 22255,
-    "body_chars_no_spaces": 19264,
+    "body_words": 3203,
+    "body_chars": 22338,
+    "body_chars_no_spaces": 19340,
     "references": 36,
     "reference_chars": 6163,
     "cited": 36,
     "citation_order_ok": true
   },
   "delta": {
-    "body_words": -1,
-    "body_chars": -100,
-    "body_chars_no_spaces": -100,
+    "body_words": 6,
+    "body_chars": -17,
+    "body_chars_no_spaces": -24,
     "reference_chars": 0
   }
 }

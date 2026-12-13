@@ -1,7 +1,10 @@
 """Tests for geo_fetch_zones.py: the query schedule matches GeoZoneService and
 the written records feed geo_replay.py --zones."""
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -60,3 +63,21 @@ def test_failed_points_are_not_written_and_records_replay():
 
     records, failed = fetch.fetch_all(queries, 60, always_busy, Busy, retries=2, pause_s=0, log=lambda *_: None)
     assert records == [] and len(failed) == 2 and failed[0]["error"] == "503 upstream_busy"
+
+
+def test_zones_from_a_saved_district_need_no_network(tmp_path):
+    pytest.importorskip("django")
+    pytest.importorskip("httpx")
+    area = tmp_path / "area.json"
+    area.write_text(json.dumps({"osm3s": {"timestamp_osm_base": "2026-12-12T00:00:00Z"}, "elements": [
+        {"type": "node", "lat": LAT + 20 * METRE_LAT, "lon": LON, "tags": {"highway": "crossing"}},
+        {"type": "node", "lat": LAT + 500 * METRE_LAT, "lon": LON, "tags": {"highway": "bus_stop"}},
+        {"type": "way", "tags": {"highway": "residential"}, "geometry": [
+            {"lat": LAT + 40 * METRE_LAT, "lon": LON - 0.01}, {"lat": LAT + 40 * METRE_LAT, "lon": LON + 0.01}]},
+    ]}), encoding="utf-8")
+    nearby, _ = fetch.area_nearby(area)
+    found = nearby((LAT, LON), 60)["features"]
+    assert sorted(f["zone"] for f in found) == ["crossing", "roadway"]  # the stop is 500 m away
+    area.write_text('{"elements": [], "remark": "runtime error: timed out"}', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        fetch.area_nearby(area)

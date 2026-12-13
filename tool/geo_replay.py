@@ -434,6 +434,15 @@ def track_offset(frames: list[Frame], result: dict) -> int:
     return 0
 
 
+def log_config(records: list[dict], config: dict) -> dict:
+    """The config with the stairs cooldown rule of the build that wrote the
+    log: its session record, or 0 (one cooldown per track) when the record has
+    no same_stairs_gap_ms (builds up to 0.1.0-beta.4)."""
+    session = next((r for r in records if r.get("type") == "session"), {})
+    return {**config, "safety_loop": {**config["safety_loop"],
+                                      "same_stairs_gap_ms": session.get("same_stairs_gap_ms", 0)}}
+
+
 def log_detail(records: list[dict]) -> str:
     """Warning detail of an app log: the session record (logged since
     2026-12-10), else inferred from brief-mode keys (vehicle:..., obstacle:...)."""
@@ -449,6 +458,7 @@ def parity(frames: list[Frame], records: list[dict], config: dict, zones: ZoneTi
     compares the alerts frame by frame, the zone estimate, and the speech."""
     mode = next((r.get("mode") for r in records if r.get("type") == "session"), None) or "uniform"
     detail = log_detail(records)
+    config = log_config(records, config)
     logged_zone = {f.seq: (f.logged or {}).get("zone", "other") for f in frames}
     result = replay(frames, lambda f: logged_zone[f.seq], mode, config, speech_cps, detail)
     offset = track_offset(frames, result)

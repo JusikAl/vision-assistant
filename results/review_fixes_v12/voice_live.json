@@ -1,0 +1,90 @@
+{
+  "vosk_button": {
+    "commands": 40,
+    "correct": 38,
+    "ci95": [
+      0.8349612250489412,
+      0.9861793327384413
+    ],
+    "per_command": {
+      "Начать": {
+        "attempts": 10,
+        "successes": 10
+      },
+      "Закончить": {
+        "attempts": 10,
+        "successes": 10
+      },
+      "Что впереди?": {
+        "attempts": 10,
+        "successes": 10
+      },
+      "Опиши окружение": {
+        "attempts": 10,
+        "successes": 8
+      }
+    },
+    "wrong_commands": 0,
+    "other_phrases": 20,
+    "false_actions": 1,
+    "silence": 20,
+    "silence_false_actions": 0,
+    "after_last_word_ms": {
+      "n": 40,
+      "median": 1576,
+      "p90": 1696
+    }
+  },
+  "wake_word": {
+    "total": {
+      "trials": 46,
+      "interrupted": 5,
+      "hits": 39,
+      "misses": 2,
+      "commands": 24,
+      "commands_correct": 7
+    },
+    "ci95_wake": [
+      0.8386102100596369,
+      0.9865190547563483
+    ],
+    "ci95_command": [
+      0.14914648116318613,
+      0.4916769382332005
+    ],
+    "builds": {
+      "2": {
+        "trials": 8,
+        "interrupted": 1,
+        "hits": 6,
+        "misses": 1,
+        "commands": 4,
+        "commands_correct": 3
+      },
+      "4": {
+        "trials": 15,
+        "interrupted": 4,
+        "hits": 10,
+        "misses": 1,
+        "commands": 7,
+        "commands_correct": 1
+      },
+      "5": {
+        "trials": 13,
+        "interrupted": 0,
+        "hits": 13,
+        "misses": 0,
+        "commands": 13,
+        "commands_correct": 3
+      },
+      "8": {
+        "trials": 10,
+        "interrupted": 0,
+        "hits": 10,
+        "misses": 0,
+        "commands": 0,
+        "commands_correct": 0
+      }
+    }
+  }
+}

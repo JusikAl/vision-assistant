@@ -106,6 +106,15 @@ def test_parity_with_an_app_log_is_exact(tmp_path):
     assert replay.main(["--from-app-log", str(path)]) == 0
 
 
+def test_log_config_keeps_the_stairs_rule_of_the_build_that_wrote_the_log():
+    gap = CONFIG["safety_loop"]["same_stairs_gap_ms"]
+    assert gap > 0
+    old = replay.log_config([{"type": "session", "mode": "geo"}], CONFIG)
+    new = replay.log_config([{"type": "session", "mode": "geo", "same_stairs_gap_ms": gap}], CONFIG)
+    assert old["safety_loop"]["same_stairs_gap_ms"] == 0 and new == CONFIG
+    assert CONFIG["safety_loop"]["same_stairs_gap_ms"] == gap  # not changed in place
+
+
 def test_cli_scores_both_modes_from_an_app_log(tmp_path, capsys):
     path = synthetic_log(tmp_path)
     events = tmp_path / "events.csv"

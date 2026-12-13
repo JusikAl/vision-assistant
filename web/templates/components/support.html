@@ -25,6 +25,24 @@
         <p id="donation-details" class="text-secondary mt-3 mb-0">Ссылка для поддержки через DonationAlerts скоро появится.</p>
       {% endif %}
     </article>
+    {% if donation_demo %}{# Simulated payment for presentations: DONATION_DEMO_MODE only. #}
+    <article class="donation-option donation-demo" aria-labelledby="donation-demo-title">
+      <p class="demo-badge">Демо-режим</p>
+      <h3 id="donation-demo-title">Оплата картой · симуляция</h3>
+      <p>Пробная оплата для показа: выберите сумму, нажмите «Оплатить» и пройдите шаги до подтверждения.</p>
+      <p id="demo-pay-note" class="donation-test-note">Демо-режим: деньги не списываются. Данные карты не запрашиваются, банк и платёжная система не вызываются.</p>
+      <form class="donation-form" method="post" action="{% url 'donations:demo_start' %}">
+        {% csrf_token %}
+        <label class="form-label" for="demo-amount">Сумма, ₸</label>
+        <div class="input-group">
+          <input class="form-control" id="demo-amount" name="amount" type="number" inputmode="numeric" min="{{ donation_min }}" max="{{ donation_max }}" step="1" value="1000" required aria-describedby="demo-amount-help">
+          <span class="input-group-text">KZT</span>
+        </div>
+        <p id="demo-amount-help" class="form-text">От {{ donation_min }} до {{ donation_max }} ₸.</p>
+        <button class="btn btn-primary" type="submit" aria-describedby="demo-pay-note">Оплатить</button>
+      </form>
+    </article>
+    {% endif %}
     {% if freedompay_enabled %}{# Card payments are shown only while a provider is configured. #}
     <article class="donation-option" aria-labelledby="donation-fp-title">
       <h3 id="donation-fp-title">Банковская карта · FreedomPay</h3>
@@ -39,22 +57,6 @@
         <p id="donation-amount-help" class="form-text">Добровольная сумма от {{ donation_min }} до {{ donation_max }} ₸. Подписок и повторных списаний нет.</p>
         {% if freedompay_testing %}<p class="donation-test-note">Тестовый режим: реальные деньги не списываются.</p>{% endif %}
         <button class="btn btn-primary" type="submit">Пожертвовать через FreedomPay</button>
-      </form>
-    </article>
-    {% endif %}
-    {% if donation_demo %}
-    <article class="donation-option donation-demo" aria-labelledby="donation-demo-title">
-      <p class="demo-badge">Демонстрация</p>
-      <h3 id="donation-demo-title">Как работает оплата картой</h3>
-      <p>Пробный проход по шагам онлайн-оплаты. Деньги не списываются, данные карты не запрашиваются, пожертвование не засчитывается.</p>
-      <form class="donation-form" method="post" action="{% url 'donations:demo_start' %}">
-        {% csrf_token %}
-        <label class="form-label" for="demo-amount">Сумма для демонстрации, ₸</label>
-        <div class="input-group">
-          <input class="form-control" id="demo-amount" name="amount" type="number" inputmode="numeric" min="{{ donation_min }}" max="{{ donation_max }}" step="1" value="1000" required>
-          <span class="input-group-text">KZT</span>
-        </div>
-        <button class="btn btn-outline-secondary mt-3" type="submit">Начать демонстрацию</button>
       </form>
     </article>
     {% endif %}

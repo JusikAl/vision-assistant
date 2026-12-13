@@ -30,7 +30,23 @@ def test_port_matches_dart_frame_by_frame(run):
     for frame, expected in zip(FIXTURE["frames"], run["alerts"], strict=True):
         alerts = loop.evaluate(frame["detections"], width, height, frame["t_us"], frame["frame_age_ms"],
                                zone=frame["zone"], mode=run["mode"], frame_seq=frame["seq"])
-        assert [a.to_json() for a in alerts] == expected, f"frame {frame['seq']}"
+        assert [{**a.to_json(), "cooldown_keys": a.cooldown_keys} for a in alerts] == expected, f"frame {frame['seq']}"
+
+
+def test_stairs_share_a_cooldown_only_with_the_gap_rule():
+    """Logs of older builds are replayed with gap 0: one cooldown per track."""
+    def identities(gap_ms):
+        config = safety_config.load_config()
+        config = {**config, "safety_loop": {**config["safety_loop"], "same_stairs_gap_ms": gap_ms}}
+        loop, seen = SafetyLoop(config=config), []
+        for i, x in enumerate((37, 37, 53, 53)):  # the box jumps: a second track
+            box = {"class_name": "Stairs", "confidence": 0.9, "bbox": [x, 10, x + 10, 80]}
+            for alert in loop.evaluate([box], 100, 100, (i + 1) * 300 * MS):
+                seen += alert.cooldown_keys
+        return seen
+
+    assert identities(5000) == ["stairs:scene:1:center:3"] * 2
+    assert identities(0) == ["stairs:track:1:center:3", "stairs:track:2:center:3"]
 
 
 def alert(key, priority, t, text="Впереди человек"):

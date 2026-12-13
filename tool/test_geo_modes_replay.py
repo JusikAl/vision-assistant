@@ -50,3 +50,47 @@ def test_threshold_mode_matches_objects_by_shared_detection():
 def test_spread_reports_seconds_and_metres():
     s = gm.spread([0.0, 1.0, 2.0])
     assert s["median_s"] == 1.0 and s["median_m"] == 1.4 and s["p90_s"] == 2.0
+
+
+def _below_then_above(name):
+    """A confidence that only the lowered threshold accepts, then one both accept."""
+    tau = safety_config.class_threshold(CONFIG, name)
+    low = safety_config.class_threshold(CONFIG, name, zone="crossing", mode="geo")
+    assert low < tau, name
+    return round((low + tau) / 2, 4), round(tau + 0.05, 4)
+
+
+def test_everywhere_config_lowers_every_zone_dangerous_class_in_every_zone():
+    config = gm.everywhere_config(CONFIG)
+    union = {k for keys in CONFIG["geo"]["lowered"].values() for k in keys}
+    for zone in safety_config.ZONES:
+        assert set(config["geo"]["lowered"][zone]) == union
+    assert "other" not in CONFIG["geo"]["lowered"]  # the app's own config is untouched
+
+
+def test_zone_free_baseline_gains_elsewhere_and_places_are_tagged():
+    # a person on a crossing (frames 0-3), then a bus on a plain street (frames 6-9);
+    # cars, bikes, motorcycles and stairs already sit at the decode floor 0.10, so only
+    # first-frame confirmation (C) can change them
+    p_low, p_high = _below_then_above("person")
+    c_low, c_high = _below_then_above("bus")
+    seq = frames([[("person", p_low)], [("person", p_high)], [("person", p_high)], [("person", p_high)], [], [],
+                  [("bus", c_low)], [("bus", c_high)], [("bus", c_high)], [("bus", c_high)]])
+    zone = lambda f: "crossing" if f.seq < 5 else "other"  # noqa: E731
+    place = gm.place_of(CONFIG, zone)
+    a = gm.Run(seq, zone, gm.MODES["A"], CONFIG, "detailed")
+    b = gm.Run(seq, zone, gm.MODES["B"], CONFIG, "detailed")
+    b_all = gm.Run(seq, zone, gm.MODES["B-all"], gm.everywhere_config(CONFIG), "detailed")
+
+    rows_b = {r["class"]: r for r in gm.tag(gm.compare(a, b), seq, place)}
+    rows_all = {r["class"]: r for r in gm.tag(gm.compare(a, b_all), seq, place)}
+    assert rows_b["person"]["where"] == "zone" and rows_b["bus"]["where"] == "elsewhere"
+    # B lowers the threshold only on the crossing; B-all also on the street
+    assert abs(rows_b["person"]["gain_s"] - 0.2) < 1e-6 and rows_b["bus"]["gain_s"] == 0
+    assert abs(rows_all["person"]["gain_s"] - 0.2) < 1e-6 and abs(rows_all["bus"]["gain_s"] - 0.2) < 1e-6
+
+    objects = [{"class": o["class"], "single": b_all.single_frame(o), "where": place(seq[o["first_alert"]], o["class"])}
+               for o in b_all.warned().values()]
+    split = gm.summarize(list(rows_all.values()), objects, 0)["by_place"]
+    assert split["zone"]["earlier"] == 1 and split["elsewhere"]["earlier"] == 1
+    assert "i_a" not in rows_all["bus"] and "i_x" not in rows_all["bus"]

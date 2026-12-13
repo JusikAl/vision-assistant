@@ -84,3 +84,23 @@ C,entrance,guard rail,2,2,0,0,,1,1
 C,entrance,manhole,2,0,0,0,,0,2
 C,entrance,person,37,0,0,0,,17,37
 C,entrance,stairs,22,10,0,12,0.344,13,22
+B-all,everywhere,bench,1,0,0,0,,0,1
+B-all,everywhere,bus,3,1,0,1,0.262,2,3
+B-all,everywhere,car,10,0,0,0,,4,9
+B-all,everywhere,chair,3,0,0,0,,2,3
+B-all,everywhere,dustbin,1,0,0,0,,0,1
+B-all,everywhere,electrical box,2,0,0,0,,0,2
+B-all,everywhere,manhole,2,0,0,0,,0,2
+B-all,everywhere,person,40,4,0,6,0.719,19,40
+B-all,everywhere,stairs,12,0,0,0,,4,10
+C-all,everywhere,bench,1,0,0,0,,0,1
+C-all,everywhere,bus,5,3,0,2,0.507,3,5
+C-all,everywhere,car,46,36,0,10,0.617,30,38
+C-all,everywhere,chair,3,0,0,0,,2,3
+C-all,everywhere,dustbin,1,0,0,0,,0,1
+C-all,everywhere,electrical box,2,0,0,0,,0,2
+C-all,everywhere,guard rail,2,2,0,0,,1,1
+C-all,everywhere,manhole,2,0,0,0,,0,2
+C-all,everywhere,person,67,30,0,37,0.351,33,67
+C-all,everywhere,stairs,22,10,0,12,0.344,13,22
+C-all,everywhere,truck,1,1,0,0,,1,1

@@ -1,0 +1,90 @@
+{
+  "reviewer": "one of the authors, 2026-12-11, review.html; not blind (hints and removed sentences shown); no second annotator",
+  "images": "ROD validation, 50 images not among the 60 of experiments/vlm_hallucination/valid",
+  "unit": "whole spoken answer (after the server filter: rules, detector check, at most three sentences)",
+  "answers": 50,
+  "correct": 43,
+  "with_error": 7,
+  "spoken_sentences": 141,
+  "wrong_sentences": 7,
+  "wrong_in_first_sentence": 3,
+  "error_types": {
+    "invented object": 3,
+    "indoor instead of outdoor": 1,
+    "side": 1,
+    "placement (perspective)": 1,
+    "material": 1
+  },
+  "errors": [
+    {
+      "n": 9,
+      "image": "IMG_21413.jpg",
+      "type": "invented object",
+      "sentence_position": 2,
+      "sentence": "На стене справа видна часть светлой мебели или шкафа.",
+      "note": "На стене справа видна часть светлой мебели или шкафа -> Вот это ошибка"
+    },
+    {
+      "n": 12,
+      "image": "IMG_21623.jpg",
+      "type": "indoor instead of outdoor",
+      "sentence_position": 1,
+      "sentence": "На снимке видно дерево в помещении.",
+      "note": "На снимке видно дерево в помещении -> оно на улице"
+    },
+    {
+      "n": 20,
+      "image": "IMG_22185.jpg",
+      "type": "invented object",
+      "sentence_position": 2,
+      "sentence": "На заднем плане — вертикальные светлые панели и часть другого автомобиля.",
+      "note": "... -> машины то нет другой"
+    },
+    {
+      "n": 22,
+      "image": "IMG_22326.jpg",
+      "type": "side",
+      "sentence_position": 3,
+      "sentence": "Слева от дороги видна зелёная растительность, а справа — густой лес.",
+      "note": "... -> с двух сторон лес"
+    },
+    {
+      "n": 29,
+      "image": "IMG_22817.jpg",
+      "type": "placement (perspective)",
+      "sentence_position": 1,
+      "sentence": "На снимке виден люк, закреплённый в стене.",
+      "note": "На снимке виден люк, закреплённый в стене -> Эту вещь тоже тяжело будет даже человеку обозначить"
+    },
+    {
+      "n": 35,
+      "image": "IMG_23238.jpg",
+      "type": "invented object",
+      "sentence_position": 3,
+      "sentence": "Слева от стола стоит телефон.",
+      "note": "Слева от стола стоит телефон. -> ай ай ай ..."
+    },
+    {
+      "n": 38,
+      "image": "IMG_23449.jpg",
+      "type": "material",
+      "sentence_position": 1,
+      "sentence": "На снимке виден высокий деревянный столб с двумя светильниками и проводами.",
+      "note": "... больше выглядит как металлический. Только в материале не правильно сказал"
+    }
+  ],
+  "removed_by_current_rules": [
+    {
+      "n": 32,
+      "mark": "ok",
+      "rule": "meta_mistake",
+      "sentence": "Студент не видит объектов, которые могут быть впереди, но он может ошибаться, если упоминать их."
+    },
+    {
+      "n": 43,
+      "mark": "ok",
+      "rule": "meta_detector",
+      "sentence": "Детектор препятствий может ошибаться, если упомянуть дерево слева (2) и дерево впереди (2), но они видны на снимке."
+    }
+  ]
+}

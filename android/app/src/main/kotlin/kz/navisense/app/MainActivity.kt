@@ -14,6 +14,7 @@ class MainActivity : FlutterActivity() {
     private var device: DeviceBridge? = null
     private var compass: CompassBridge? = null
     private var ocr: OcrBridge? = null
+    private var testSession: TestSessionBridge? = null
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         vosk = VoskBridge(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -22,6 +23,7 @@ class MainActivity : FlutterActivity() {
         device = DeviceBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         compass = CompassBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         ocr = OcrBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        testSession = TestSessionBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         // Detection and route guidance keep the screen on: a screen timeout
         // pauses the app and would silence warnings (ScreenAwake in Dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "navisense/screen")
@@ -77,6 +79,7 @@ class MainActivity : FlutterActivity() {
         device?.close(); device = null
         compass?.close(); compass = null
         ocr?.close(); ocr = null
+        testSession?.close(); testSession = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

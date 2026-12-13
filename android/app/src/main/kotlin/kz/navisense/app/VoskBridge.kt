@@ -375,6 +375,9 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             var bytes = 0L
             var speechEndAudioMs: Double? = null
             var speechEndWall: Long? = null
+            // When the first sample of `bytes` was recorded: the least delayed read
+            // bounds it best. Only reported (test mode), never used for decisions.
+            var audioZero = Long.MAX_VALUE
             var voicedFrames = 0
             var computeNs = 0L
             val segments = mutableListOf<String>()
@@ -431,6 +434,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 val count = audio.read(buffer, 0, minOf(buffer.size, MAX_BYTES-bytes.toInt()), AudioRecord.READ_BLOCKING)
                 check(count >= 0 && count % 2 == 0) { "AudioRecord error: $count" }
                 if (count == 0) { Thread.sleep(5); continue }
+                audioZero = minOf(audioZero, SystemClock.elapsedRealtimeNanos() - (bytes + count) * 31250)
                 if (accept(count)) { stopReason = "endpoint"; break }
                 val elapsed = (SystemClock.elapsedRealtimeNanos()-started)/1e6
                 if (elapsed >= 6000) { stopReason = "wall_limit"; break }
@@ -476,6 +480,10 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 val end = words.getJSONObject(i).optDouble("end", Double.NaN)*1000
                 if (end.isFinite() && end >= 0 && end <= bytes/32.0) alignedEndMs = maxOf(alignedEndMs ?: 0.0, end)
             }
+            // SystemClock.elapsedRealtime() of the end of the phrase: the last recognised
+            // word, or the last loud block when nothing was recognised.
+            val commandEnd = alignedEndMs?.takeIf { audioZero != Long.MAX_VALUE }?.let { (audioZero / 1e6 + it).toLong() }
+                ?: speechEndWall?.let { it / 1_000_000 }
             val capturePath = captured?.let {
                 val directory = File(activity.getExternalFilesDir(null), "vosk72-audio").apply { mkdirs() }
                 File(directory, "${System.currentTimeMillis()}-$session.pcm").apply { writeBytes(it.toByteArray()) }.absolutePath
@@ -492,7 +500,8 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 "energy_after_speech_ms" to speechEndWall?.let { (finished-it)/1e6 },
                 "latency_method" to "Vosk final word alignment relative to recording start; endpoint included; estimate, not external acoustic ground truth",
                 "native_compute_ms" to computeNs/1e6, "total_ms" to (finished-started)/1e6,
-                "free_text" to freeText, "free_ms" to freeMs)
+                "free_text" to freeText, "free_ms" to freeMs,
+                "command_end_elapsed_ms" to commandEnd, "final_elapsed_ms" to finished / 1_000_000)
             recognizer.close(); recognizer = null
             // Clear admission before delivering final; no new audio starts until this worker returns.
             main.post { if (epoch.get() == token) active = false }
@@ -617,7 +626,8 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                         if (hit) {
                             triggeredAt = SystemClock.elapsedRealtime()
                             history.forEach { handoff.write(it.toInt()) }
-                            wakeEmit(token, mapOf("type" to "detected", "score" to engine.lastScore.toDouble()))
+                            wakeEmit(token, mapOf("type" to "detected", "score" to engine.lastScore.toDouble(),
+                                "elapsed_ms" to triggeredAt))
                         }
                     }
                 } else {

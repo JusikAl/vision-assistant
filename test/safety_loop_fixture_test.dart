@@ -89,6 +89,14 @@ List<Map<String, Object?>> _frames() {
       // The model's spelling of a traffic barrel, flickering.
       if (i > 180 && i < 230 && i % 3 != 0)
         box('Teraffic Barrel', 0.45, 0.6, 0.1, 0.15, 0.3 + 0.4 * random()),
+      // One staircase whose box jumps too far for the tracker, with a pause
+      // longer than SafetyService.sameStairsGap near the end.
+      if (i >= 202 && i < 216 || i >= 236)
+        box('stairs', i ~/ 4 % 2 == 0 ? 0.44 : 0.57, 0.8, 0.1, 0.2, 0.8),
+      // A dog (alone in its class, so never a group wording) steps from the
+      // left into the centre on one track: the new side is named at once.
+      if (i >= 205 && i < 225)
+        box('dog', 0.2 + 0.015 * (i - 205), 0.3, 0.2, 0.4, 0.9),
       // A context class never warns.
       box('road', 0.5, 0.85, 1.0, 0.3, 0.9),
     ];
@@ -157,6 +165,7 @@ List<List<Map<String, Object?>>> _runWith(
               'priority': a.priority,
               'approaching': a.approaching,
               'evidence': [for (final e in a.evidence) e.toJson()],
+              'cooldown_keys': a.cooldownKeys,
             },
         ];
       }(),
@@ -264,5 +273,22 @@ void main() {
     expect(keys(uniform).any((k) => k.endsWith(':group')), isTrue);
     expect(keys(brief).any((k) => k.startsWith('obstacle:')), isTrue);
     expect(keys(uniform).any((k) => k.startsWith('traffic barrel')), isTrue);
+    for (final a in uniform.expand((f) => f)) {
+      final key = a['key'] as String;
+      if (!key.startsWith('dog:')) continue;
+      expect(
+        a['text'],
+        startsWith(key.endsWith(':left') ? 'Слева' : 'Впереди'),
+      );
+    }
+    expect(keys(uniform).toSet(), containsAll(['dog:left', 'dog:center']));
+    // Jumping stairs: several tracks, one cooldown identity per sighting.
+    final late = uniform
+        .skip(200)
+        .expand((f) => f)
+        .where((a) => (a['key'] as String).startsWith('stairs'));
+    final identities = late.expand((a) => a['cooldown_keys'] as List).toSet();
+    expect(late.map((a) => a['key']).toSet().length, greaterThan(2));
+    expect(identities.length, 2);
   });
 }

@@ -26,7 +26,9 @@ class FilteredAnswer {
 /// collected answers; test/fixtures/vlm_filter_cases.json is shared by the
 /// Dart and Python tests. Each sentence is lower-cased, "ё" becomes "е", text
 /// in quotes (what a sign says) is set aside, and the sentence is dropped
-/// whole if any rule matches, never reworded.
+/// whole if any rule matches, never reworded. Only the first
+/// [VlmFilterRules.sentenceLimit] sentences of an answer count (descriptions:
+/// 3, as the prompts ask); a streamed answer counts them where it is built.
 class VlmAnswerFilter {
   const VlmAnswerFilter._();
 
@@ -121,17 +123,28 @@ class VlmAnswerFilter {
 
   /// Removes unsafe sentences. Signs often show distances ("Аптека 50 м"),
   /// so distance rules apply only to scene descriptions. [evidence]: the
-  /// detector classes seen on the frame, for the grounding check.
+  /// detector classes seen on the frame, for the grounding check. Sentences
+  /// past the task's sentence limit are dropped too, reported under the rule
+  /// that matches them or else as [VlmFilterRules.sentenceLimitRule].
   static FilteredAnswer clean(
     String text,
     VlmTask task, [
     VlmFilterRules? rules,
     Set<String>? evidence,
   ]) {
+    final r = rules ?? VlmFilterRules.current;
+    final limit = r.sentenceLimit(task.name);
     final kept = <String>[];
     final droppedRules = <String>[];
-    for (final sentence in sentences(text)) {
-      final rule = matchingRule(sentence, task, rules, evidence);
+    final parts = sentences(text);
+    for (var i = 0; i < parts.length; i++) {
+      final sentence = parts[i];
+      // A rule that matches is reported first, for the evaluation.
+      final rule =
+          matchingRule(sentence, task, r, evidence) ??
+          (limit != null && i >= limit
+              ? VlmFilterRules.sentenceLimitRule
+              : null);
       if (rule == null) {
         kept.add(sentence);
       } else {

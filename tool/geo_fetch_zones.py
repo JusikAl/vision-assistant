@@ -15,6 +15,12 @@ DGIS_API_KEY) for each point. Output lines have the shape of the app's
 Only successful answers are written: a point whose fetch failed leaves the
 data to age as it would on the phone (stale after max_data_age_s -> "other").
 
+--area FILE takes the zones from one saved Overpass answer for the whole
+district ([out:json] ... out geom) instead of a request per point, so the map
+server sees only a coarse rectangle, never the track. The same website code
+reads the elements and cuts them to each circle; 2GIS is not used. Points
+outside the rectangle would silently get no zones: take it wider than the walk.
+
 Needs the website's Python (Django, httpx):
 
     web\\.venv\\Scripts\\python.exe tool/geo_fetch_zones.py --app-log geo-20261210-101500Z.jsonl --out clip1.zones.jsonl
@@ -73,6 +79,24 @@ def website_nearby():
     return zones.nearby, zones.ZonesError
 
 
+def area_nearby(path: Path):
+    """``nearby`` over a saved Overpass answer (--area); no network."""
+    website_nearby()  # sets Django up, which mobile_api.zones needs
+    from mobile_api import zones
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not data.get("elements") or data.get("remark"):  # "remark": the server gave up half-way
+        raise SystemExit(f"{path}: not a complete Overpass answer ({data.get('remark') or 'no elements'})")
+    features = zones.osm_features(data)
+
+    def nearby(center, radius):
+        return {"type": "FeatureCollection",
+                "features": [f for f in features if zones.distance_to_feature_m(center, f) <= radius],
+                "sources": {"osm": {"ok": True, "count": len(features)}, "2gis": {"ok": False, "error": "not_used"}},
+                "osm_base": data.get("osm3s", {}).get("timestamp_osm_base"),
+                "center": {"lat": center[0], "lon": center[1]}, "radius_m": radius, "cached": True}
+    return nearby, zones.ZonesError
+
+
 def fetch_all(queries: list[Fix], radius: int, nearby, error_type, retries: int = 3,
               pause_s: float = 2.0, log=print) -> tuple[list[dict], list[dict]]:
     records, failed = [], []
@@ -105,6 +129,7 @@ def main(argv=None) -> int:
     source.add_argument("--gpx", type=Path, help="GPS track instead of the app log")
     parser.add_argument("--gpx-accuracy", type=float, default=5.0, help="metres, when the GPX has no hdop")
     parser.add_argument("--out", type=Path, required=True, help="zones JSONL for geo_replay.py --zones")
+    parser.add_argument("--area", type=Path, help="saved Overpass JSON of the district: no requests per point")
     parser.add_argument("--retries", type=int, default=4, help="attempts per point (public Overpass is often busy)")
     parser.add_argument("--pause", type=float, default=5.0, help="seconds before the 2nd attempt, growing after")
     args = parser.parse_args(argv)
@@ -118,7 +143,7 @@ def main(argv=None) -> int:
     span_s = (fixes[-1].t_ms - fixes[0].t_ms) / 1000
     print(f"{len(fixes)} fixes over {span_s:.0f} s -> {len(queries)} map queries, radius {radius} m")
 
-    nearby, error_type = website_nearby()
+    nearby, error_type = area_nearby(args.area) if args.area else website_nearby()
     records, failed = fetch_all(queries, radius, nearby, error_type, args.retries, args.pause)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as out:

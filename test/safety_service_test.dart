@@ -399,6 +399,94 @@ void main() {
     return alerts;
   }
 
+  group('one staircase is one cooldown', () {
+    const step = Duration(milliseconds: 300);
+    List<SafetyAlert> stairs(double x, {double width = 10}) {
+      now = now.add(step);
+      frame([object('Stairs', x: x, width: width)]);
+      now = now.add(step);
+      return frame([object('Stairs', x: x, width: width)]);
+    }
+
+    test('a jumped box is a new track with the old cooldown', () {
+      final first = stairs(37).single;
+      final jumped = stairs(53).single; // no overlap: the tracker starts anew
+      expect(jumped.key, isNot(first.key));
+      expect(jumped.text, first.text);
+      expect(jumped.cooldownKeys, first.cooldownKeys);
+    });
+    test('it survives missed results and a stale frame', () {
+      final first = stairs(40).single;
+      now = now.add(const Duration(seconds: 3));
+      expect(frame([]), isEmpty);
+      expect(frame([object('Stairs')], age: 1700), isEmpty);
+      expect(stairs(40).single.cooldownKeys, first.cooldownKeys);
+    });
+    test('stairs seen again after the gap are announced as new', () {
+      final first = stairs(40).single;
+      now = now.add(SafetyService.sameStairsGap);
+      expect(stairs(40).single.cooldownKeys, isNot(first.cooldownKeys));
+    });
+    test('the gap counts from the last sighting, not from the first', () {
+      final first = stairs(40).single;
+      for (var i = 0; i < 30; i++) {
+        now = now.add(step);
+        frame([object('Stairs', x: 40, width: 10)]);
+      }
+      expect(stairs(53).single.cooldownKeys, first.cooldownKeys);
+    });
+    test('another side is announced at once', () {
+      final center = stairs(45).single, left = stairs(5).single;
+      expect(left.text, 'Слева лестница');
+      expect(left.cooldownKeys, isNot(center.cooldownKeys));
+    });
+    test('manholes stay separate hazards', () {
+      List<SafetyAlert> manhole(double x) {
+        now = now.add(step);
+        frame([object('Manhole', x: x, width: 10)]);
+        now = now.add(step);
+        return frame([object('Manhole', x: x, width: 10)]);
+      }
+
+      final first = manhole(37).single;
+      expect(manhole(53).single.cooldownKeys, isNot(first.cooldownKeys));
+    });
+    test('a measured danger within a metre is never held back', () {
+      Map<String, dynamic> near(double x) => object('Stairs', x: x, width: 10)
+        ..addAll({
+          'distance_m': .8,
+          'distance_reliable': true,
+          'distance_confidence': .95,
+          'distance_source': 'sensor_metric',
+          'distance_age_ms': 0,
+        });
+      final first = confirm([near(37)], depth: true).single;
+      now = now.add(step);
+      final second = confirm([near(53)], depth: true).single;
+      expect(first.priority, 4); // P0
+      expect(second.cooldownKeys, isNot(first.cooldownKeys));
+    });
+  });
+
+  test('a moved object is named on its new side at once', () {
+    expect(confirm([object('Person', x: 23)]).single.text, 'Слева человек');
+    now = now.add(const Duration(milliseconds: 300));
+    final moved = frame([object('Person', x: 29)]).single;
+    expect(moved.key, 'person:center');
+    expect(moved.text, 'Впереди человек');
+  });
+  test('a group never keeps a side one of its members has left', () {
+    List<dynamic> pair(double x) => [
+      object('Person', x: 2, width: 12, confidence: .8),
+      object('Person', x: x), // ranks first before and after the move
+    ];
+    expect(confirm(pair(23)).single.text, 'Слева несколько человек');
+    now = now.add(const Duration(milliseconds: 300));
+    expect(
+      frame(pair(29)).single.text,
+      'Впереди несколько человек, один по центру',
+    );
+  });
   test('steadily growing box is approaching, with a new identity', () {
     final steady = track('Person', [20, 20, 20]).single;
     expect(steady.approaching, isFalse);

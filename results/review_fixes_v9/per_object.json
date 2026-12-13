@@ -1,0 +1,46 @@
+{
+  "three_walks_crossing_everywhere": {
+    "B": {
+      "warned_in_a": 70,
+      "warned_in_a_joined": 68,
+      "earlier": 5,
+      "earlier_track_by_track": 7,
+      "earlier_median_s": 0.29,
+      "earlier_max_s": 0.786,
+      "new": 5,
+      "lost": 0
+    },
+    "C": {
+      "warned_in_a": 70,
+      "warned_in_a_joined": 70,
+      "earlier": 49,
+      "earlier_track_by_track": 49,
+      "earlier_median_s": 0.364,
+      "earlier_max_s": 1.427,
+      "new": 70,
+      "lost": 0
+    }
+  },
+  "walks_2026_12_12_map_zones": {
+    "B": {
+      "warned_in_a": 81,
+      "warned_in_a_joined": 81,
+      "earlier": 0,
+      "earlier_track_by_track": 0,
+      "earlier_median_s": null,
+      "earlier_max_s": null,
+      "new": 0,
+      "lost": 0
+    },
+    "C": {
+      "warned_in_a": 81,
+      "warned_in_a_joined": 81,
+      "earlier": 5,
+      "earlier_track_by_track": 5,
+      "earlier_median_s": 0.494,
+      "earlier_max_s": 1.321,
+      "new": 41,
+      "lost": 0
+    }
+  }
+}

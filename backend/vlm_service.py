@@ -142,7 +142,8 @@ class SpokenAnswer:
     the same rules (assets/config/vlm_filter_rules.json) before speech. An
     unsafe sentence is dropped whole, never reworded; a description starts
     with the code-added "На снимке"; sentences past `limit` characters are not
-    added."""
+    added, nor those past the rules' sentence limit for the task (counted
+    over the model's sentences, kept or dropped)."""
 
     def __init__(self, task: str, limit: int, evidence: set[str] | None = None):
         self.task, self.limit = task, limit
@@ -150,11 +151,22 @@ class SpokenAnswer:
         self.evidence = evidence
         self.kept: list[str] = []
         self.dropped: list[str] = []  # rule id of every dropped sentence
-        self.full = False
+        self.full = False  # the character limit was reached
+        self.max_sentences = vlm_answer_filter.load_rules().sentence_limit(task)
+        self.seen = 0  # the model's sentences handed to add()
+
+    @property
+    def closed(self) -> bool:
+        """No later sentence can be spoken: the model may be stopped."""
+        return self.full or (self.max_sentences is not None and self.seen >= self.max_sentences)
 
     def add(self, sentence: str) -> str | None:
         """The sentence as it is spoken, or None when it is dropped."""
         if self.full:
+            return None
+        self.seen += 1
+        if self.max_sentences is not None and self.seen > self.max_sentences:
+            self.dropped.append(vlm_answer_filter.SENTENCE_LIMIT)
             return None
         filtered = vlm_answer_filter.clean(sentence, self.task, evidence=self.evidence)
         self.dropped += [rule for _, rule in filtered.dropped]
@@ -374,10 +386,12 @@ class VlmService:
                                 await evidence_ready()
                             take(parts[finished:-1])  # the last part may still grow
                             finished = max(finished, len(parts) - 1)
-                            if answer.full:
+                            if answer.closed:
+                                if not answer.full:  # a next sentence has begun
+                                    answer.dropped.append(vlm_answer_filter.SENTENCE_LIMIT)
                                 break  # closing the stream stops the generation
                 model_ms = (time.perf_counter() - model_started) * 1000
-                if not answer.full:
+                if not answer.closed:
                     if "done_reason" not in stats:
                         raise HTTPException(503, "Incomplete model response")
                     tail = vlm_answer_filter.sentences(text)[finished:]

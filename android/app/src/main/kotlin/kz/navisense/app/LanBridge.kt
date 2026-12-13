@@ -53,6 +53,8 @@ class LanBridge(activity: Activity, messenger: BinaryMessenger) {
 
     private companion object {
         val DEVICE_KEY = Regex("^navi_[A-Za-z0-9_-]{20,90}$")
-        val PAIRING_CODE = Regex("^[A-Z2-9]{8}$")
+        // Same alphabet and length as backend/pairing.py and tls_pinning.dart;
+        // test/tls_pinning_test.dart compares the three.
+        val PAIRING_CODE = Regex("^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$")
     }
 }

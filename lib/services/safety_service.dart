@@ -214,6 +214,12 @@ class SafetyService {
   /// препятствия") always name the object.
   WarningDetail detail = WarningDetail.detailed;
   int _nextTrackId = 0;
+
+  /// Number and last confirmed sighting of the current stairs, see
+  /// [sameStairsGap]. Kept through [reset]: a stale frame or a mode change
+  /// does not make a new staircase.
+  int _stairsScene = 0;
+  DateTime? _stairsSeenAt;
   List<SafetyAlert> _scene = const [];
   String describeScene() {
     final now = _clock();
@@ -244,6 +250,12 @@ class SafetyService {
   /// track never produces a warning without its box in the current result.
   static const maxMissedUnconfirmed = 1;
   static const maxMissedConfirmed = 2;
+
+  /// Stairs fill the frame and their box jumps, so the tracker often starts a
+  /// new track on the same staircase. Stairs seen again within this time of
+  /// the last confirmed sighting share one cooldown identity per side and are
+  /// not announced as new. Track IDs and alert keys stay per track.
+  static const sameStairsGap = Duration(seconds: 5);
 
   /// Approach: linear box size (sqrt of area) grows by [approachGrowth]
   /// between the older and newer halves of the hits in [approachWindow].
@@ -372,6 +384,17 @@ class SafetyService {
     _seenAt.clear();
     _lastFrameAt = null;
   }
+
+  /// Field-test log: a new object passed its threshold, or a tracked one was
+  /// confirmed (during [evaluate]). Observes only.
+  void Function(
+    bool confirmed,
+    String className,
+    int trackId,
+    double threshold,
+    double confidence,
+  )?
+  onTrack;
 
   /// Evidence for checking a scene description: when each class was last
   /// received with a valid box at any confidence the decoder keeps (not only
@@ -538,6 +561,7 @@ class SafetyService {
           now.subtract(Duration(microseconds: (frameAgeMs * 1000).round())),
           diagnostics.nowUs,
         );
+        onTrack?.call(false, name, track.id, threshold, confidence.toDouble());
       }
       track.confidence = confidence.toDouble();
       _updateApproach(track, now);
@@ -571,6 +595,7 @@ class SafetyService {
           name: name,
           trackId: track.id,
         );
+        onTrack?.call(true, name, track.id, threshold, confidence.toDouble());
       }
       track.confirmedAt ??= now;
       final group = detail == WarningDetail.brief ? _briefGroups[name] : null;
@@ -610,6 +635,16 @@ class SafetyService {
         text += meters;
         if (named != null) named += meters;
       }
+      var source = 'track:${track.id}';
+      if (name == 'stairs') {
+        final seenAt = _stairsSeenAt;
+        if (seenAt == null || now.difference(seenAt) > sameStairsGap) {
+          _stairsScene++;
+        }
+        _stairsSeenAt = now;
+        // A measured distance under a metre (P0) is never held back.
+        if (priority < WarningPriority.p0.value) source = 'scene:$_stairsScene';
+      }
       final alert = SafetyAlert(
         key: key,
         text: text,
@@ -617,7 +652,7 @@ class SafetyService {
         // A new identity lets an approaching object be announced again once,
         // through its cooldown; the flag itself has hysteresis.
         identities: [
-          '$name:track:${track.id}:${track.side}:$priority'
+          '$name:$source:${track.side}:$priority'
               '${track.approaching ? ':approaching' : ''}',
         ],
         approaching: track.approaching,

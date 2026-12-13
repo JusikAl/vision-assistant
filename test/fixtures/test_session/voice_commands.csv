@@ -1,0 +1,6 @@
+id,t_wake_ms,t_cmd_end_ms,recognized_text,matched_command,source,t_request_sent_ms,t_first_sentence_ms,t_speech_start_ms,t_speech_end_ms,error,said_text,correct,trigger,false_wake,t_final_ms,t_ack_start_ms,t_row_ms,wall_ms,wake_score
+1,600000,601300,опиши окружение,describeEnvironment,qwen,605100,607000,607200,611000,,опиши окружение,1,wake,0,602350,602600,600050,1797224500050,0.930
+2,620000,,,,none,,,,,no_command,,,wake,1,,,620000,1797224520000,0.900
+3,,631000,стоп,stop,none,,,,,not_executed,"столб, да",0,button,0,632000,,630000,1797224530000,
+4,,,,,none,,,,,wake_missed,,,missed,0,,,640000,1797224540000,
+5,,,,,none,,,,,wake_missed_mic_busy,,,missed,0,,,643999,1797224543999,

@@ -1,16 +1,36 @@
-{% extends 'base.html' %}{% block title %}Демонстрация оплаты: итог{% endblock %}{% block content %}
-<section class="panel donation-status donation-demo" aria-labelledby="demo-title">
+{% extends 'base.html' %}{% block title %}Демо-оплата: {{ donation.get_status_display|lower }}{% endblock %}{% block content %}
+{% with amount=donation.amount|floatformat:"0" %}
+<section class="panel donation-status donation-demo" aria-labelledby="demo-title" data-status="{{ donation.status }}">
   {% include 'donations/partials/demo_banner.html' %}
-  <div class="eyebrow">ПОДДЕРЖКА ПРОЕКТА · ДЕМОНСТРАЦИЯ</div>
-  {% if succeeded %}
-    <h1 id="demo-title">Шаг 3 из 3: банк подтвердил бы оплату</h1>
-    <p role="status">При настоящей оплате сайт получил бы от банка подписанное подтверждение на <strong>{{ amount }} ₸</strong> и только после этого показал бы «Спасибо за поддержку!».</p>
+  <div class="eyebrow">ПОДДЕРЖКА ПРОЕКТА · ДЕМО-ОПЛАТА</div>
+  {% if donation.status == 'succeeded' %}
+    <h1 id="demo-title">Оплата прошла</h1>
+    <p role="status">Платёж на <strong>{{ amount }} ₸</strong> выполнен в демо-режиме. Деньги не списаны.</p>
+  {% elif donation.status == 'failed' %}
+    <h1 id="demo-title">Оплата не прошла</h1>
+    <p role="status">Банк отклонил платёж на <strong>{{ amount }} ₸</strong> — это симуляция отказа. Деньги не списаны.</p>
   {% else %}
-    <h1 id="demo-title">Шаг 3 из 3: банк отклонил бы оплату</h1>
-    <p role="status">При настоящей оплате банк сообщил бы сайту об отказе, деньги ({{ amount }} ₸) не списались бы, и сайт предложил бы попробовать ещё раз.</p>
+    <h1 id="demo-title">Оплата отменена</h1>
+    <p role="status">Платёж на <strong>{{ amount }} ₸</strong> отменён. Деньги не списаны.</p>
   {% endif %}
-  <p>Сейчас ничего не произошло: деньги не списаны, в базе ничего не записано.</p>
   {% include 'donations/partials/demo_steps.html' with step=3 %}
-  <p class="mt-3 mb-0"><a href="{% url 'support' %}#project-support">Вернуться к разделу поддержки</a></p>
+  <dl class="session-facts">
+    <dt>Статус</dt><dd>{{ donation.get_status_display }} (демо)</dd>
+    <dt>Сумма</dt><dd>{{ amount }} ₸</dd>
+    <dt>Номер операции</dt><dd>{{ donation.provider_payment_id }}</dd>
+    <dt>Дата и время</dt><dd>{{ donation.created_at|date:"d.m.Y H:i" }}</dd>
+    <dt>Способ оплаты</dt><dd>Демо-оплата, без списания денег</dd>
+  </dl>
+  <div class="demo-actions">
+    {% if donation.status != 'succeeded' %}
+    <form method="post" action="{% url 'donations:demo_start' %}">
+      {% csrf_token %}
+      <input type="hidden" name="amount" value="{{ amount }}">
+      <button class="btn btn-primary" type="submit">Попробовать снова</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'support' %}#project-support">Вернуться к разделу поддержки</a>
+  </div>
 </section>
+{% endwith %}
 {% endblock %}
