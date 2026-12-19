@@ -25,11 +25,17 @@ enum HapticPattern {
   /// Camera blind or detection stalled: long-short-long.
   systemWarning([0, 400, 150, 120, 150, 400]),
 
+  /// Warnings stopped because the app left the screen. Feels the same as
+  /// [systemWarning]; Android ignores a background app's vibration unless it
+  /// is an alarm.
+  background([0, 400, 150, 120, 150, 400], alarm: true),
+
   /// Detection/camera works again: one soft tap.
   recovered([0, 60]);
 
-  const HapticPattern(this.timings);
+  const HapticPattern(this.timings, {this.alarm = false});
   final List<int> timings;
+  final bool alarm;
 }
 
 /// Second alert channel next to speech. Works even when voice warnings are
@@ -37,7 +43,7 @@ enum HapticPattern {
 /// continuously.
 class HapticAlertService {
   HapticAlertService({
-    Future<bool> Function(List<int> timings)? vibrate,
+    Future<bool> Function(HapticPattern pattern)? vibrate,
     DateTime Function()? clock,
   }) : _vibrate = vibrate ?? _platformVibrate,
        _clock = clock ?? DateTime.now;
@@ -47,7 +53,7 @@ class HapticAlertService {
   /// Minimum gap between any two patterns so they never blur together.
   static const minGap = Duration(milliseconds: 1400);
 
-  final Future<bool> Function(List<int> timings) _vibrate;
+  final Future<bool> Function(HapticPattern pattern) _vibrate;
   final DateTime Function() _clock;
   final Map<String, DateTime> _lastByKey = {};
   DateTime? _lastAny;
@@ -67,9 +73,11 @@ class HapticAlertService {
     if (alert.priority >= WarningPriority.p0.value) return HapticPattern.danger;
     if (alert.priority >= WarningPriority.p1.value) return HapticPattern.center;
     if (alert.priority >= WarningPriority.p2.value) {
-      if (alert.key.endsWith(':left')) return HapticPattern.left;
-      if (alert.key.endsWith(':right')) return HapticPattern.right;
-      return HapticPattern.center;
+      return switch (alert.side) {
+        'left' => HapticPattern.left,
+        'right' => HapticPattern.right,
+        _ => HapticPattern.center,
+      };
     }
     return null; // P3 informational: speech only.
   }
@@ -114,7 +122,7 @@ class HapticAlertService {
     _lastAny = now;
     lastPattern = pattern;
     unawaited(
-      _vibrate(pattern.timings).then<void>(
+      _vibrate(pattern).then<void>(
         (_) {},
         onError: (Object error) => debugPrint('Haptics unavailable: $error'),
       ),
@@ -126,7 +134,10 @@ class HapticAlertService {
     _lastAny = null;
   }
 
-  static Future<bool> _platformVibrate(List<int> timings) async =>
-      await channel.invokeMethod<bool>('vibrate', {'timings': timings}) ??
+  static Future<bool> _platformVibrate(HapticPattern pattern) async =>
+      await channel.invokeMethod<bool>('vibrate', {
+        'timings': pattern.timings,
+        'alarm': pattern.alarm,
+      }) ??
       false;
 }

@@ -14,7 +14,7 @@ import 'package:navisense/services/safety_service.dart';
 const _path = 'test/fixtures/safety_loop_replay.json';
 const _width = 720, _height = 1280;
 
-/// Deterministic scripted scene: people crossing, cars and a truck near the
+/// Deterministic scripted scene: people crossing, cars and a bus near the
 /// threshold, approaching stairs, groups, flicker, a long gap and a stale
 /// frame, while the zone changes from "other" to roadway, crossing, stop and
 /// entrance.
@@ -64,9 +64,10 @@ List<Map<String, Object?>> _frames() {
       // A car on the right, weak.
       if (i > 20 && i < 140)
         box('car', 0.8, 0.5, 0.25, 0.18, 0.08 + 0.3 * random()),
-      // A truck between the uniform (0.20) and the roadway (0.10) thresholds.
+      // A bus mostly between its uniform (0.25) and roadway (0.15) thresholds: a
+      // class whose threshold is above the decoder floor, so the zone lowers it.
       if (i > 30 && i < 120)
-        box('truck', 0.7, 0.45, 0.3, 0.25, 0.12 + 0.12 * random()),
+        box('bus', 0.7, 0.45, 0.3, 0.25, 0.12 + 0.18 * random()),
       // Stairs straight ahead, growing: approaching.
       if (i > 60 && i < 110)
         box(
@@ -240,7 +241,7 @@ void main() {
         run.indexWhere(
           (f) => f.any((a) => (a['key'] as String).startsWith(prefix)),
         );
-    for (final prefix in ['truck', 'person']) {
+    for (final prefix in ['bus', 'person']) {
       final early = firstFrame(confirm, prefix),
           late = firstFrame(uniform, prefix);
       expect(early, isNot(-1));
@@ -261,10 +262,10 @@ void main() {
     Iterable<String> keys(List<List<Map<String, Object?>>> run) =>
         run.expand((f) => f).map((a) => a['key'] as String);
     expect(keys(uniform).toSet().length, greaterThan(5));
-    expect(keys(geo).where((k) => k.startsWith('truck')), isNotEmpty);
+    expect(keys(geo).where((k) => k.startsWith('bus')), isNotEmpty);
     expect(
-      keys(geo).where((k) => k.startsWith('truck')).length,
-      greaterThan(keys(uniform).where((k) => k.startsWith('truck')).length),
+      keys(geo).where((k) => k.startsWith('bus')).length,
+      greaterThan(keys(uniform).where((k) => k.startsWith('bus')).length),
     );
     expect(
       uniform.expand((f) => f).any((a) => a['approaching'] == true),

@@ -132,15 +132,15 @@ def test_cli_scores_both_modes_from_an_app_log(tmp_path, capsys):
     assert geo["by_zone"] and "roadway" in geo["by_zone"]
     geo_warnings = (out / "geo-test.geo-threshold.warnings.jsonl").read_text(encoding="utf-8").splitlines()
     uniform_warnings = (out / "geo-test.uniform.warnings.jsonl").read_text(encoding="utf-8").splitlines()
-    # The truck is mostly between its uniform (0.20) and roadway (0.10)
+    # The bus is mostly between its uniform (0.25) and roadway (0.15)
     # thresholds: the geo mode warns about it no later than the uniform one.
 
-    def first_truck(lines):
-        return min((json.loads(w)["t_s"] for w in lines if "truck" in json.loads(w)["classes"]), default=1e9)
+    def first_bus(lines):
+        return min((json.loads(w)["t_s"] for w in lines if "bus" in json.loads(w)["classes"]), default=1e9)
 
-    assert first_truck(geo_warnings) < first_truck(uniform_warnings)
+    assert first_bus(geo_warnings) < first_bus(uniform_warnings)
     confirm_warnings = (out / "geo-test.geo-confirm.warnings.jsonl").read_text(encoding="utf-8").splitlines()
-    assert first_truck(confirm_warnings) <= first_truck(uniform_warnings)
+    assert first_bus(confirm_warnings) <= first_bus(uniform_warnings)
     assert "by zone" in capsys.readouterr().out
 
 

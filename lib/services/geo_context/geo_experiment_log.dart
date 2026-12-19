@@ -153,14 +153,17 @@ class GeoExperimentLog {
     });
   }
 
-  void speech(SafetyAlert alert) => _write('speech', {
-    'frame_seq': alert.frameSeq,
-    'key': alert.key,
-    'text': alert.text,
-    'priority': alert.priority,
-    'approaching': alert.approaching,
-    'evidence': [for (final e in alert.evidence) e.toJson()],
-  });
+  /// [timing]: see SafetyTtsService.speechTiming (absent in older logs).
+  void speech(SafetyAlert alert, {Map<String, double> timing = const {}}) =>
+      _write('speech', {
+        'frame_seq': alert.frameSeq,
+        'key': alert.key,
+        'text': alert.text,
+        'priority': alert.priority,
+        'approaching': alert.approaching,
+        'evidence': [for (final e in alert.evidence) e.toJson()],
+        ...timing,
+      });
 
   void zones(Map<String, Object?> record) => _write('zones', record);
 

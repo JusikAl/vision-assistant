@@ -1,0 +1,55 @@
+{
+ "model": "qwen3.5:2b",
+ "date": "2026-12-19 19:27",
+ "server": {
+  "status": "started",
+  "url": "http://127.0.0.1:11437",
+  "pid": 16360,
+  "image_min_tokens": 256,
+  "libs": "cuda_v13",
+  "load_ms": 4868.95
+ },
+ "command": [
+  "llama-server.exe",
+  "--model",
+  "sha256-e8bf47d40c5ba68baf8f3e503ee36710da6e8641cb0a670a508cff5b3f0cfbf7",
+  "--mmproj",
+  "sha256-5ddf560e34046fd958b2576324f2a9b57d70f297afe6526958d60a23f3bfc20b",
+  "--host",
+  "127.0.0.1",
+  "--port",
+  "11437",
+  "-c",
+  "2048",
+  "-np",
+  "1",
+  "-b",
+  "512",
+  "-ub",
+  "512",
+  "-ngl",
+  "99",
+  "--jinja",
+  "--reasoning",
+  "off",
+  "--image-min-tokens",
+  "256",
+  "--no-webui",
+  "--offline"
+ ],
+ "answers": 50,
+ "errors": 0,
+ "latency_ms": {
+  "median": 1065,
+  "p90": 1288,
+  "max": 1508
+ },
+ "prompt_ms_median": 347,
+ "answer_ms_median": 540,
+ "prompt_tokens_median": 426.0,
+ "answer_tokens_median": 38.5,
+ "gpu_mib": {
+  "before": 0,
+  "peak": 2995
+ }
+}

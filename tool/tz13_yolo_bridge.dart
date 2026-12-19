@@ -23,6 +23,10 @@ void main() {
           rowStride: request['stride'] as int,
           rotation: 0,
           nhwc: request['nhwc'] as bool,
+          side: request['side'] as int? ?? kYoloDefaultInputSide,
+          // A rectangular model sends both; a square one only `side`.
+          inputWidth: request['input_width'] as int?,
+          inputHeight: request['input_height'] as int?,
         );
         final preprocessMs = watch.elapsedMicroseconds / 1000;
         File(request['output'] as String).writeAsBytesSync(geometry.bytes);

@@ -96,17 +96,17 @@ void main() {
     // 0.10..0.70; 0.10 is the decoder floor.
     expect(SafetyService.minConfidence('Person'), .15);
     expect(SafetyService.minConfidence('stairs'), .10);
-    expect(SafetyService.minConfidence('guard rail'), .15);
-    expect(SafetyService.minConfidence('dog'), .30);
-    expect(SafetyService.minConfidence('Teraffic Barrel'), .25);
-    expect(SafetyService.minConfidence('electrical box'), .70);
+    expect(SafetyService.minConfidence('guard rail'), .10);
+    expect(SafetyService.minConfidence('bus'), .25);
+    expect(SafetyService.minConfidence('Teraffic Barrel'), .30);
+    expect(SafetyService.minConfidence('bicycle rack'), .40);
     expect(SafetyService.minConfidence('road'), isNull);
     expect(
       confirm([object('Person', confidence: .2)]).single.key,
       'person:center',
     );
     now = now.add(const Duration(seconds: 5));
-    expect(confirm([object('Electrical Box', confidence: .6)]), isEmpty);
+    expect(confirm([object('Bicycle Rack', confidence: .35)]), isEmpty);
   });
   group('geo-adaptive thresholds tau(c, z)', () {
     const roadway = GeoContext(zone: GeoZone.roadway, mode: ThresholdMode.geo);
@@ -116,28 +116,28 @@ void main() {
             c,
             geo: GeoContext(zone: z, mode: m),
           );
-      expect(t('truck', GeoZone.roadway), .10); // .15 - .10 -> floor .10
-      expect(t('electrical pole', GeoZone.entrance), .15); // .25 - .10
+      expect(t('bus', GeoZone.roadway), closeTo(.15, 1e-9)); // .25 - .10
+      expect(t('electrical pole', GeoZone.entrance), .10); // at the floor
       expect(t('bike', GeoZone.crossing), .10); // already at the floor
       expect(t('person', GeoZone.stop), .10); // .15 - .10 -> floor .10
       expect(t('person', GeoZone.roadway), .15); // not lowered there
       expect(t('guard rail', GeoZone.entrance), .10);
-      expect(t('dog', GeoZone.crossing), .30); // no pair: delta 0
+      expect(t('dustbin', GeoZone.crossing), .25); // no pair: delta 0
       expect(t('car', GeoZone.roadway), .10); // already at the floor
-      expect(t('truck', GeoZone.other), .15);
+      expect(t('bus', GeoZone.other), .25);
       // Uniform mode ignores the zone.
-      expect(t('truck', GeoZone.roadway, ThresholdMode.uniform), .15);
+      expect(t('bus', GeoZone.roadway, ThresholdMode.uniform), .25);
       // The untuned server model keeps its own floor.
       expect(
-        SafetyService.minConfidence('truck', serverModel: true, geo: roadway),
+        SafetyService.minConfidence('bus', serverModel: true, geo: roadway),
         .55,
       );
     });
-    test('a truck at .12 warns near a road only in geo mode', () {
+    test('a bus at .20 warns near a road only in geo mode', () {
       List<SafetyAlert> run(GeoContext geo) {
         service.reset();
         service.evaluate(
-          detections: [object('Truck', confidence: .12)],
+          detections: [object('Bus', confidence: .20)],
           imageWidth: 100,
           imageHeight: 100,
           geo: geo,
@@ -145,7 +145,7 @@ void main() {
         );
         now = now.add(const Duration(milliseconds: 300));
         return service.evaluate(
-          detections: [object('Truck', confidence: .12)],
+          detections: [object('Bus', confidence: .20)],
           imageWidth: 100,
           imageHeight: 100,
           geo: geo,
@@ -161,9 +161,9 @@ void main() {
       );
       final alert = run(roadway).single;
       expect(alert.frameSeq, 2);
-      expect(alert.evidence.single.className, 'truck');
-      expect(alert.evidence.single.threshold, .10);
-      expect(alert.evidence.single.confidence, closeTo(.12, 1e-9));
+      expect(alert.evidence.single.className, 'bus');
+      expect(alert.evidence.single.threshold, closeTo(.15, 1e-9));
+      expect(alert.evidence.single.confidence, closeTo(.20, 1e-9));
     });
   });
   test('LAN server detections keep the untuned thresholds', () {

@@ -200,8 +200,8 @@ void main() {
     );
   });
 
-  test('offline OCR wording passes unchanged', () {
-    const ocr = 'Без интернета прочитано: «Аптека 24». «Дәріхана».';
+  test('quoted signs pass unchanged', () {
+    const ocr = 'Прочитано: «Аптека 24». «Дәріхана».';
     expect(VlmAnswerFilter.clean(ocr, VlmTask.read).text, ocr);
   });
 

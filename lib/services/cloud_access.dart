@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 ///
 /// The website address is set at build time:
 /// `--dart-define=NAVI_CLOUD_URL=https://example.org/`. Without it the cloud
-/// features are off and the LAN server and offline OCR still work.
+/// features are off and the LAN server and text reading on the phone still work.
 class CloudAccess extends ChangeNotifier {
   CloudAccess({
     String baseUrl = const String.fromEnvironment('NAVI_CLOUD_URL'),

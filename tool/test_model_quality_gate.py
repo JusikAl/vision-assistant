@@ -64,6 +64,24 @@ def test_decode_matches_app_geometry():
     assert [round(v) for v in box] == [240, 80, 400, 400]
 
 
+def test_decode_takes_the_side_from_the_output():
+    import numpy as np
+
+    assert gate.side_for_anchors(2100) == 320 and gate.side_for_anchors(3549) == 416
+    channels = 4 + len(gate.CLASS_NAMES)
+    output = np.zeros((1, channels, 3549), dtype=np.float32)
+    output[0, :4, 0] = [0.5, 0.5, 0.25, 0.5]
+    output[0, 4 + gate.CLASS_NAMES.index("Person"), 0] = 0.9
+    saved = gate.INPUT_WIDTH, gate.INPUT_HEIGHT
+    gate.INPUT_WIDTH, gate.INPUT_HEIGHT = 288, 416  # a stale value must not matter
+    try:
+        # 640x480 letterboxed into 416: scale 0.65, pad_top 52.
+        (_, _, box), = gate.decode(output, 0.65, 0, 52, 640, 480)
+    finally:
+        gate.INPUT_WIDTH, gate.INPUT_HEIGHT = saved
+    assert [round(v) for v in box] == [240, 80, 400, 400]
+
+
 # ---------------------------------------------------------------- threshold tuning
 
 def test_f2_counts_recall_four_times_as_much():
@@ -317,3 +335,62 @@ def test_tables_refuse_a_second_test_run(tmp_path, monkeypatch):
     monkeypatch.setattr(gate, "tables", lambda args: (_ for _ in ()).throw(AssertionError("must not run")))
     assert gate.main(["--tables", str(out), "--split", "test", "--dataset", str(dataset),
                       "--pipeline", "python"]) == 2
+
+
+def rectangular(width, height):
+    """Pretend a width x height model is loaded (interpreter_for sets these)."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def loaded():
+        saved = gate.INPUT_WIDTH, gate.INPUT_HEIGHT, gate.INPUT_SIZE
+        gate.INPUT_WIDTH, gate.INPUT_HEIGHT, gate.INPUT_SIZE = width, height, max(width, height)
+        try:
+            yield
+        finally:
+            gate.INPUT_WIDTH, gate.INPUT_HEIGHT, gate.INPUT_SIZE = saved
+    return loaded()
+
+
+def test_rectangular_input_letterbox_and_decode():
+    import numpy as np
+    from PIL import Image
+
+    with rectangular(288, 416):
+        assert gate.input_label() == "288x416"
+        assert gate.anchors_for(288, 416) == 2457
+        # The phone's portrait frame: 234x416 of picture, 27 px bands.
+        tensor, scale, pad_left, pad_top = gate.letterbox(Image.new("RGB", (720, 1280), (255, 0, 0)))
+        assert tensor.shape == (416, 288, 3)
+        assert (round(scale, 4), pad_left, pad_top) == (0.325, 27, 0)
+        assert tensor[0, 26, 0] == np.float32(114 / 255) and tensor[0, 27, 0] == 1.0
+        channels = 4 + len(gate.CLASS_NAMES)
+        output = np.zeros((1, channels, 2457), dtype=np.float32)
+        output[0, :4, 0] = [0.5, 0.5, 0.25, 0.5]  # x and w by 288, y and h by 416
+        output[0, 4 + gate.CLASS_NAMES.index("Person"), 0] = 0.9
+        (_, _, box), = gate.decode(output, scale, pad_left, pad_top, 720, 1280)
+        assert [round(v) for v in box] == [249, 320, 471, 960]
+    with rectangular(416, 416):
+        assert gate.input_label() == 416  # square: a plain side, as in old reports
+
+
+def test_portrait_crop_keeps_labels_mostly_inside():
+    from PIL import Image
+
+    truth = [(0, [150.0, 10.0, 250.0, 100.0]),   # inside
+             (1, [100.0, 10.0, 180.0, 100.0]),   # 40 of 80 px inside: kept, clipped
+             (2, [100.0, 10.0, 170.0, 100.0]),   # 30 of 70 px inside: dropped
+             (3, [0.0, 0.0, 100.0, 100.0])]      # outside
+    crop, kept = gate.portrait_crop(Image.new("RGB", (640, 640)), truth)
+    assert crop.size == (360, 640)  # left edge at 140
+    assert kept == [(0, [10.0, 10.0, 110.0, 100.0]), (1, [0.0, 10.0, 40.0, 100.0])]
+    narrow, all_kept = gate.portrait_crop(Image.new("RGB", (300, 640)), truth)
+    assert narrow.size == (300, 640) and len(all_kept) == 4
+
+
+def test_gate_refuses_a_baseline_of_other_frames():
+    current = degraded("Person", BASELINE["classes"]["Person"]["recall"])
+    current["settings"] = {**current["settings"], "frames": "portrait 9:16 crops"}
+    failures = gate.compare(current, BASELINE)
+    assert len(failures) == 1 and "frames" in failures[0]
+

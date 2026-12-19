@@ -155,12 +155,9 @@ class FallbackVlmBackend implements VlmBackend {
     required this.secondaryAvailable,
     this.primaryTimeout = const Duration(seconds: 20),
     this.hedgeAfter,
-    this.secondaryAccepts = _any,
     this.primaryName = 'claude',
     this.secondaryName = 'qwen',
   });
-
-  static bool _any(VlmFrame _) => true;
 
   final VlmBackend primary, secondary;
   final bool Function() primaryEnabled, secondaryAvailable;
@@ -170,8 +167,6 @@ class FallbackVlmBackend implements VlmBackend {
   /// keeps the plain sequential fallback.
   final Duration? hedgeAfter;
 
-  /// Tasks the secondary can serve (offline OCR cannot describe a scene).
-  final bool Function(VlmFrame frame) secondaryAccepts;
   final String primaryName, secondaryName;
 
   /// Which backend produced the last description.
@@ -184,7 +179,7 @@ class FallbackVlmBackend implements VlmBackend {
     Future<void> abort, {
     VlmSentenceSink? onSentence,
   }) async {
-    final secondaryOk = secondaryAvailable() && secondaryAccepts(frame);
+    final secondaryOk = secondaryAvailable();
     if (!primaryEnabled()) {
       if (secondaryOk) {
         return _secondary(frame, requestId, abort, onSentence);

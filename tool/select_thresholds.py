@@ -86,8 +86,11 @@ def main() -> int:
               f"{row['f2']:.3f}  {row['recall']:.3f}  {row['precision']:.3f}")
 
     new_classes = {key: row["threshold"] for key, row in sorted(chosen.items())}
+    # "photos": the square ROD photos; "portrait 9:16 crops": --portrait.
+    frames = sweep.get("frames", "photos")
     stale = new_classes != config["classes"] or config["model_sha256"] != model_sha \
-        or config["selection"].get("tie") != args.tie or config["selection"].get("pipeline") != pipeline
+        or config["selection"].get("tie") != args.tie or config["selection"].get("pipeline") != pipeline \
+        or config["selection"].get("frames", "photos") != frames
     if args.check:
         print("config is up to date" if not stale else "config is OUT OF DATE")
         return 1 if stale else 0
@@ -95,6 +98,7 @@ def main() -> int:
     config["model_sha256"] = model_sha
     config["selection"] = {"split": "valid", "metric": "F2", "grid": [0.10, 0.70, 0.05], "tie": args.tie,
                            "pipeline": pipeline,
+                           **({} if frames == "photos" else {"frames": frames}),
                            "source": args.sweep.relative_to(ROOT).as_posix()
                            if args.sweep.is_relative_to(ROOT) else str(args.sweep)}
     text = json.dumps(config, indent=2, ensure_ascii=False) + "\n"

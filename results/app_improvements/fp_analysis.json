@@ -1,0 +1,278 @@
+{
+  "split": "valid",
+  "images": 3511,
+  "thresholds": {
+    "Bench": 0.3,
+    "Bicycle Rack": 0.6,
+    "Bike": 0.1,
+    "Bus": 0.15,
+    "Car": 0.1,
+    "Chair": 0.2,
+    "Dog": 0.3,
+    "Dustbin": 0.1,
+    "Electrical Box": 0.7,
+    "Electrical Pole": 0.25,
+    "Fire hydrant": 0.55,
+    "Guard rail": 0.15,
+    "Manhole": 0.15,
+    "Motorcycle": 0.1,
+    "Person": 0.15,
+    "Plant Pot": 0.3,
+    "Stairs": 0.1,
+    "Teraffic Barrel": 0.25,
+    "Traffic Cone": 0.1,
+    "Tree": 0.15,
+    "Truck": 0.15
+  },
+  "fp_kinds": {
+    "Bench": {
+      "tp": 38,
+      "other_hazard": 4,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 3,
+      "gt": 40,
+      "fp": 7,
+      "precision": 0.8444,
+      "precision_any_hazard": 0.9333
+    },
+    "Bicycle Rack": {
+      "tp": 35,
+      "other_hazard": 1,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 1,
+      "gt": 38,
+      "fp": 2,
+      "precision": 0.9459,
+      "precision_any_hazard": 0.973
+    },
+    "Bike": {
+      "tp": 84,
+      "other_hazard": 1,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 4,
+      "gt": 95,
+      "fp": 5,
+      "precision": 0.9438,
+      "precision_any_hazard": 0.9551
+    },
+    "Bus": {
+      "tp": 126,
+      "other_hazard": 18,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 40,
+      "gt": 150,
+      "fp": 58,
+      "precision": 0.6848,
+      "precision_any_hazard": 0.7826
+    },
+    "Car": {
+      "tp": 840,
+      "other_hazard": 10,
+      "duplicate": 3,
+      "scene_class": 0,
+      "background": 242,
+      "gt": 1003,
+      "fp": 255,
+      "precision": 0.7671,
+      "precision_any_hazard": 0.7763
+    },
+    "Chair": {
+      "tp": 369,
+      "other_hazard": 0,
+      "duplicate": 1,
+      "scene_class": 0,
+      "background": 49,
+      "gt": 419,
+      "fp": 50,
+      "precision": 0.8807,
+      "precision_any_hazard": 0.8807
+    },
+    "Dog": {
+      "tp": 62,
+      "other_hazard": 2,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 4,
+      "gt": 65,
+      "fp": 6,
+      "precision": 0.9118,
+      "precision_any_hazard": 0.9412
+    },
+    "Dustbin": {
+      "tp": 134,
+      "other_hazard": 1,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 24,
+      "gt": 153,
+      "fp": 25,
+      "precision": 0.8428,
+      "precision_any_hazard": 0.8491
+    },
+    "Electrical Box": {
+      "tp": 29,
+      "other_hazard": 0,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 1,
+      "gt": 29,
+      "fp": 1,
+      "precision": 0.9667,
+      "precision_any_hazard": 0.9667
+    },
+    "Electrical Pole": {
+      "tp": 72,
+      "other_hazard": 0,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 10,
+      "gt": 85,
+      "fp": 10,
+      "precision": 0.878,
+      "precision_any_hazard": 0.878
+    },
+    "Fire hydrant": {
+      "tp": 25,
+      "other_hazard": 0,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 0,
+      "gt": 25,
+      "fp": 0,
+      "precision": 1.0,
+      "precision_any_hazard": 1.0
+    },
+    "Guard rail": {
+      "tp": 108,
+      "other_hazard": 0,
+      "duplicate": 0,
+      "scene_class": 9,
+      "background": 71,
+      "gt": 131,
+      "fp": 80,
+      "precision": 0.5745,
+      "precision_any_hazard": 0.5745
+    },
+    "Manhole": {
+      "tp": 453,
+      "other_hazard": 3,
+      "duplicate": 0,
+      "scene_class": 2,
+      "background": 38,
+      "gt": 480,
+      "fp": 43,
+      "precision": 0.9133,
+      "precision_any_hazard": 0.9194
+    },
+    "Motorcycle": {
+      "tp": 68,
+      "other_hazard": 11,
+      "duplicate": 2,
+      "scene_class": 0,
+      "background": 38,
+      "gt": 82,
+      "fp": 51,
+      "precision": 0.5714,
+      "precision_any_hazard": 0.6639
+    },
+    "Person": {
+      "tp": 801,
+      "other_hazard": 4,
+      "duplicate": 9,
+      "scene_class": 1,
+      "background": 325,
+      "gt": 1033,
+      "fp": 339,
+      "precision": 0.7026,
+      "precision_any_hazard": 0.7061
+    },
+    "Plant Pot": {
+      "tp": 35,
+      "other_hazard": 1,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 5,
+      "gt": 37,
+      "fp": 6,
+      "precision": 0.8537,
+      "precision_any_hazard": 0.878
+    },
+    "Stairs": {
+      "tp": 302,
+      "other_hazard": 1,
+      "duplicate": 3,
+      "scene_class": 0,
+      "background": 91,
+      "gt": 339,
+      "fp": 95,
+      "precision": 0.7607,
+      "precision_any_hazard": 0.7632
+    },
+    "Teraffic Barrel": {
+      "tp": 16,
+      "other_hazard": 0,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 0,
+      "gt": 17,
+      "fp": 0,
+      "precision": 1.0,
+      "precision_any_hazard": 1.0
+    },
+    "Traffic Cone": {
+      "tp": 167,
+      "other_hazard": 0,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 26,
+      "gt": 171,
+      "fp": 26,
+      "precision": 0.8653,
+      "precision_any_hazard": 0.8653
+    },
+    "Tree": {
+      "tp": 249,
+      "other_hazard": 0,
+      "duplicate": 2,
+      "scene_class": 3,
+      "background": 121,
+      "gt": 293,
+      "fp": 126,
+      "precision": 0.664,
+      "precision_any_hazard": 0.664
+    },
+    "Truck": {
+      "tp": 133,
+      "other_hazard": 5,
+      "duplicate": 0,
+      "scene_class": 0,
+      "background": 17,
+      "gt": 159,
+      "fp": 22,
+      "precision": 0.8581,
+      "precision_any_hazard": 0.8903
+    }
+  },
+  "stairs_at_app_threshold": {
+    "tp": 302,
+    "fp": 95
+  },
+  "stairs_on_crosswalk_rule": {
+    "0.1": {
+      "tp_lost": 1,
+      "fp_removed": 0
+    },
+    "0.25": {
+      "tp_lost": 1,
+      "fp_removed": 0
+    },
+    "0.4": {
+      "tp_lost": 1,
+      "fp_removed": 0
+    }
+  }
+}

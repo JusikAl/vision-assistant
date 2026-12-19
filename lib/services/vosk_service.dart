@@ -257,7 +257,10 @@ class VoskService {
 
   Future<void> setSpeaking(bool value) async {
     _speaking = value;
-    if (value) await cancel();
+    // Only a recognition session is cancelled. With none, the native audio
+    // worker runs only the wake listener, which speech mutes instead
+    // (WakeWordService.muteForSpeech); a cancel would stop it as well.
+    if (value && _result != null) await cancel();
     if (!_disposed && !value && state == VoskState.cancelled) {
       _state(VoskState.ready);
     }

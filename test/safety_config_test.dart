@@ -50,7 +50,8 @@ void main() {
     test('VLM hint and evidence settings come from the file', () {
       final vlm = json['vlm'] as Map;
       expect(config.vlmHintMinConfidence, vlm['hint_min_confidence']);
-      expect(config.vlmHintMinConfidence, .5);
+      // 0.49: the 288x416 INT8 model has a confidence level at 0.4988.
+      expect(config.vlmHintMinConfidence, .49);
       expect(
         config.vlmEvidenceWindow,
         Duration(milliseconds: vlm['evidence_window_ms'] as int),
@@ -165,7 +166,7 @@ void main() {
           zone: GeoZone.roadway,
           mode: ThresholdMode.geo,
         ),
-        .10,
+        closeTo(.15, 1e-9), // .25 - .10
       );
       expect(
         confirm.threshold(
@@ -173,7 +174,7 @@ void main() {
           zone: GeoZone.roadway,
           mode: ThresholdMode.geo,
         ),
-        .15,
+        .25,
       );
       expect(
         confirm.fastConfirm(
@@ -448,7 +449,10 @@ void main() {
         frameAgeMs: 210.44,
         alerts: [alert],
       );
-      log.speech(alert);
+      log.speech(
+        alert,
+        timing: const {'confirmed_to_start_ms': 260.5, 'handoff_ms': 0.4},
+      );
       log.zones({'ok': true, 'response': stopResponseSample});
       await log.close();
       final lines = log.file
@@ -475,6 +479,8 @@ void main() {
       final speech = lines[2];
       expect(speech['frame_seq'], 7);
       expect(((speech['evidence'] as List).single as Map)['thr'], .10);
+      expect(speech['confirmed_to_start_ms'], 260.5);
+      expect(speech['handoff_ms'], .4);
       expect(lines.every((l) => l['t'] is int && l['mono_ms'] is int), isTrue);
     },
   );

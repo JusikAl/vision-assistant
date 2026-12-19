@@ -1,6 +1,6 @@
 import 'dart:async';
 
-enum WatchdogEvent { stalled, stillStalled, recovered }
+enum WatchdogEvent { stalled, stillStalled, recovered, resumed }
 
 /// Says out loud when detection silently stops producing results
 /// (hung inference, camera stream stopped, thermal throttling).
@@ -26,7 +26,7 @@ class DetectionWatchdog {
   Timer? _timer;
   DateTime? _lastResult;
   DateTime? _lastAlert;
-  bool _stalled = false;
+  bool _stalled = false, _suspended = false, _resumed = false;
 
   bool get isRunning => _timer != null;
   bool get isStalled => _stalled;
@@ -41,18 +41,34 @@ class DetectionWatchdog {
   void stop() {
     _timer?.cancel();
     _timer = null;
-    _stalled = false;
+    _stalled = _suspended = _resumed = false;
     _lastAlert = null;
+  }
+
+  /// The app left the screen: Android stops the camera, so missing results
+  /// are expected and must not be reported as a hang every [repeatEvery].
+  void suspend() {
+    if (_timer == null) return;
+    stop();
+    _suspended = true;
+  }
+
+  /// Back on screen: the grace period starts again, and the first result is
+  /// reported as [WatchdogEvent.resumed].
+  void resume() {
+    if (!_suspended) return;
+    start();
+    _resumed = true;
   }
 
   /// Call for every accepted detection result (any mode).
   void resultReceived() {
     _lastResult = _clock();
-    if (_stalled) {
-      _stalled = false;
-      _lastAlert = null;
-      onEvent(WatchdogEvent.recovered);
-    }
+    if (_timer == null || (!_stalled && !_resumed)) return;
+    final event = _resumed ? WatchdogEvent.resumed : WatchdogEvent.recovered;
+    _stalled = _resumed = false;
+    _lastAlert = null;
+    onEvent(event);
   }
 
   /// Visible for tests; normally driven by the periodic timer.
@@ -73,8 +89,14 @@ class DetectionWatchdog {
 
   void dispose() => stop();
 
+  /// Said once when the app leaves the screen while detection runs.
+  static const backgroundMessage =
+      'Внимание. Предупреждения остановлены: '
+      'приложение свёрнуто или экран выключен.';
+
   static String messageFor(WatchdogEvent event) => switch (event) {
-    WatchdogEvent.recovered => 'Обнаружение снова работает.',
+    WatchdogEvent.recovered ||
+    WatchdogEvent.resumed => 'Обнаружение снова работает.',
     _ => 'Внимание. Обнаружение не отвечает. Будьте осторожны.',
   };
 }

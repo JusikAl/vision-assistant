@@ -81,14 +81,17 @@ def test_strategy_flag_switches_threshold_and_confirmation():
     config = safety_config.load_config()
     threshold = safety_config.with_strategy(config, "threshold")
     confirm = safety_config.with_strategy(config, "confirm")
-    # threshold: bus near a road drops by only 0.05 (0.15 -> decode floor 0.10), car not at all.
-    assert safety_config.class_threshold(threshold, "bus", zone="roadway", mode="geo") == 0.1
-    assert safety_config.effective_delta(threshold, "bus", "roadway") == 0.05
+    # threshold: bus near a road drops by the whole delta (0.25 -> 0.15), a person at a stop
+    # by only 0.05 (0.15 -> decode floor 0.10), car not at all (already at the floor).
+    assert safety_config.class_threshold(threshold, "bus", zone="roadway", mode="geo") == 0.15
+    assert safety_config.effective_delta(threshold, "bus", "roadway") == 0.1
+    assert safety_config.class_threshold(threshold, "person", zone="stop", mode="geo") == 0.1
+    assert safety_config.effective_delta(threshold, "person", "stop") == 0.05
     assert safety_config.class_threshold(threshold, "car", zone="roadway", mode="geo") == 0.1
     assert safety_config.effective_delta(threshold, "car", "roadway") == 0.0
-    assert safety_config.effective_delta(threshold, "electrical pole", "entrance") == 0.1
+    assert safety_config.effective_delta(threshold, "person", "roadway") == 0.0  # not a pair
     # confirm: tau unchanged, the pair is confirmed early instead.
-    assert safety_config.class_threshold(confirm, "bus", zone="roadway", mode="geo") == 0.15
+    assert safety_config.class_threshold(confirm, "bus", zone="roadway", mode="geo") == 0.25
     assert safety_config.fast_confirm(confirm, "car", zone="roadway", mode="geo")
     assert not safety_config.fast_confirm(confirm, "car", zone="other", mode="geo")
     assert not safety_config.fast_confirm(confirm, "car", zone="roadway", mode="uniform")

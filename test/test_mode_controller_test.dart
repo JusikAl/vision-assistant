@@ -260,6 +260,16 @@ void main() {
       expect(live.testMode.session!.loggingErrors, 0);
     });
 
+    test('the button only checks recognition and says so on screen', () async {
+      await launch(enabled: false);
+      native.heard = 'что впереди';
+      await live.activateVoiceCommand();
+      expect(live.lastVoiceAction!['executed'], isFalse);
+      expect(live.recognizedVoiceText, contains('не выполнено'));
+      expect(live.recognizedVoiceText, contains('«Эй, Нави»'));
+      expect(native.spoken, isEmpty);
+    });
+
     test('switched off: the same speech and no files', () async {
       await launch(enabled: false);
       await say('что впереди');

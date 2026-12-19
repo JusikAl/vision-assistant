@@ -3,6 +3,29 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+/// Square model input side the app was built around. The worker reads the
+/// actual input from the model's tensor: square (320, 416, 480, ...) or
+/// rectangular, such as 256 wide x 416 high for the portrait camera frame.
+const int kYoloDefaultInputSide = 320;
+
+/// Candidate boxes of a YOLO head with strides 8, 16 and 32 on a square
+/// input: 2100 at 320, 3549 at 416, 4725 at 480.
+int yoloAnchorCount(int side) => yoloAnchorCountFor(side, side);
+
+/// Candidate boxes on a [width] x [height] input: 2184 at 256 x 416.
+int yoloAnchorCountFor(int width, int height) {
+  var count = 0;
+  for (final stride in const [8, 16, 32]) {
+    count += (width ~/ stride) * (height ~/ stride);
+  }
+  return count;
+}
+
+/// A side the preprocessor and decoder accept: a multiple of 32 in 160..1280.
+/// Width and height are checked separately.
+bool isSupportedYoloSide(int side) =>
+    side >= 160 && side <= 1280 && side % 32 == 0;
+
 class PreparedYoloInput {
   const PreparedYoloInput({
     required this.bytes,
@@ -11,7 +34,11 @@ class PreparedYoloInput {
     required this.scale,
     required this.padLeft,
     required this.padTop,
-  });
+    int side = kYoloDefaultInputSide,
+    int? inputWidth,
+    int? inputHeight,
+  }) : inputWidth = inputWidth ?? side,
+       inputHeight = inputHeight ?? side;
 
   final Uint8List bytes;
   final int sourceWidth;
@@ -19,16 +46,28 @@ class PreparedYoloInput {
   final double scale;
   final int padLeft;
   final int padTop;
+
+  /// Model input in pixels; the decoder scales normalized boxes by them
+  /// (x by the width, y by the height).
+  final int inputWidth, inputHeight;
+
+  /// The side of a square input; the longer side of a rectangular one.
+  int get side => math.max(inputWidth, inputHeight);
 }
 
 /// JPEG path retained for compatibility (not used offline). Always NCHW.
-PreparedYoloInput prepareYoloInput(Uint8List jpegBytes) {
+PreparedYoloInput prepareYoloInput(
+  Uint8List jpegBytes, {
+  int side = kYoloDefaultInputSide,
+}) {
   final decoded = img.decodeImage(jpegBytes);
   if (decoded == null) {
     throw const FormatException('Cannot decode camera JPEG');
   }
+  if (!isSupportedYoloSide(side)) {
+    throw ArgumentError.value(side, 'side', 'Expected a multiple of 32');
+  }
 
-  const side = 320;
   final width = decoded.width;
   final height = decoded.height;
   if (width <= 0 || height <= 0) {
@@ -51,7 +90,7 @@ PreparedYoloInput prepareYoloInput(Uint8List jpegBytes) {
   final values = Float32List(3 * side * side);
   values.fillRange(0, values.length, 114.0 / 255.0);
 
-  const channelLength = side * side;
+  final channelLength = side * side;
 
   for (var y = 0; y < scaledHeight; y++) {
     for (var x = 0; x < scaledWidth; x++) {
@@ -73,6 +112,7 @@ PreparedYoloInput prepareYoloInput(Uint8List jpegBytes) {
     scale: scale,
     padLeft: padLeft,
     padTop: padTop,
+    side: side,
   );
 }
 
@@ -91,8 +131,8 @@ final Float32List _unitLut = () {
 
 /// Fast NV21 -> float32. Integer YUV->RGB, integer sampling.
 ///
-/// [nhwc] = false -> planar NCHW  [1, 3, 320, 320]
-/// [nhwc] = true  -> interleaved NHWC [1, 320, 320, 3]
+/// [nhwc] = false -> planar NCHW  [1, 3, side, side]
+/// [nhwc] = true  -> interleaved NHWC [1, side, side, 3]
 /// (большинство TFLite-экспортов Ultralytics / onnx2tf — NHWC).
 PreparedYoloInput prepareYoloInputFromNv21({
   required Uint8List nv21,
@@ -102,7 +142,16 @@ PreparedYoloInput prepareYoloInputFromNv21({
   required int rotation,
   bool nhwc = false,
   Float32List? outputBuffer,
+  int side = kYoloDefaultInputSide,
+  int? inputWidth,
+  int? inputHeight,
 }) {
+  final outWidth = inputWidth ?? side, outHeight = inputHeight ?? side;
+  if (!isSupportedYoloSide(outWidth) || !isSupportedYoloSide(outHeight)) {
+    throw ArgumentError(
+      'Expected multiples of 32 in 160..1280, got ${outWidth}x$outHeight',
+    );
+  }
   if (width <= 0 || height <= 0 || rowStride < width) {
     throw const FormatException('Invalid NV21 dimensions or stride');
   }
@@ -124,22 +173,29 @@ PreparedYoloInput prepareYoloInputFromNv21({
     );
   }
 
-  const side = 320;
-  const planeSize = side * side;
+  final planeSize = outWidth * outHeight;
   const inv255 = 1.0 / 255.0;
 
   final swapAxes = rotation == 90 || rotation == 270;
   final orientedWidth = swapAxes ? height : width;
   final orientedHeight = swapAxes ? width : height;
 
-  final scale = math.min(side / orientedWidth, side / orientedHeight);
-  final scaledWidth = (orientedWidth * scale).round().clamp(1, side).toInt();
-  final scaledHeight = (orientedHeight * scale).round().clamp(1, side).toInt();
-  final padLeft = (side - scaledWidth) ~/ 2;
-  final padTop = (side - scaledHeight) ~/ 2;
+  final scale = math.min(outWidth / orientedWidth, outHeight / orientedHeight);
+  final scaledWidth = (orientedWidth * scale)
+      .round()
+      .clamp(1, outWidth)
+      .toInt();
+  final scaledHeight = (orientedHeight * scale)
+      .round()
+      .clamp(1, outHeight)
+      .toInt();
+  final padLeft = (outWidth - scaledWidth) ~/ 2;
+  final padTop = (outHeight - scaledHeight) ~/ 2;
 
   if (outputBuffer != null && outputBuffer.length != 3 * planeSize) {
-    throw ArgumentError('Expected a 3x320x320 Float32 output buffer');
+    throw ArgumentError(
+      'Expected a 3x${outHeight}x$outWidth Float32 output buffer',
+    );
   }
   final values = outputBuffer ?? Float32List(3 * planeSize);
   // Only letterbox pixels need clearing; image pixels are overwritten.
@@ -147,19 +203,23 @@ PreparedYoloInput prepareYoloInputFromNv21({
   final pixelStride = nhwc ? 3 : 1;
   for (var channel = 0; channel < channels; channel++) {
     final base = channel * planeSize;
-    values.fillRange(base, base + padTop * side * pixelStride, 114.0 * inv255);
     values.fillRange(
-      base + (padTop + scaledHeight) * side * pixelStride,
+      base,
+      base + padTop * outWidth * pixelStride,
+      114.0 * inv255,
+    );
+    values.fillRange(
+      base + (padTop + scaledHeight) * outWidth * pixelStride,
       base + planeSize * pixelStride,
       114.0 * inv255,
     );
-    if (padLeft > 0 || padLeft + scaledWidth < side) {
+    if (padLeft > 0 || padLeft + scaledWidth < outWidth) {
       for (var y = padTop; y < padTop + scaledHeight; y++) {
-        final row = base + y * side * pixelStride;
+        final row = base + y * outWidth * pixelStride;
         values.fillRange(row, row + padLeft * pixelStride, 114.0 * inv255);
         values.fillRange(
           row + (padLeft + scaledWidth) * pixelStride,
-          row + side * pixelStride,
+          row + outWidth * pixelStride,
           114.0 * inv255,
         );
       }
@@ -214,7 +274,7 @@ PreparedYoloInput prepareYoloInputFromNv21({
         rowChroma = uvStart + (orientedY >> 1) * rowStride;
     }
 
-    final destRow = (y + padTop) * side + padLeft;
+    final destRow = (y + padTop) * outWidth + padLeft;
 
     for (var x = 0; x < scaledWidth; x++) {
       final luma = nv21[rowLuma + colLuma[x]];
@@ -253,5 +313,7 @@ PreparedYoloInput prepareYoloInputFromNv21({
     scale: scale,
     padLeft: padLeft,
     padTop: padTop,
+    inputWidth: outWidth,
+    inputHeight: outHeight,
   );
 }

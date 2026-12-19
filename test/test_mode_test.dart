@@ -701,9 +701,9 @@ void main() {
       expect(
         events.any(
           (e) =>
-              e['class'] == 'truck' &&
+              e['class'] == 'bus' &&
               e['zone'] == 'roadway' &&
-              e['threshold_used'] == '0.1',
+              e['threshold_used'] == '0.15',
         ),
         isTrue,
       );

@@ -8,4 +8,5 @@
 
 Source: https://huggingface.co/PaddlePaddle (Paddle inference format),
 converted with paddle2onnx 2.1.0 (paddlepaddle 3.1.1), opset 14.
-Pipeline: android/app/src/main/kotlin/kz/navisense/app/OcrEngine.kt.
+Pipeline: android/app/src/main/kotlin/kz/navisense/app/OcrEngine.kt, the same
+steps for a PC: tool/ocr/ocr_reference.py, quality: tool/ocr/ocr_bench.py.

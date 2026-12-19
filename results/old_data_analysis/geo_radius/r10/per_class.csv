@@ -1,0 +1,45 @@
+mode,zone,class,objects_warned,new_objects,lost_objects,earlier,gain_earlier_median_s,single_frame,single_frame_checked
+A,-,bench,11,0,0,0,,6,11
+A,-,car,1,0,0,0,,0,1
+A,-,dustbin,5,0,0,0,,3,5
+A,-,guard rail,3,0,0,0,,2,3
+A,-,manhole,6,0,0,0,,5,6
+A,-,person,19,0,0,0,,13,19
+A,-,stairs,35,0,0,0,,14,31
+A,-,truck,1,0,0,0,,1,1
+B,fetched,bench,11,0,0,0,,6,11
+B,fetched,car,1,0,0,0,,0,1
+B,fetched,dustbin,5,0,0,0,,3,5
+B,fetched,guard rail,3,0,0,0,,2,3
+B,fetched,manhole,6,0,0,0,,5,6
+B,fetched,person,19,0,0,1,0.254,12,19
+B,fetched,stairs,35,0,0,0,,14,31
+B,fetched,truck,1,0,0,0,,1,1
+C,fetched,bench,11,0,0,0,,6,11
+C,fetched,bus,1,1,0,0,,1,1
+C,fetched,car,24,23,0,1,1.321,20,21
+C,fetched,dustbin,5,0,0,0,,3,5
+C,fetched,guard rail,3,0,0,0,,2,3
+C,fetched,manhole,6,0,0,0,,5,6
+C,fetched,person,28,9,0,5,0.255,20,28
+C,fetched,stairs,35,0,0,0,,14,31
+C,fetched,truck,2,1,0,0,,2,2
+B-all,everywhere,bench,11,0,0,0,,6,11
+B-all,everywhere,car,1,0,0,0,,0,1
+B-all,everywhere,dustbin,5,0,0,0,,3,5
+B-all,everywhere,guard rail,8,5,0,1,0.286,6,8
+B-all,everywhere,manhole,6,0,0,0,,5,6
+B-all,everywhere,person,22,3,0,2,0.31,14,22
+B-all,everywhere,stairs,35,0,0,0,,14,31
+B-all,everywhere,truck,1,0,0,0,,1,1
+C-all,everywhere,bench,11,0,0,0,,6,11
+C-all,everywhere,bus,1,1,0,0,,1,1
+C-all,everywhere,car,35,34,0,1,1.321,31,32
+C-all,everywhere,dustbin,5,0,0,0,,3,5
+C-all,everywhere,electrical pole,1,1,0,0,,1,1
+C-all,everywhere,guard rail,26,23,0,3,0.932,25,26
+C-all,everywhere,manhole,6,0,0,0,,5,6
+C-all,everywhere,motorcycle,1,1,0,0,,1,1
+C-all,everywhere,person,73,53,0,19,0.494,61,73
+C-all,everywhere,stairs,99,64,0,35,0.482,68,96
+C-all,everywhere,truck,3,2,0,1,0.209,2,3

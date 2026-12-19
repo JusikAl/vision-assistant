@@ -86,7 +86,7 @@ class VoiceCommandHandler {
           setWarnings(false);
           return 'Автоматические предупреждения выключены';
         case VoiceCommand.help:
-          return 'Нажмите микрофон и скажите: начать, остановить, что впереди, повтори, '
+          return 'Скажите «Эй, Нави», затем команду: начать, остановить, что впереди, повтори, '
               'найди и название места, например найди кафе, отмени маршрут, '
               'сколько до препятствия, прочитай или какой автобус';
         case VoiceCommand.findPlace:
@@ -102,7 +102,7 @@ class VoiceCommandHandler {
               'Оценка расстояния недоступна';
         case VoiceCommand.readText:
         case VoiceCommand.whichBus:
-          // Executed by the controller through the VLM / OCR chain.
+          // Executed by the controller (TextReader).
           return 'Чтение текста недоступно';
         case VoiceCommand.unknown:
           return 'Команда не распознана';

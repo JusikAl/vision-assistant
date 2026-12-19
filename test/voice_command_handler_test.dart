@@ -46,6 +46,8 @@ void main() {
         expect(VoiceCommandParser.parse(text), VoiceCommand.unknown);
       }
       expect([starts, stops, describes], [3, 3, 2]);
+      // Commands run after the wake word, not from the microphone button.
+      expect(await handler.handle('помощь'), startsWith('Скажите «Эй, Нави»'));
       expect(
         await handler.handleCommand(VoiceCommand.describeEnvironment),
         'Описание окружения пока недоступно',

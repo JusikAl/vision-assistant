@@ -1,0 +1,59 @@
+{
+ "old": {
+  "model": "qwen3-vl:2b-instruct",
+  "latency_ms": {
+   "median": 1196,
+   "p90": 1395,
+   "max": 1471
+  },
+  "prompt_ms": 318,
+  "answer_ms": 708,
+  "answer_tokens": 77.5,
+  "gpu_peak_mib": 2621,
+  "errors": 0,
+  "cut_by_token_limit": 0,
+  "loops": 0,
+  "nothing_left_to_say": 0,
+  "spoken_sentences": 139,
+  "spoken_chars_median": 178.0,
+  "one_sentence_answers": 0,
+  "dropped": {
+   "sentence_limit": 20,
+   "grounding_person": 4,
+   "grounding_traffic cone": 1,
+   "safety_safe_word": 1,
+   "meta_mistake": 1,
+   "grounding_motorcycle": 1,
+   "meta_detector": 1
+  },
+  "not_russian_letters": 14,
+  "thinking_leak": 0
+ },
+ "new": {
+  "model": "qwen3.5:2b",
+  "latency_ms": {
+   "median": 1065,
+   "p90": 1288,
+   "max": 1508
+  },
+  "prompt_ms": 347,
+  "answer_ms": 540,
+  "answer_tokens": 38.5,
+  "gpu_peak_mib": 2995,
+  "errors": 0,
+  "cut_by_token_limit": 0,
+  "loops": 0,
+  "nothing_left_to_say": 0,
+  "spoken_sentences": 101,
+  "spoken_chars_median": 132.5,
+  "one_sentence_answers": 10,
+  "dropped": {
+   "grounding_person": 2,
+   "meta_detector": 1,
+   "sentence_limit": 1
+  },
+  "not_russian_letters": 10,
+  "thinking_leak": 0
+ },
+ "old_same_as_2026_12_11": 49
+}

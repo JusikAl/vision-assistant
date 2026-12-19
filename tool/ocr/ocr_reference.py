@@ -1,68 +1,174 @@
-"""Reference OCR pipeline mirrored by OcrEngine.kt (no OpenCV)."""
-import sys, numpy as np, onnxruntime as ort
-from PIL import Image, ImageDraw, ImageFont
-from collections import deque
+"""Reference of OcrEngine.kt in numpy: the same steps without Android.
 
-def det_input(rgb):
-    h, w = rgb.shape[:2]
-    s = min(1.0, 960 / max(h, w))
-    nh, nw = max(32, round(h * s / 32) * 32), max(32, round(w * s / 32) * 32)
-    img = np.asarray(Image.fromarray(rgb).resize((nw, nh), Image.BILINEAR), np.float32)[:, :, ::-1] / 255.0
-    img = (img - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
-    return img.transpose(2, 0, 1)[None].astype(np.float32), nw / w, nh / h
+Used by ocr_bench.py to compare reading quality on a PC. Angles are degrees
+clockwise on the picture (y down): text turned to the right has angle > 0.
+A phone turned counter-clockwise by `roll` (CompassMath.roll > 0) sees level
+text at angle +roll.
+"""
+from pathlib import Path
 
-def boxes(prob, thresh=0.3, box_thresh=0.6, unclip=1.5, min_size=3):
-    h, w = prob.shape; mask = prob > thresh; seen = np.zeros_like(mask); out = []
-    for y0 in range(h):
-        for x0 in range(w):
-            if not mask[y0, x0] or seen[y0, x0]: continue
-            q = deque([(y0, x0)]); seen[y0, x0] = True; xs=[]; ys=[]; total=0.0
-            while q:
-                y, x = q.popleft(); xs.append(x); ys.append(y); total += prob[y, x]
-                for dy, dx in ((1,0),(-1,0),(0,1),(0,-1)):
-                    ny, nx = y+dy, x+dx
-                    if 0<=ny<h and 0<=nx<w and mask[ny,nx] and not seen[ny,nx]:
-                        seen[ny,nx]=True; q.append((ny,nx))
-            x1,x2,y1,y2 = min(xs),max(xs)+1,min(ys),max(ys)+1
-            bw,bh = x2-x1, y2-y1
-            if min(bw,bh) < min_size or total/len(xs) < box_thresh: continue
-            d = bw*bh*unclip/(2*(bw+bh))
-            out.append((max(0,x1-d),max(0,y1-d),min(w,x2+d),min(h,y2+d)))
-    return out
+import numpy as np
+import onnxruntime as ort
 
-def rec_input(crop):
-    h, w = crop.shape[:2]; nw = max(8, min(3200, round(48 * w / h)))
-    img = np.asarray(Image.fromarray(crop).resize((nw, 48), Image.BILINEAR), np.float32)[:, :, ::-1]
-    img = (img / 255.0 - 0.5) / 0.5
-    return img.transpose(2, 0, 1)[None].astype(np.float32)
+ASSETS = Path(__file__).resolve().parents[2] / "android/app/src/main/assets/ocr"
+DET_LIMIT, REC_HEIGHT, REC_MAX_WIDTH = 960, 48, 3200
 
-def ctc(probs, chars):
-    idx = probs.argmax(1); best = probs.max(1); text=[]; scores=[]; prev=-1
-    for i,(k,p) in enumerate(zip(idx,best)):
-        if k!=0 and k!=prev: text.append(chars[k]); scores.append(p)
-        prev=k
-    return "".join(text), (float(np.mean(scores)) if scores else 0.0)
 
-def run(rgb, det, rec, chars):
-    x, sx, sy = det_input(rgb)
-    prob = det.run(None, {"x": x})[0][0, 0]
-    lines=[]
-    for (x1,y1,x2,y2) in boxes(prob):
-        X1,Y1,X2,Y2 = int(x1/sx),int(y1/sy),int(np.ceil(x2/sx)),int(np.ceil(y2/sy))
-        crop = rgb[Y1:Y2, X1:X2]
-        if crop.shape[0] < 4 or crop.shape[1] < 4: continue
-        t, s = ctc(rec.run(None, {"x": rec_input(crop)})[0][0], chars)
-        if t.strip() and s >= 0.5: lines.append((Y1, X1, t, round(s,3)))
-    return sorted(lines)
+def load(threads=2):
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = threads
+    det = ort.InferenceSession(str(ASSETS / "det.onnx"), options, providers=["CPUExecutionProvider"])
+    rec = ort.InferenceSession(str(ASSETS / "rec_cyrillic.onnx"), options, providers=["CPUExecutionProvider"])
+    labels = (ASSETS / "rec_cyrillic_dict.txt").read_text(encoding="utf-8").split("\n")
+    return det, rec, [""] + [c for c in labels if c] + [" "]
 
-if __name__ == "__main__":
-    chars = ["blank"] + open("out/cyrillic_dict.txt", encoding="utf-8").read().split("\n")[:-1] + [" "]
-    det = ort.InferenceSession("out/PP-OCRv5_mobile_det.onnx"); rec = ort.InferenceSession("out/cyrillic_PP-OCRv5_mobile_rec.onnx")
-    img = Image.new("RGB", (720, 1280), (200, 205, 210)); d = ImageDraw.Draw(img)
-    f = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 64); f2 = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 44)
-    d.rectangle((40, 200, 680, 330), fill=(20, 110, 60)); d.text((70, 230), "АПТЕКА 24", font=f, fill=(255, 255, 255))
-    d.text((60, 480), "Дәріхана. Қош келдіңіз", font=f2, fill=(10, 10, 10))
-    d.rectangle((250, 700, 470, 860), fill=(240, 200, 0)); d.text((300, 730), "32", font=ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 110), fill=(0, 0, 0))
-    img.save("out/sample.jpg", quality=90)
-    import time; t=time.time()
-    print(run(np.asarray(img), det, rec, chars), round(time.time()-t,2), "s")
+
+def sample(image, xs, ys):
+    """Bilinear, no antialiasing, edge pixels repeated (as Skia's filter)."""
+    h, w = image.shape[:2]
+    x0, y0 = np.floor(xs).astype(int), np.floor(ys).astype(int)
+    fx, fy = (xs - x0)[..., None], (ys - y0)[..., None]
+    xa, xb = np.clip(x0, 0, w - 1), np.clip(x0 + 1, 0, w - 1)
+    ya, yb = np.clip(y0, 0, h - 1), np.clip(y0 + 1, 0, h - 1)
+    top = image[ya, xa] * (1 - fx) + image[ya, xb] * fx
+    bottom = image[yb, xa] * (1 - fx) + image[yb, xb] * fx
+    return top * (1 - fy) + bottom * fy
+
+
+def resize(image, w, h):
+    """The same interpolation on a regular grid, rows first (fast)."""
+    def axis(n, size):
+        at = (np.arange(n) + 0.5) * size / n - 0.5
+        low = np.floor(at).astype(int)
+        return np.clip(low, 0, size - 1), np.clip(low + 1, 0, size - 1), (at - low).astype(np.float32)
+
+    a, b, f = axis(h, image.shape[0])
+    image = image[a] * (1 - f)[:, None, None] + image[b] * f[:, None, None]
+    a, b, f = axis(w, image.shape[1])
+    return image[:, a] * (1 - f)[None, :, None] + image[:, b] * f[None, :, None]
+
+
+def det_size(w, h):
+    s = min(1.0, DET_LIMIT / max(h, w))
+    return max(32, round(w * s / 32) * 32), max(32, round(h * s / 32) * 32)
+
+
+def det_prob(det, rgb):
+    dw, dh = det_size(rgb.shape[1], rgb.shape[0])
+    x = resize(rgb, dw, dh)[:, :, ::-1] / 255.0
+    x = (x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
+    x = x.transpose(2, 0, 1)[None].astype(np.float32)
+    return det.run(None, {det.get_inputs()[0].name: x})[0][0, 0]
+
+
+def components(prob, thresh=0.3):
+    """4-connected regions above the threshold: (ys, xs, mean probability)."""
+    from scipy import ndimage  # OcrEngine.kt: a queue, the same regions
+
+    labels, count = ndimage.label(prob > thresh)
+    for i, where in enumerate(ndimage.find_objects(labels, count), 1):
+        ys, xs = np.nonzero(labels[where] == i)
+        ys, xs = ys + where[0].start, xs + where[1].start
+        yield ys, xs, float(prob[ys, xs].mean())
+
+
+def hull(points):
+    """Andrew's monotone chain."""
+    points = sorted(set(map(tuple, points)))
+    if len(points) < 3:
+        return points
+
+    def half(ps):
+        out = []
+        for p in ps:
+            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (
+                out[-1][1] - out[-2][1]
+            ) * (p[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+
+    return half(points) + half(points[::-1])
+
+
+def turn(angle, expected):
+    """`angle` of an edge, moved by quarter turns to within 45 of `expected`."""
+    return expected + (angle - expected + 45) % 90 - 45
+
+
+def rect(ys, xs, sx, sy, expected, rotated=True):
+    """Smallest rectangle around a region, in image pixels:
+    (cx, cy, width along the text, height, angle)."""
+    rows = {}
+    for y, x in zip(ys.tolist(), xs.tolist()):
+        a, b = rows.get(y, (x, x))
+        rows[y] = (min(a, x), max(b, x))
+    points = [(x / sx, yy / sy) for y, (a, b) in rows.items() for x in (a, b + 1) for yy in (y, y + 1)]
+    points = np.array(hull(points), float)
+    edges = np.roll(points, -1, 0) - points
+    angles = [0.0]
+    if rotated:
+        angles = [turn(a, expected) for a in np.degrees(np.arctan2(edges[:, 1], edges[:, 0]))]
+    best = None
+    for angle in angles:
+        t = np.radians(angle)
+        u, v = points @ [np.cos(t), np.sin(t)], points @ [-np.sin(t), np.cos(t)]
+        w, h = np.ptp(u), np.ptp(v)
+        if best is None or w * h < best[0] - 1e-6:
+            cu, cv = (u.max() + u.min()) / 2, (v.max() + v.min()) / 2
+            best = (w * h, (cu * np.cos(t) - cv * np.sin(t), cu * np.sin(t) + cv * np.cos(t), w, h, angle))
+    return best[1]
+
+
+def crop(rgb, box):
+    cx, cy, w, h, angle = box
+    t = np.radians(angle)
+    ow, oh = max(1, int(np.ceil(w))), max(1, int(np.ceil(h)))
+    u, v = np.meshgrid(np.arange(ow) + 0.5 - ow / 2, np.arange(oh) + 0.5 - oh / 2)
+    return sample(rgb, cx + u * np.cos(t) - v * np.sin(t) - 0.5, cy + u * np.sin(t) + v * np.cos(t) - 0.5)
+
+
+def recognize(rec, labels, image):
+    nw = max(8, min(REC_MAX_WIDTH, round(REC_HEIGHT * image.shape[1] / image.shape[0])))
+    x = resize(image, nw, REC_HEIGHT)[:, :, ::-1] / 127.5 - 1
+    x = x.transpose(2, 0, 1)[None].astype(np.float32)
+    probs = rec.run(None, {rec.get_inputs()[0].name: x})[0][0]
+    text, scores, previous = "", [], -1
+    for k, p in zip(probs.argmax(1), probs.max(1)):
+        if k != 0 and k != previous:
+            text += labels[k]
+            scores.append(p)
+        previous = k
+    return text, float(np.mean(scores)) if scores else 0.0
+
+
+def read(models, rgb, expected=0.0, rotated=True, min_score=0.5, box_thresh=0.6, unclip=1.5, min_size=3, prob=None,
+         quarters=False):
+    """Lines as dicts: text, score, cx, cy, w, h, angle (image pixels).
+
+    quarters: first turn the picture back by the quarter turns nearest to
+    `expected`, as the app does; the detector misses large vertical lines.
+    """
+    det, rec, labels = models
+    rgb = np.asarray(rgb, np.float32)
+    turns = int(np.floor(expected / 90 + 0.5)) if quarters else 0
+    if turns:
+        rgb, prob, expected = np.ascontiguousarray(np.rot90(rgb, turns)), None, expected - 90 * turns
+    prob = det_prob(det, rgb) if prob is None else prob
+    sx, sy = prob.shape[1] / rgb.shape[1], prob.shape[0] / rgb.shape[0]
+    lines = []
+    for ys, xs, mean in components(prob):
+        if mean < box_thresh:
+            continue
+        cx, cy, w, h, angle = rect(ys, xs, sx, sy, expected, rotated)
+        if min(w, h) * min(sx, sy) < min_size:
+            continue
+        d = w * h * unclip / (2 * (w + h))
+        box = (cx, cy, w + 2 * d, h + 2 * d, angle)
+        if min(box[2:4]) < 4:
+            continue
+        text, score = recognize(rec, labels, crop(rgb, box))
+        if text.strip() and score >= min_score:
+            lines.append(dict(text=text.strip(), score=score, cx=cx, cy=cy, width=box[2], height=box[3], angle=angle))
+    return lines
+

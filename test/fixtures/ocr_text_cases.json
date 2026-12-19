@@ -1,0 +1,226 @@
+{
+ "clean": [
+  {
+   "text": "АΠТЕКА 24",
+   "expect": "АПТЕКА 24",
+   "note": "Greek П"
+  },
+  {
+   "text": "KACCA БУФЕТ",
+   "expect": "КАССА БУФЕТ",
+   "note": "Latin word among Cyrillic ones"
+  },
+  {
+   "text": "КАССА KASPI",
+   "expect": "КАССА KASPI",
+   "note": "a Cyrillic word is never changed"
+  },
+  {
+   "text": "12A",
+   "expect": "12А",
+   "note": "route letter after a digit"
+  },
+  {
+   "text": "улица Абая, 52",
+   "expect": "улица Абая, 52",
+   "note": "unchanged"
+  },
+  {
+   "text": "yлица Абая",
+   "expect": "улица Абая",
+   "note": "one Latin letter"
+  },
+  {
+   "text": "Oстoрожnо",
+   "expect": "Осторожно",
+   "note": "several Latin letters, one by sound"
+  },
+  {
+   "text": "KACCA BYФEТ",
+   "expect": "КАССА ВУФЕТ",
+   "note": "a wrong letter stays, the alphabet is one"
+  },
+  {
+   "text": "Wi-Fi бесплатно",
+   "expect": "Wi-Fi бесплатно",
+   "note": "Latin words stay"
+  },
+  {
+   "text": "COFFEE BOOM",
+   "expect": "COFFEE BOOM",
+   "note": "Latin sign"
+  },
+  {
+   "text": "MAKE UP",
+   "expect": "MAKE UP",
+   "note": "Latin sign with few own letters"
+  },
+  {
+   "text": "HOTEL",
+   "expect": "HOTEL",
+   "note": "Latin L"
+  },
+  {
+   "text": "KASPI ВАNK",
+   "expect": "KASPI BANK",
+   "note": "Cyrillic letters in a Latin word"
+  },
+  {
+   "text": "Дәріхана. Қош келдіңіз",
+   "expect": "Дәріхана. Қош келдіңіз",
+   "note": "Kazakh"
+  },
+  {
+   "text": "  «Аптека»   24 ",
+   "expect": "Аптека 24",
+   "note": "quotes and spaces"
+  },
+  {
+   "text": "TOKTA",
+   "expect": "TOKTA",
+   "note": "alone: may be a brand"
+  }
+ ],
+ "phrases": [
+  {
+   "note": "one row, right part found first and slightly higher",
+   "lines": [
+    {
+     "text": "24",
+     "cx": 300,
+     "cy": 98,
+     "width": 40,
+     "height": 30,
+     "angle": 0
+    },
+    {
+     "text": "АПТЕКА",
+     "cx": 185,
+     "cy": 102,
+     "width": 160,
+     "height": 32,
+     "angle": 0
+    }
+   ],
+   "phrases": [
+    "АПТЕКА 24"
+   ]
+  },
+  {
+   "note": "far apart in one row: two signs, left first",
+   "lines": [
+    {
+     "text": "БУФЕТ",
+     "cx": 600,
+     "cy": 100,
+     "width": 150,
+     "height": 32,
+     "angle": 0
+    },
+    {
+     "text": "KACCA",
+     "cx": 150,
+     "cy": 104,
+     "width": 150,
+     "height": 32,
+     "angle": 0
+    }
+   ],
+   "phrases": [
+    "КАССА",
+    "БУФЕТ"
+   ]
+  },
+  {
+   "note": "rows top to bottom",
+   "lines": [
+    {
+     "text": "09:00-18:00",
+     "cx": 200,
+     "cy": 160,
+     "width": 200,
+     "height": 30,
+     "angle": 0
+    },
+    {
+     "text": "Режим работы",
+     "cx": 200,
+     "cy": 100,
+     "width": 220,
+     "height": 30,
+     "angle": 0
+    }
+   ],
+   "phrases": [
+    "Режим работы",
+    "09:00-18:00"
+   ]
+  },
+  {
+   "note": "phone turned 30 degrees: order along the text",
+   "lines": [
+    {
+     "text": "два",
+     "cx": 325,
+     "cy": 335,
+     "width": 60,
+     "height": 30,
+     "angle": 30
+    },
+    {
+     "text": "один",
+     "cx": 250,
+     "cy": 292,
+     "width": 80,
+     "height": 30,
+     "angle": 30
+    },
+    {
+     "text": "ниже",
+     "cx": 230,
+     "cy": 380,
+     "width": 80,
+     "height": 30,
+     "angle": 30
+    }
+   ],
+   "phrases": [
+    "один два",
+    "ниже"
+   ]
+  },
+  {
+   "note": "phone on its side: text runs down the picture",
+   "lines": [
+    {
+     "text": "второе",
+     "cx": 200,
+     "cy": 400,
+     "width": 90,
+     "height": 30,
+     "angle": 90
+    },
+    {
+     "text": "первое",
+     "cx": 200,
+     "cy": 300,
+     "width": 90,
+     "height": 30,
+     "angle": 90
+    },
+    {
+     "text": "ниже",
+     "cx": 100,
+     "cy": 300,
+     "width": 90,
+     "height": 30,
+     "angle": 90
+    }
+   ],
+   "phrases": [
+    "первое второе",
+    "ниже"
+   ]
+  }
+ ]
+}

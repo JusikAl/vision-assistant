@@ -53,6 +53,15 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
     private var wakeSink: EventChannel.EventSink? = null
     private var wakeEngine: OpenWakeWordEngine? = null
     @Volatile private var wakeRunning = false
+    // Speech keeps the wake microphone instead of stopping it ("wakeMute"):
+    // detections are dropped while TTS talks and for SPEECH_TAIL_MS after,
+    // until its audio has left the model's ~2 s window. A warning then never
+    // waits for AudioRecord to close, and no restart/warm-up follows it.
+    // All three are guarded by audioGate. wakeDetecting: the loop is
+    // recording and scoring, not handing audio to a command.
+    private var wakeDetecting = false
+    private var wakeMuted = false
+    private var wakeUnmutedAt = 0L
     private var pendingCommand: Triple<Int, MethodChannel.Result, Boolean>? = null
 
     init {
@@ -85,6 +94,21 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                         permission = begin; permissionResult = result
                         activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), PERMISSION_REQUEST)
                     }
+                }
+                // True when the running listener took the mute (or is still
+                // listening after an unmute); false: stop/start it as before.
+                "wakeMute" -> {
+                    val muted = call.argument<Boolean>("muted") == true
+                    val applied = synchronized(audioGate) {
+                        if (muted) {
+                            if (wakeDetecting && pendingCommand == null) wakeMuted = true
+                            wakeMuted
+                        } else {
+                            if (wakeMuted) { wakeMuted = false; wakeUnmutedAt = SystemClock.elapsedRealtime() }
+                            wakeDetecting
+                        }
+                    }
+                    result.success(applied)
                 }
                 "wakeStop" -> {
                     val needsRelease = cancel()
@@ -299,7 +323,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                     check(temporary.renameTo(target)) { "Vosk model installation failed" }
                 } finally { temporary.deleteRecursively() }
             }
-            model = Model(target.absolutePath)
+            model = synchronized(NativeModelLock) { Model(target.absolutePath) }
             val lookup = com.sun.jna.NativeLibrary.getInstance("vosk").getFunction("vosk_model_find_word")
             vocabulary = GRAMMAR.filter { it != "[unk]" }.flatMap { it.split(" ") }.distinct()
                 .associateWith { lookup.invokeInt(arrayOf(model!!.pointer, it)) }
@@ -591,6 +615,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             check(audio.state == AudioRecord.STATE_INITIALIZED && audio.sampleRate == 16000 && audio.channelCount == 1)
             audio.startRecording()
             check(audio.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            synchronized(audioGate) { wakeDetecting = true; wakeMuted = false; wakeUnmutedAt = 0L }
             acknowledged = true
             main.post { result.success(null) }
             wakeEmit(token, mapOf("type" to "listening"))
@@ -612,7 +637,14 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                     }
                     framer.accept(buffer, count) { block ->
                         val started = SystemClock.elapsedRealtimeNanos()
-                        val hit = engine.process(block, suppress = triggeredAt != 0L)
+                        val speech = synchronized(audioGate) {
+                            wakeMuted || SystemClock.elapsedRealtime() - wakeUnmutedAt < SPEECH_TAIL_MS
+                        }
+                        val scored = engine.process(block, suppress = triggeredAt != 0L || speech)
+                        // A mute that arrived during this hop's inference wins.
+                        val hit = scored && synchronized(audioGate) {
+                            if (wakeMuted) false else { wakeDetecting = false; true }
+                        }
                         peakScore = maxOf(peakScore, engine.lastScore)
                         var energy = 0.0
                         for (sample in block) { val value = sample.toDouble() / 32768.0; energy += value * value }
@@ -634,7 +666,9 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                     check(handoff.size() + count <= 64000) { "Wake handoff overflow" }
                     handoff.write(buffer, 0, count)
                 }
-                val command = synchronized(audioGate) { pendingCommand.also { pendingCommand = null } }
+                val command = synchronized(audioGate) {
+                    pendingCommand.also { if (it != null) wakeDetecting = false; pendingCommand = null }
+                }
                 if (command != null) {
                     recognize(command.first, token, command.second, command.third, audio,
                         if (triggeredAt != 0L) handoff.toByteArray() else byteArrayOf())
@@ -651,6 +685,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             runCatching { audio?.stop() }; audio?.release()
             val abandoned = synchronized(audioGate) {
                 microphoneOwned = false; wakeRunning = false
+                wakeDetecting = false; wakeMuted = false
                 pendingCommand.also { pendingCommand = null }
             }
             if (abandoned != null) main.post {
@@ -669,6 +704,8 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         /** 2 s of PCM16/16 kHz: a scheduling stall below this loses no audio. */
         const val AUDIO_BUFFER_BYTES = 64000
         const val AUDIO_THREAD_PRIORITY = Process.THREAD_PRIORITY_AUDIO
+        /** 16 embeddings (15 hops) of 76 mel rows (~0.76 s): the score sees ~2 s. */
+        const val SPEECH_TAIL_MS = 2000L
         val PHRASES = listOf("начать", "начни", "запусти", "закончить", "останови", "стоп",
             "что впереди", "что передо мной", "опиши окружение", "опиши обстановку", "что вокруг",
             // Navigation (lib/services/navigation/place_category.dart). Every word is in the

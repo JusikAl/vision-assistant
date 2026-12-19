@@ -3,9 +3,11 @@ package kz.navisense.app
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioAttributes
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -35,7 +37,7 @@ class DeviceBridge(private val context: Context, messenger: BinaryMessenger) : A
                         val timings = call.argument<List<Number>>("timings")?.map { it.toLong() }
                             ?: error("timings required")
                         check(timings.isNotEmpty() && timings.size <= 32 && timings.all { it in 0..2000 })
-                        result.success(vibrate(timings.toLongArray()))
+                        result.success(vibrate(timings.toLongArray(), call.argument<Boolean>("alarm") == true))
                     }
                     "cancelVibration" -> {
                         vibrator?.cancel()
@@ -50,11 +52,23 @@ class DeviceBridge(private val context: Context, messenger: BinaryMessenger) : A
         }
     }
 
-    /** timings: off, on, off, on... in milliseconds (Android waveform format). */
-    private fun vibrate(timings: LongArray): Boolean {
+    /**
+     * timings: off, on, off, on... in milliseconds (Android waveform format).
+     * alarm: Android drops vibrations of an app that is no longer on screen
+     * unless their usage is an alarm (or a ringtone, a notification).
+     */
+    private fun vibrate(timings: LongArray, alarm: Boolean): Boolean {
         val target = vibrator ?: return false
         if (!target.hasVibrator()) return false
-        target.vibrate(VibrationEffect.createWaveform(timings, -1))
+        val effect = VibrationEffect.createWaveform(timings, -1)
+        if (!alarm) {
+            target.vibrate(effect)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            target.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            @Suppress("DEPRECATION")
+            target.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+        }
         return true
     }
 

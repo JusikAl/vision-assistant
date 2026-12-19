@@ -24,6 +24,7 @@ import 'geo_context/geo_experiment_log.dart';
 import 'geo_context/geo_zone_service.dart';
 import 'navigation/location_source.dart';
 import 'detection_mode_manager.dart';
+import 'app_settings.dart';
 import 'detection_watchdog.dart';
 import 'device_health_monitor.dart';
 import 'field_event_log.dart';
@@ -43,10 +44,10 @@ import 'distance_estimator.dart';
 import 'jpeg_crop.dart';
 import 'navigation/compass.dart';
 import 'navigation/navigation_assistant.dart';
-import 'offline_ocr_backend.dart';
 import 'navigation/place_category.dart';
 import 'screen_awake.dart';
 import 'test_session/test_mode.dart';
+import 'text_reader.dart';
 import 'voice_command_handler.dart';
 import 'voice_command_parser.dart';
 import 'voice_command_router.dart';
@@ -58,7 +59,9 @@ import 'wake_word_service.dart';
 /// commands and on-demand VLM descriptions. Has no BuildContext, so it can be
 /// driven and tested without widgets; the page only renders its state.
 class LiveDetectionController extends ChangeNotifier {
-  LiveDetectionController();
+  /// [cloud] replaces the app's website access in tests.
+  LiveDetectionController({CloudAccess? cloud})
+    : _cloud = cloud ?? CloudAccess.instance;
 
   bool _disposed = false;
   bool get _alive => !_disposed;
@@ -114,11 +117,7 @@ class LiveDetectionController extends ChangeNotifier {
 
   void _lanChanged() {
     AppConfig.lanServer = _lan.address;
-    // Reading falls back to offline OCR when the server drops; keep it.
-    if (!cloudDescription &&
-        !_lan.available &&
-        _vlm.isWaitingForAnswer &&
-        !OfflineOcrBackend.supports(_vlm.activeTask)) {
+    if (!cloudDescription && !_lan.available && _vlm.isWaitingForAnswer) {
       cancelEnvironmentDescription();
     }
     if (_alive) _update(() {});
@@ -126,6 +125,11 @@ class LiveDetectionController extends ChangeNotifier {
 
   void setOfflineOnly(bool value) {
     if (_forcedOffline && !value) return;
+    if (!_forcedOffline) _remember(_settings.copyWith(offlineOnly: value));
+    _applyOfflineOnly(value);
+  }
+
+  void _applyOfflineOnly(bool value) {
     _update(() => _offlineOnly = value);
     if (value) {
       if (!cloudDescription) cancelEnvironmentDescription();
@@ -133,6 +137,62 @@ class LiveDetectionController extends ChangeNotifier {
       _reconnectTimer?.cancel();
     }
     _lan.setEnabled(!value);
+  }
+
+  // ======================================
+  // SETTINGS KEPT BETWEEN LAUNCHES
+  // ======================================
+
+  static const _settingsStore = AppSettingsStore();
+  AppSettings _settings = const AppSettings();
+  bool _settingsChanged = false;
+
+  Future<void> _loadSettings() async {
+    try {
+      final saved = await _settingsStore.read();
+      // A switch the user has already touched wins over the saved state.
+      if (!_alive || _settingsChanged) return;
+      _settings = saved;
+    } catch (error) {
+      debugPrint('SETTINGS not loaded: $error');
+      return;
+    }
+    _safetyTts
+      ..warningDetail = _detailFor(_settings.briefWarnings)
+      ..speechRate = _settings.speechSpeed.rate;
+    _haptics.enabled = _settings.haptics;
+    if (_settings.offlineOnly && !_offlineOnly) _applyOfflineOnly(true);
+    _update();
+  }
+
+  void _remember(AppSettings settings) {
+    _settings = settings;
+    _settingsChanged = true;
+    unawaited(
+      _settingsStore
+          .write(settings)
+          .catchError(
+            (Object error) => debugPrint('SETTINGS not saved: $error'),
+          ),
+    );
+  }
+
+  static WarningDetail _detailFor(bool brief) =>
+      brief ? WarningDetail.brief : WarningDetail.detailed;
+
+  SpeechSpeed get speechSpeed => _settings.speechSpeed;
+
+  /// The answer is said at the new speed, so the user hears the choice.
+  void setSpeechSpeed(SpeechSpeed speed) {
+    _remember(_settings.copyWith(speechSpeed: speed));
+    _safetyTts.speechRate = speed.rate;
+    _update();
+    unawaited(
+      _safetyTts.speakMessage(
+        'Скорость речи: ${speed.label.toLowerCase()}.',
+        remember: false,
+      ),
+    );
   }
 
   String _offlineModelStatus = 'загрузка';
@@ -154,6 +214,7 @@ class LiveDetectionController extends ChangeNotifier {
     defaultValue: true,
   );
   final WakeWordService _wake = WakeWordService();
+  late final WakeSpeechHandoff _wakeSpeech = WakeSpeechHandoff(_wake);
   bool _foreground = true;
   bool _wakeDiagnosticsSuspended = false;
   Timer? _wakeResume;
@@ -290,15 +351,16 @@ class LiveDetectionController extends ChangeNotifier {
   }
 
   bool get briefWarnings => _safetyTts.warningDetail == WarningDetail.brief;
-  void setBriefWarnings(bool brief) => _update(
-    () => _safetyTts.warningDetail = brief
-        ? WarningDetail.brief
-        : WarningDetail.detailed,
-  );
+  void setBriefWarnings(bool brief) {
+    _remember(_settings.copyWith(briefWarnings: brief));
+    _update(() => _safetyTts.warningDetail = _detailFor(brief));
+  }
 
   bool get hapticsEnabled => _haptics.enabled;
-  void setHapticsEnabled(bool enabled) =>
-      _update(() => _haptics.enabled = enabled);
+  void setHapticsEnabled(bool enabled) {
+    _remember(_settings.copyWith(haptics: enabled));
+    _update(() => _haptics.enabled = enabled);
+  }
 
   // ======================================
   // GEO-CONTEXT EXPERIMENT (developer settings)
@@ -366,7 +428,10 @@ class LiveDetectionController extends ChangeNotifier {
           mode: _thresholdMode,
           source: _modeName,
           // The replay tool needs it: brief mode groups vehicle/obstacle keys.
-          extra: {'detail': _safetyTts.warningDetail.name},
+          extra: {
+            'detail': _safetyTts.warningDetail.name,
+            'speech_rate': _safetyTts.speechRate,
+          },
         );
         diagnosticLog('GEO LOG ${log.file.path}');
       } catch (error) {
@@ -445,6 +510,15 @@ class LiveDetectionController extends ChangeNotifier {
 
   void _onWatchdogEvent(WatchdogEvent event) {
     if (!running || stopping) return;
+    if (event == WatchdogEvent.resumed) {
+      // The app is back on screen; nothing had failed.
+      _announceSystem(
+        DetectionWatchdog.messageFor(event),
+        HapticPattern.recovered,
+        clear: true,
+      );
+      return;
+    }
     final recovered = event == WatchdogEvent.recovered;
     _beta.count(recovered ? 'detection_recovered' : 'detection_stalled');
     if (event != WatchdogEvent.stillStalled) {
@@ -486,7 +560,7 @@ class LiveDetectionController extends ChangeNotifier {
   /// key is entered; it needs only the internet, not the LAN server, so it
   /// also works in offline-only mode. Qwen3-VL 2B on the LAN server stays as
   /// the fallback and the keyless path.
-  final CloudAccess _cloud = CloudAccess.instance;
+  final CloudAccess _cloud;
   bool get cloudDescription => _cloud.configured;
   bool get cloudAvailable => _cloud.available;
   String? get cloudKeyHint => _cloud.keyHint;
@@ -505,33 +579,24 @@ class LiveDetectionController extends ChangeNotifier {
       cloudDescription || (!_offlineOnly && _lan.available);
 
   late final VlmService _vlm = VlmService(
-    // Claude (internet) -> Qwen3-VL (PC server) -> PaddleOCR on the phone,
-    // the last one only for «прочитай» / «какой автобус».
+    // Claude (internet), else Qwen3-VL (PC server). Reading text is not here:
+    // see [_reader].
     backend: FallbackVlmBackend(
-      primary: FallbackVlmBackend(
-        primary: CloudVlmBackend(_cloud),
-        secondary: HttpVlmBackend.configured(
-          () => _lan.address!,
-          canRequest: () => !_offlineOnly && _lan.available,
-          onFailure: _lan.reportFailure,
-        ),
-        primaryEnabled: () => cloudDescription,
-        secondaryAvailable: () => !_offlineOnly && _lan.available,
-        // The website gives Claude 25 s. Qwen answers a warm request in about
-        // 2.5 s, so after 5 s of silence it races Claude; the first wins.
-        primaryTimeout: const Duration(seconds: 30),
-        hedgeAfter: const Duration(seconds: 5),
+      primary: CloudVlmBackend(_cloud),
+      secondary: HttpVlmBackend.configured(
+        () => _lan.address!,
+        canRequest: () => !_offlineOnly && _lan.available,
+        onFailure: _lan.reportFailure,
       ),
-      secondary: OfflineOcrBackend(),
-      primaryEnabled: () => _vlmReachable,
-      secondaryAvailable: () => true,
-      secondaryAccepts: (frame) => OfflineOcrBackend.supports(frame.task),
-      primaryTimeout: const Duration(seconds: 45),
-      primaryName: 'vlm',
-      secondaryName: 'offline_ocr',
+      primaryEnabled: () => cloudDescription,
+      secondaryAvailable: () => !_offlineOnly && _lan.available,
+      // The website gives Claude 25 s. Qwen answers a warm request in about
+      // 2.5 s, so after 5 s of silence it races Claude; the first wins.
+      primaryTimeout: const Duration(seconds: 30),
+      hedgeAfter: const Duration(seconds: 5),
     ),
-    canRequest: () =>
-        _vlmReachable || OfflineOcrBackend.supports(_vlm.activeTask),
+    timeout: const Duration(seconds: 45),
+    canRequest: () => _vlmReachable,
     capture: () => _vlmFrames.capture(),
     speak: (text, owner, isCurrent) =>
         _safetyTts.speakMessage(text, owner: owner, isCurrent: isCurrent),
@@ -544,8 +609,8 @@ class LiveDetectionController extends ChangeNotifier {
     running: () => running,
     sensorOrientation: () =>
         cameraController?.description.sensorOrientation ?? 90,
-    activeTask: () => _vlm.activeTask,
-    busBox: () => _freshBox('Bus'),
+    activeTask: () => VlmTask.describe,
+    busBox: () => null,
     // Hints name only boxes the detector is sure of; the check after the
     // answer uses every class it reported in the last 1.5 s.
     objects: () => ObjectHint.summarize(
@@ -557,6 +622,85 @@ class LiveDetectionController extends ChangeNotifier {
         _safetyTts.recentClasses(SafetyConfig.current.vlmEvidenceWindow),
   );
   String _vlmCameraMessage = '';
+
+  // ======================================
+  // READING TEXT: on the phone, apart from the scene description
+  // ======================================
+
+  late final TextReader _reader = TextReader(
+    capture: _captureText,
+    roll: _phoneRoll,
+    speak: (text, owner, isCurrent) =>
+        _safetyTts.speakMessage(text, owner: owner, isCurrent: isCurrent),
+    cancelSpeech: _safetyTts.cancelMessage,
+  );
+  late final _textFrames = VlmFrameGrabber(
+    encoder: _encoder,
+    canCapture: () =>
+        _alive && cameraController?.value.isStreamingImages == true,
+    running: () => _alive,
+    sensorOrientation: () =>
+        cameraController?.description.sensorOrientation ?? 90,
+    activeTask: () => _reader.task,
+    busBox: () => _freshBox('Bus'),
+    // With detection off this includes starting the camera stream.
+    timeout: const Duration(seconds: 5),
+  );
+
+  /// Completes when the camera stream borrowed for one picture has stopped.
+  Future<void>? _borrowedStream;
+
+  /// A picture for the reader. Detection streams frames anyway; without it
+  /// the camera streams just until one frame has arrived.
+  Future<VlmFrame> _captureText() async {
+    for (var i = 0; i < 60 && starting; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    if (running) return _textFrames.capture();
+    // No await between this check and taking the stream: of two requests that
+    // waited for the same stop only one may go on.
+    while (_borrowedStream != null) {
+      await _borrowedStream;
+    }
+    final camera = cameraController;
+    if (!_alive || running || starting || stopping || camera == null) {
+      throw StateError('Camera is not available');
+    }
+    final stopped = Completer<void>();
+    _borrowedStream = stopped.future;
+    try {
+      await camera.startImageStream(_textFrames.onFrame);
+      return await _textFrames.capture();
+    } finally {
+      // The answer does not wait for the camera to stop.
+      unawaited(
+        Future(() async {
+              // Detection that is starting waits for this stop.
+              if (camera.value.isStreamingImages) {
+                await camera.stopImageStream();
+              }
+            })
+            .catchError((Object error) {
+              debugPrint('TEXT CAMERA STOP: $error');
+            })
+            .whenComplete(() {
+              _borrowedStream = null;
+              stopped.complete();
+            }),
+      );
+    }
+  }
+
+  /// Sideways tilt, so that text is read with the phone held on its side. Null
+  /// when the camera looks steeply up or down: a paper on the table has no
+  /// "up" the sensor could know.
+  Future<double?> _phoneRoll() async {
+    for (var i = 0; i < 6 && _compass.tilt == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    final tilt = _compass.tilt;
+    return tilt == null || tilt.pitch.abs() > 60 ? null : tilt.roll;
+  }
 
   // Legacy manual Vosk actions remain opt-in after earlier live false positives.
   // Wake-gated sessions use their own feature flag and the same strict router.
@@ -640,7 +784,9 @@ class LiveDetectionController extends ChangeNotifier {
   bool voiceListening = false;
   bool processingVoiceCommand = false;
 
-  String recognizedVoiceText = 'Нажмите микрофон и скажите команду';
+  String recognizedVoiceText = _voiceActionsAccepted
+      ? 'Нажмите микрофон и скажите команду'
+      : '';
 
   String lastVoiceReply = '';
   Map<String, dynamic>? lastVoiceAction;
@@ -702,7 +848,12 @@ class LiveDetectionController extends ChangeNotifier {
     if (_started || _disposed) return;
     _started = true;
     _lan.addListener(_lanChanged);
-    unawaited(_lan.start());
+    // First: a saved "no PC server" must hold before the first LAN query.
+    unawaited(
+      _loadSettings().whenComplete(() {
+        if (_alive) unawaited(_lan.start());
+      }),
+    );
     _cloud.addListener(_cloudChanged);
     unawaited(_cloud.load());
     _performance.start();
@@ -722,6 +873,11 @@ class LiveDetectionController extends ChangeNotifier {
     };
     unawaited(testMode.load());
     _vlm.onTrace = testMode.vlm;
+    _reader
+      ..onTrace = testMode.vlm
+      ..onChanged = () {
+        if (_alive) _update(() {});
+      };
     _safetyTts
       ..onTrack = testMode.track
       ..onSpeechTrace = testMode.speech;
@@ -817,7 +973,8 @@ class LiveDetectionController extends ChangeNotifier {
               _performance.record(metric.key, metric.value.toDouble());
             }
           };
-    _safetyTts.onAlertSpoken = (alert) => _expLog?.speech(alert);
+    _safetyTts.onAlertSpoken = (alert, timing) =>
+        _expLog?.speech(alert, timing: timing);
     _safetyTts.onSpeechStarted = (response, obstacle) {
       _beta.metric('tts_native_start_ms', response);
       _performance.record('tts_response_ms', response);
@@ -838,16 +995,25 @@ class LiveDetectionController extends ChangeNotifier {
       _speechOwnsAudio = speaking;
       if (speaking) _voiceRouter.cancel();
       final release = Stopwatch()..start();
-      if (speaking && _wakeEnabled) await _wake.stop();
+      if (speaking && _wakeEnabled) {
+        await _wakeSpeech.begin(
+          canMute:
+              !processingVoiceCommand &&
+              !_vosk.isListening &&
+              !_vosk.isProcessing,
+        );
+      }
       await _vosk.setSpeaking(speaking);
       if (speaking) {
-        _performance.record(
-          'microphone_release_ms',
-          release.elapsedMicroseconds / 1000,
+        final releaseMs = release.elapsedMicroseconds / 1000;
+        _performance.record('microphone_release_ms', releaseMs);
+        _beta.metric(
+          _wakeSpeech.muted ? 'microphone_mute_ms' : 'microphone_release_ms',
+          releaseMs,
         );
       }
       if (_alive) _update(() => voiceListening = false);
-      if (!speaking) _resumeWake();
+      if (!speaking && !await _wakeSpeech.end()) _resumeWake();
     };
     _safetyTts.onLatencyMeasured = (metrics) {
       for (final entry in metrics.entries) {
@@ -870,8 +1036,11 @@ class LiveDetectionController extends ChangeNotifier {
     initializeCamera();
     // Paint the first UI before asset loading; all native initialization and
     // warm-up run in the persistent YOLO worker, alongside camera setup.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_alive) unawaited(_preloadLocalYolo());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!_alive) return;
+      // Detection first; the reader's models then load in the background.
+      await _preloadLocalYolo();
+      if (_alive) unawaited(_reader.warmUp());
     });
 
     unawaited(
@@ -938,17 +1107,30 @@ class LiveDetectionController extends ChangeNotifier {
       _wakeRetry?.cancel();
       if (_wakeEnabled) unawaited(_wake.stop());
     }
-    if (state != AppLifecycleState.resumed) cancelEnvironmentDescription();
+    if (state != AppLifecycleState.resumed) {
+      cancelEnvironmentDescription();
+      cancelReading();
+    }
     if (state == AppLifecycleState.resumed) {
       unawaited(_lan.check());
       _wakeRetries = 0;
       _safetyTts.setEnabled(voiceEnabled);
+      _watchdog.resume();
       _resumeWake();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       _safetyTts.setEnabled(false);
 
       unawaited(_safetyTts.stop());
+      if (state == AppLifecycleState.paused && running && !stopping) {
+        // The power or Home button silences every warning. A blind user has
+        // no other way to notice it.
+        _watchdog.suspend();
+        _announceSystem(
+          DetectionWatchdog.backgroundMessage,
+          HapticPattern.background,
+        );
+      }
     }
   }
 
@@ -1067,6 +1249,7 @@ class LiveDetectionController extends ChangeNotifier {
       lastResult = null;
       lastSent = DateTime.fromMillisecondsSinceEpoch(0);
       await _startGeoContext();
+      await _borrowedStream;
       if (!_alive || !running) return;
 
       await camera.startImageStream(processFrame);
@@ -1257,6 +1440,7 @@ class LiveDetectionController extends ChangeNotifier {
     if (!const bool.fromEnvironment('CAMERA_EARLY_DROP', defaultValue: true)) {
       return true;
     }
+    if (_textFrames.wantsFrame) return true;
     return running &&
         !stopping &&
         (!_modeManager.isOffline ||
@@ -1266,6 +1450,7 @@ class LiveDetectionController extends ChangeNotifier {
   void processFrame(CameraImage frame) {
     // One requested frame; never await VLM from the detection pipeline.
     _vlmFrames.onFrame(frame);
+    _textFrames.onFrame(frame);
     if (defaultTargetPlatform != TargetPlatform.android) {
       _performance.cameraFrame();
     }
@@ -1652,6 +1837,7 @@ class LiveDetectionController extends ChangeNotifier {
     _frameQuality.reset();
     _beta.status('mode', 'stopped');
     cancelEnvironmentDescription();
+    cancelReading();
     if (stopping) return;
 
     stopping = true;
@@ -1724,44 +1910,94 @@ class LiveDetectionController extends ChangeNotifier {
   }
 
   /// «прочитай»: signs and labels in the frame.
-  Future<String?> readText() => describeEnvironment(task: VlmTask.read);
+  Future<String?> readText() => _read(VlmTask.read);
 
   /// «какой автобус»: route number, the frame cropped to the bus.
-  Future<String?> whichBus() => describeEnvironment(task: VlmTask.bus);
+  Future<String?> whichBus() => _read(VlmTask.bus);
 
-  Future<String?> describeEnvironment({VlmTask task = VlmTask.describe}) async {
+  /// Counts spoken requests about the picture: a newer one replaces the one
+  /// before it, also while that one is still being announced.
+  int _pictureRequest = 0;
+
+  /// Works with detection off, without a connection and while a description
+  /// waits for its server: that description is dropped.
+  Future<String?> _read(VlmTask task) async {
     if (!_alive) return null;
-    if (!_vlmReachable && !OfflineOcrBackend.supports(task)) {
+    final request = ++_pictureRequest;
+    cancelEnvironmentDescription();
+    cancelReading();
+    _update(() => _vlmCameraMessage = '');
+    if (!cameraReady) {
+      const message = 'Камера не готова. Проверьте разрешение на камеру.';
+      _update(() => _vlmCameraMessage = message);
+      testMode.voiceError('camera_unavailable');
+      await _safetyTts.speakMessage(message);
+      return null;
+    }
+    final notice = task == VlmTask.bus
+        ? 'Смотрю номер автобуса'
+        : 'Читаю, подождите';
+    testMode.voiceAck(notice);
+    final owner = Object();
+    _compass.hold(owner);
+    try {
+      // Said while the picture is being read; the answer follows it.
+      unawaited(_safetyTts.speakMessage(notice, remember: false));
+      final answer = await _reader.read(task);
+      if (request == _pictureRequest) {
+        testMode.voiceAnswer(answer, _reader.lastMeasurement);
+      }
+      return answer;
+    } finally {
+      _compass.release(owner);
+    }
+  }
+
+  void cancelReading() {
+    // The service first: the failed capture is then not spoken.
+    _reader.cancel();
+    _textFrames.cancel();
+  }
+
+  Future<String?> describeEnvironment() async =>
+      await _announceDescription() ? _awaitDescription() : null;
+
+  /// Checks that a description is possible and says that it starts.
+  Future<bool> _announceDescription() async {
+    if (!_alive) return false;
+    if (!_vlmReachable) {
       final message = _offlineOnly
           ? 'Сеть отключена в автономном режиме'
           : 'Подробное описание недоступно. Проверьте подключение к серверу';
       _update(() => _vlmCameraMessage = message);
       testMode.voiceError('vlm_unreachable');
       await _safetyTts.speakMessage(message);
-      return null;
+      return false;
     }
     if (!running || cameraController?.value.isStreamingImages != true) {
       const message = 'Сначала нажмите «Начать обнаружение»';
       _update(() => _vlmCameraMessage = message);
       testMode.voiceError('detection_off');
       await _safetyTts.speakMessage(message);
-      return null;
+      return false;
     }
     if (_vlm.isBusy) {
       testMode.voiceError('vlm_busy');
-      return null;
+      return false;
     }
+    final request = ++_pictureRequest;
+    cancelReading();
     _update(() => _vlmCameraMessage = '');
-    final notice = switch (task) {
-      VlmTask.read => 'Читаю, подождите',
-      VlmTask.bus => 'Смотрю номер автобуса, подождите',
-      VlmTask.describe when cloudDescription => 'Смотрю, подождите',
-      VlmTask.describe => 'Запрашиваю подробное описание на сервере',
-    };
+    final notice = cloudDescription
+        ? 'Смотрю, подождите'
+        : 'Запрашиваю подробное описание на сервере';
     testMode.voiceAck(notice);
     await _safetyTts.speakMessage(notice);
-    if (!_alive || !_foreground || !running) return null;
-    final answer = await _vlm.describe(task: task);
+    return _alive && _foreground && running && request == _pictureRequest;
+  }
+
+  Future<String?> _awaitDescription() async {
+    final answer = await _vlm.describe();
     testMode.voiceAnswer(answer, _vlm.lastMeasurement);
     return answer;
   }
@@ -1832,6 +2068,11 @@ class LiveDetectionController extends ChangeNotifier {
     return _vosk;
   }
 
+  /// The description a voice command asked for, until it is answered. It does
+  /// not hold the voice session: «Эй, Нави» keeps listening, and a new command
+  /// replaces a description whose server does not answer.
+  Future<void>? _voiceDescription;
+
   Future<void> activateVoiceCommand({bool fromWake = false}) async {
     final wake = fromWake ? _wake.lastDetection : null;
     final wakeMs = (wake?['elapsed_ms'] as num?)?.toInt();
@@ -1856,8 +2097,14 @@ class LiveDetectionController extends ChangeNotifier {
       await _vosk.cancel();
       return;
     }
-    testMode.voiceBegin(fromWake: fromWake, wakeMs: wakeMs, score: wakeScore);
     _update(() => processingVoiceCommand = true);
+    final waiting = _voiceDescription;
+    if (waiting != null) {
+      cancelEnvironmentDescription();
+      await waiting; // at once: its log row ends before the new one begins
+    }
+    testMode.voiceBegin(fromWake: fromWake, wakeMs: wakeMs, score: wakeScore);
+    Future<String?>? description;
     int? id;
     try {
       final pending = _vosk.startListening();
@@ -1942,6 +2189,13 @@ class LiveDetectionController extends ChangeNotifier {
               )));
       final execute = actionsEnabled && command != VoiceCommand.unknown;
       if (!execute) testMode.voiceError('not_executed');
+      if (!actionsEnabled && command != VoiceCommand.unknown) {
+        _update(
+          () => recognizedVoiceText =
+              '$recognizedVoiceText — только проверка, не выполнено. '
+              'Команды работают после «Эй, Нави»',
+        );
+      }
       if (fromWake && command == VoiceCommand.unknown) {
         await _safetyTts.speakMessage(
           'Команда не распознана. Повторите попытку.',
@@ -1953,7 +2207,7 @@ class LiveDetectionController extends ChangeNotifier {
           return;
         }
         if (command == VoiceCommand.describeEnvironment) {
-          await describeEnvironment();
+          if (await _announceDescription()) description = _awaitDescription();
         } else if (command == VoiceCommand.readText) {
           await readText();
         } else if (command == VoiceCommand.whichBus) {
@@ -2014,7 +2268,14 @@ class LiveDetectionController extends ChangeNotifier {
       }
     } finally {
       _beta.commandFinished();
-      testMode.voiceFinish();
+      if (description == null) {
+        testMode.voiceFinish();
+      } else {
+        _voiceDescription = description.whenComplete(() {
+          _voiceDescription = null;
+          testMode.voiceFinish();
+        });
+      }
       if (id != null) _vosk.endExecution(id);
       if (_alive) _update(() => processingVoiceCommand = false);
       _resumeWake();
@@ -2044,6 +2305,7 @@ class LiveDetectionController extends ChangeNotifier {
   String? get wakeError => _wake.lastError;
   bool get wakeListening => _wake.isListening;
   VlmService get vlm => _vlm;
+  TextReader get reader => _reader;
   String get vlmCameraMessage => _vlmCameraMessage;
 
   void setVoiceEnabled(bool enabled) {
@@ -2115,7 +2377,12 @@ class LiveDetectionController extends ChangeNotifier {
       ..onTrack = null
       ..onSpeechTrace = null;
     cancelEnvironmentDescription();
+    cancelReading();
     _vlm.dispose();
+    _reader
+      ..onChanged = null
+      ..onTrace = null
+      ..dispose();
     unawaited(_navigation.dispose());
     ++_session;
     running = false;

@@ -1,0 +1,267 @@
+{
+  "speed_m_s": 1.4,
+  "zones": "real",
+  "matching": "shared detection (same frame, class and box), fallback IoU >= 0.5",
+  "logs": [
+    {
+      "log": "experiments\\field\\2026-12-12\\geo-20261212-100236Z.jsonl",
+      "recorded_mode": "geo",
+      "recorded_strategy": "threshold (no flag yet)",
+      "detail": "brief",
+      "parity_alerts_identical": "963/963",
+      "parity_speech_matched": "34/36",
+      "frames": 963,
+      "duration_s": 436.1,
+      "zone_used": {
+        "roadway": 616,
+        "crossing": 203,
+        "other": 131,
+        "stop": 13
+      },
+      "logged_reason": {
+        "other:noData": 956,
+        "other:noGps": 7
+      },
+      "map_requests": {
+        "Bad state: cloud key not configured": 81
+      },
+      "map_features_max": 0
+    },
+    {
+      "log": "experiments\\field\\2026-12-12\\geo-20261212-101455Z.jsonl",
+      "recorded_mode": "geo",
+      "recorded_strategy": "threshold (no flag yet)",
+      "detail": "brief",
+      "parity_alerts_identical": "946/946",
+      "parity_speech_matched": "39/41",
+      "frames": 946,
+      "duration_s": 354.1,
+      "zone_used": {
+        "roadway": 628,
+        "other": 285,
+        "stop": 33
+      },
+      "logged_reason": {
+        "other:noData": 943,
+        "other:noGps": 3
+      },
+      "map_requests": {
+        "Bad state: cloud key not configured": 68
+      },
+      "map_features_max": 0
+    }
+  ],
+  "modes": [
+    {
+      "mode": "A",
+      "zone": "-",
+      "objects_warned": 81,
+      "spoken_model": 81,
+      "single_frame": 44,
+      "single_frame_checked": 77,
+      "single_frame_share": 0.5714,
+      "by_place": {
+        "zone": {
+          "objects_warned": 5,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 3,
+          "single_frame_checked": 5
+        },
+        "elsewhere": {
+          "objects_warned": 76,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 41,
+          "single_frame_checked": 72
+        }
+      },
+      "spoken_app": 77,
+      "delay_first_frame_to_alert": {
+        "n": 81,
+        "median_s": 0.794,
+        "p90_s": 1.799,
+        "median_m": 1.11,
+        "p90_m": 2.52
+      }
+    },
+    {
+      "mode": "B",
+      "zone": "fetched",
+      "objects_warned": 81,
+      "spoken_model": 81,
+      "matched": 81,
+      "earlier": 0,
+      "new_objects": 0,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 81,
+        "median_s": 0.0,
+        "p90_s": 0.0,
+        "median_m": 0.0,
+        "p90_m": 0.0
+      },
+      "gain_earlier_only": {
+        "n": 0
+      },
+      "single_frame": 44,
+      "single_frame_checked": 77,
+      "single_frame_share": 0.5714,
+      "by_place": {
+        "zone": {
+          "objects_warned": 5,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 3,
+          "single_frame_checked": 5
+        },
+        "elsewhere": {
+          "objects_warned": 76,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 41,
+          "single_frame_checked": 72
+        }
+      }
+    },
+    {
+      "mode": "C",
+      "zone": "fetched",
+      "objects_warned": 124,
+      "spoken_model": 100,
+      "matched": 81,
+      "earlier": 5,
+      "new_objects": 43,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 81,
+        "median_s": 0.0,
+        "p90_s": 0.0,
+        "median_m": 0.0,
+        "p90_m": 0.0
+      },
+      "gain_earlier_only": {
+        "n": 5,
+        "median_s": 0.494,
+        "p90_s": 1.321,
+        "median_m": 0.69,
+        "p90_m": 1.85
+      },
+      "single_frame": 81,
+      "single_frame_checked": 117,
+      "single_frame_share": 0.6923,
+      "by_place": {
+        "zone": {
+          "objects_warned": 48,
+          "earlier": 5,
+          "new_objects": 43,
+          "lost_objects": 0,
+          "single_frame": 40,
+          "single_frame_checked": 45
+        },
+        "elsewhere": {
+          "objects_warned": 76,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 41,
+          "single_frame_checked": 72
+        }
+      }
+    },
+    {
+      "mode": "B-all",
+      "zone": "everywhere",
+      "objects_warned": 89,
+      "spoken_model": 87,
+      "matched": 81,
+      "earlier": 3,
+      "new_objects": 8,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 81,
+        "median_s": 0.0,
+        "p90_s": 0.0,
+        "median_m": 0.0,
+        "p90_m": 0.0
+      },
+      "gain_earlier_only": {
+        "n": 3,
+        "median_s": 0.286,
+        "p90_s": 0.367,
+        "median_m": 0.4,
+        "p90_m": 0.51
+      },
+      "single_frame": 49,
+      "single_frame_checked": 85,
+      "single_frame_share": 0.5765,
+      "by_place": {
+        "zone": {
+          "objects_warned": 5,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 3,
+          "single_frame_checked": 5
+        },
+        "elsewhere": {
+          "objects_warned": 84,
+          "earlier": 3,
+          "new_objects": 8,
+          "lost_objects": 0,
+          "single_frame": 46,
+          "single_frame_checked": 80
+        }
+      }
+    },
+    {
+      "mode": "C-all",
+      "zone": "everywhere",
+      "objects_warned": 261,
+      "spoken_model": 176,
+      "matched": 81,
+      "earlier": 59,
+      "new_objects": 179,
+      "lost_objects": 0,
+      "gain_all_matched": {
+        "n": 81,
+        "median_s": 0.365,
+        "p90_s": 0.997,
+        "median_m": 0.51,
+        "p90_m": 1.4
+      },
+      "gain_earlier_only": {
+        "n": 59,
+        "median_s": 0.494,
+        "p90_s": 1.067,
+        "median_m": 0.69,
+        "p90_m": 1.49
+      },
+      "single_frame": 204,
+      "single_frame_checked": 255,
+      "single_frame_share": 0.8,
+      "by_place": {
+        "zone": {
+          "objects_warned": 48,
+          "earlier": 5,
+          "new_objects": 43,
+          "lost_objects": 0,
+          "single_frame": 40,
+          "single_frame_checked": 45
+        },
+        "elsewhere": {
+          "objects_warned": 213,
+          "earlier": 54,
+          "new_objects": 136,
+          "lost_objects": 0,
+          "single_frame": 164,
+          "single_frame_checked": 210
+        }
+      }
+    }
+  ]
+}

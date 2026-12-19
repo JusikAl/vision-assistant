@@ -1,0 +1,1575 @@
+{
+  "article_three_walks": {
+    "spoken_tracks": 58,
+    "alerted_tracks": 70,
+    "delay": {
+      "n": 58,
+      "median_s": 1.244,
+      "mean_s": 1.487,
+      "p90_s": 2.504
+    },
+    "frame_age": {
+      "n": 58,
+      "median_s": 0.364,
+      "mean_s": 0.485,
+      "p90_s": 1.119
+    },
+    "confirm": {
+      "n": 58,
+      "median_s": 0.395,
+      "mean_s": 0.521,
+      "p90_s": 1.085
+    },
+    "to_speech": {
+      "n": 58,
+      "median_s": 0.214,
+      "mean_s": 0.481,
+      "p90_s": 1.31
+    },
+    "to_speech_over_0_5_s": 24,
+    "unspoken_reasons": {
+      "same_phrase_cooldown": 7,
+      "one_alert_frame": 3,
+      "other": 2
+    },
+    "logs": [
+      {
+        "log": "experiments/field/2026-12-09/geo-20261209-084558Z.jsonl",
+        "tracks": [
+          {
+            "track": 3,
+            "class": "bus",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 2.83,
+            "frame_age_s": 0.52,
+            "confirm_s": 0.752,
+            "to_speech_s": 1.558
+          },
+          {
+            "track": 6,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 2.384,
+            "frame_age_s": 0.582,
+            "confirm_s": 1.427,
+            "to_speech_s": 0.375
+          },
+          {
+            "track": 9,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 0.719,
+            "frame_age_s": 0.364,
+            "confirm_s": 0.331,
+            "to_speech_s": 0.024
+          },
+          {
+            "track": 11,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.944,
+            "frame_age_s": 0.283,
+            "confirm_s": 0.605,
+            "to_speech_s": 1.056
+          },
+          {
+            "track": 12,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.944,
+            "frame_age_s": 0.283,
+            "confirm_s": 0.351,
+            "to_speech_s": 1.31
+          },
+          {
+            "track": 14,
+            "class": "person",
+            "key": "person:group",
+            "priority": 1,
+            "delay_s": 1.93,
+            "frame_age_s": 0.391,
+            "confirm_s": 1.076,
+            "to_speech_s": 0.463
+          },
+          {
+            "track": 15,
+            "class": "person",
+            "key": "person:group",
+            "priority": 1,
+            "delay_s": 3.564,
+            "frame_age_s": 1.018,
+            "confirm_s": 1.403,
+            "to_speech_s": 1.143
+          },
+          {
+            "track": 21,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 1.42,
+            "frame_age_s": 0.328,
+            "confirm_s": 0.333,
+            "to_speech_s": 0.759
+          },
+          {
+            "track": 23,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 2.122,
+            "frame_age_s": 1.403,
+            "confirm_s": 0.533,
+            "to_speech_s": 0.186
+          },
+          {
+            "track": 25,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 2.12,
+            "frame_age_s": 1.408,
+            "confirm_s": 0.649,
+            "to_speech_s": 0.063
+          },
+          {
+            "track": 26,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.548,
+            "frame_age_s": 0.407,
+            "confirm_s": 0.614,
+            "to_speech_s": 0.527
+          },
+          {
+            "track": 28,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.548,
+            "frame_age_s": 0.407,
+            "confirm_s": 0.614,
+            "to_speech_s": 0.527
+          },
+          {
+            "track": 33,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.947,
+            "frame_age_s": 0.295,
+            "confirm_s": 0.437,
+            "to_speech_s": 0.215
+          },
+          {
+            "track": 34,
+            "class": "person",
+            "key": "person:group",
+            "priority": 1,
+            "delay_s": 1.286,
+            "frame_age_s": 0.412,
+            "confirm_s": 0.786,
+            "to_speech_s": 0.088
+          },
+          {
+            "track": 36,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.652,
+            "frame_age_s": 0.206,
+            "confirm_s": 0.42,
+            "to_speech_s": 0.026
+          },
+          {
+            "track": 38,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.255,
+            "frame_age_s": 0.208,
+            "confirm_s": 0.292,
+            "to_speech_s": 0.755
+          },
+          {
+            "track": 47,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 0.821,
+            "frame_age_s": 0.364,
+            "confirm_s": 0.274,
+            "to_speech_s": 0.183
+          },
+          {
+            "track": 48,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 0.558,
+            "frame_age_s": 0.233,
+            "confirm_s": 0.29,
+            "to_speech_s": 0.036
+          },
+          {
+            "track": 46,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.207,
+            "frame_age_s": 0.364,
+            "confirm_s": 0.517,
+            "to_speech_s": 0.326
+          },
+          {
+            "track": 53,
+            "class": "bus",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 0.826,
+            "frame_age_s": 0.364,
+            "confirm_s": 0.262,
+            "to_speech_s": 0.2
+          },
+          {
+            "track": 62,
+            "class": "car",
+            "key": "vehicle:left",
+            "priority": 2,
+            "delay_s": 1.232,
+            "frame_age_s": 0.194,
+            "confirm_s": 0.285,
+            "to_speech_s": 0.753
+          },
+          {
+            "track": 64,
+            "class": "car",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 1.959,
+            "frame_age_s": 1.342,
+            "confirm_s": 0.587,
+            "to_speech_s": 0.03
+          },
+          {
+            "track": 67,
+            "class": "car",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 0.556,
+            "frame_age_s": 0.237,
+            "confirm_s": 0.279,
+            "to_speech_s": 0.04
+          },
+          {
+            "track": 71,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 1.058,
+            "frame_age_s": 0.172,
+            "confirm_s": 0.737,
+            "to_speech_s": 0.149
+          },
+          {
+            "track": 74,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.879,
+            "frame_age_s": 0.208,
+            "confirm_s": 0.269,
+            "to_speech_s": 1.402
+          },
+          {
+            "track": 72,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 2.457,
+            "frame_age_s": 0.548,
+            "confirm_s": 0.238,
+            "to_speech_s": 1.671
+          },
+          {
+            "track": 75,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 1.879,
+            "frame_age_s": 0.208,
+            "confirm_s": 0.269,
+            "to_speech_s": 1.402
+          },
+          {
+            "track": 73,
+            "class": "person",
+            "key": "person:group",
+            "priority": 3,
+            "delay_s": 2.457,
+            "frame_age_s": 0.548,
+            "confirm_s": 0.238,
+            "to_speech_s": 1.671
+          }
+        ],
+        "unspoken": [
+          {
+            "track": 13,
+            "keys": [
+              "person:group"
+            ],
+            "alert_frames": 4,
+            "reason": "same_phrase_cooldown"
+          },
+          {
+            "track": 37,
+            "keys": [
+              "person:group"
+            ],
+            "alert_frames": 2,
+            "reason": "same_phrase_cooldown"
+          },
+          {
+            "track": 42,
+            "keys": [
+              "person:group"
+            ],
+            "alert_frames": 9,
+            "reason": "same_phrase_cooldown"
+          },
+          {
+            "track": 43,
+            "keys": [
+              "person:group"
+            ],
+            "alert_frames": 8,
+            "reason": "same_phrase_cooldown"
+          },
+          {
+            "track": 44,
+            "keys": [
+              "person:group"
+            ],
+            "alert_frames": 7,
+            "reason": "same_phrase_cooldown"
+          },
+          {
+            "track": 45,
+            "keys": [
+              "person:group"
+            ],
+            "alert_frames": 8,
+            "reason": "same_phrase_cooldown"
+          },
+          {
+            "track": 63,
+            "keys": [
+              "vehicle:right"
+            ],
+            "alert_frames": 1,
+            "reason": "one_alert_frame"
+          },
+          {
+            "track": 68,
+            "keys": [
+              "vehicle:left"
+            ],
+            "alert_frames": 2,
+            "reason": "same_phrase_cooldown"
+          }
+        ]
+      },
+      {
+        "log": "experiments/field/2026-12-10/geo-20261210-113428Z.jsonl",
+        "tracks": [
+          {
+            "track": 1,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 1.198,
+            "frame_age_s": 0.35,
+            "confirm_s": 0.499,
+            "to_speech_s": 0.348
+          },
+          {
+            "track": 5,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 1.134,
+            "frame_age_s": 0.262,
+            "confirm_s": 0.349,
+            "to_speech_s": 0.523
+          },
+          {
+            "track": 10,
+            "class": "stairs",
+            "key": "stairs:track:10",
+            "priority": 3,
+            "delay_s": 2.519,
+            "frame_age_s": 0.586,
+            "confirm_s": 1.1,
+            "to_speech_s": 0.833
+          },
+          {
+            "track": 11,
+            "class": "stairs",
+            "key": "stairs:track:11",
+            "priority": 3,
+            "delay_s": 1.231,
+            "frame_age_s": 0.296,
+            "confirm_s": 0.304,
+            "to_speech_s": 0.631
+          },
+          {
+            "track": 12,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 1.407,
+            "frame_age_s": 0.598,
+            "confirm_s": 0.746,
+            "to_speech_s": 0.063
+          },
+          {
+            "track": 13,
+            "class": "person",
+            "key": "person:left",
+            "priority": 1,
+            "delay_s": 1.763,
+            "frame_age_s": 0.452,
+            "confirm_s": 0.315,
+            "to_speech_s": 0.996
+          },
+          {
+            "track": 14,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 1.791,
+            "frame_age_s": 1.49,
+            "confirm_s": 0.259,
+            "to_speech_s": 0.042
+          },
+          {
+            "track": 15,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.632,
+            "frame_age_s": 0.248,
+            "confirm_s": 0.226,
+            "to_speech_s": 0.158
+          },
+          {
+            "track": 25,
+            "class": "car",
+            "key": "vehicle:right",
+            "priority": 2,
+            "delay_s": 3.231,
+            "frame_age_s": 1.341,
+            "confirm_s": 1.319,
+            "to_speech_s": 0.571
+          }
+        ],
+        "unspoken": [
+          {
+            "track": 22,
+            "keys": [
+              "vehicle:center"
+            ],
+            "alert_frames": 1,
+            "reason": "one_alert_frame"
+          }
+        ]
+      },
+      {
+        "log": "experiments/field/2026-12-10/geo-20261210-113600Z.jsonl",
+        "tracks": [
+          {
+            "track": 40,
+            "class": "car",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 2.633,
+            "frame_age_s": 0.686,
+            "confirm_s": 1.122,
+            "to_speech_s": 0.825
+          },
+          {
+            "track": 44,
+            "class": "car",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 2.504,
+            "frame_age_s": 1.119,
+            "confirm_s": 0.647,
+            "to_speech_s": 0.738
+          },
+          {
+            "track": 49,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 0.867,
+            "frame_age_s": 0.373,
+            "confirm_s": 0.46,
+            "to_speech_s": 0.034
+          },
+          {
+            "track": 55,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 3.005,
+            "frame_age_s": 1.041,
+            "confirm_s": 1.109,
+            "to_speech_s": 0.855
+          },
+          {
+            "track": 58,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.733,
+            "frame_age_s": 0.287,
+            "confirm_s": 0.232,
+            "to_speech_s": 0.214
+          },
+          {
+            "track": 62,
+            "class": "manhole",
+            "key": "manhole:track:62",
+            "priority": 3,
+            "delay_s": 1.368,
+            "frame_age_s": 0.269,
+            "confirm_s": 0.452,
+            "to_speech_s": 0.647
+          },
+          {
+            "track": 68,
+            "class": "stairs",
+            "key": "stairs:track:68",
+            "priority": 3,
+            "delay_s": 0.802,
+            "frame_age_s": 0.524,
+            "confirm_s": 0.258,
+            "to_speech_s": 0.02
+          },
+          {
+            "track": 69,
+            "class": "dustbin",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.699,
+            "frame_age_s": 0.184,
+            "confirm_s": 0.305,
+            "to_speech_s": 0.21
+          },
+          {
+            "track": 71,
+            "class": "stairs",
+            "key": "stairs:track:71",
+            "priority": 3,
+            "delay_s": 0.473,
+            "frame_age_s": 0.181,
+            "confirm_s": 0.235,
+            "to_speech_s": 0.057
+          },
+          {
+            "track": 70,
+            "class": "stairs",
+            "key": "stairs:track:70",
+            "priority": 3,
+            "delay_s": 2.106,
+            "frame_age_s": 0.181,
+            "confirm_s": 0.235,
+            "to_speech_s": 1.69
+          },
+          {
+            "track": 76,
+            "class": "stairs",
+            "key": "stairs:track:76",
+            "priority": 3,
+            "delay_s": 0.943,
+            "frame_age_s": 0.516,
+            "confirm_s": 0.371,
+            "to_speech_s": 0.056
+          },
+          {
+            "track": 77,
+            "class": "stairs",
+            "key": "stairs:track:77",
+            "priority": 3,
+            "delay_s": 2.343,
+            "frame_age_s": 1.222,
+            "confirm_s": 1.085,
+            "to_speech_s": 0.036
+          },
+          {
+            "track": 80,
+            "class": "stairs",
+            "key": "stairs:track:80",
+            "priority": 3,
+            "delay_s": 0.717,
+            "frame_age_s": 0.371,
+            "confirm_s": 0.302,
+            "to_speech_s": 0.044
+          },
+          {
+            "track": 83,
+            "class": "stairs",
+            "key": "stairs:track:83",
+            "priority": 3,
+            "delay_s": 1.128,
+            "frame_age_s": 0.686,
+            "confirm_s": 0.316,
+            "to_speech_s": 0.126
+          },
+          {
+            "track": 84,
+            "class": "stairs",
+            "key": "stairs:track:84",
+            "priority": 3,
+            "delay_s": 0.593,
+            "frame_age_s": 0.148,
+            "confirm_s": 0.256,
+            "to_speech_s": 0.189
+          },
+          {
+            "track": 87,
+            "class": "electrical box",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.971,
+            "frame_age_s": 0.214,
+            "confirm_s": 0.593,
+            "to_speech_s": 0.164
+          },
+          {
+            "track": 88,
+            "class": "electrical box",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.716,
+            "frame_age_s": 0.361,
+            "confirm_s": 0.293,
+            "to_speech_s": 0.062
+          },
+          {
+            "track": 89,
+            "class": "manhole",
+            "key": "manhole:track:89",
+            "priority": 2,
+            "delay_s": 1.189,
+            "frame_age_s": 0.193,
+            "confirm_s": 0.453,
+            "to_speech_s": 0.543
+          },
+          {
+            "track": 91,
+            "class": "chair",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 1.215,
+            "frame_age_s": 0.2,
+            "confirm_s": 0.801,
+            "to_speech_s": 0.214
+          },
+          {
+            "track": 92,
+            "class": "chair",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.758,
+            "frame_age_s": 0.281,
+            "confirm_s": 0.421,
+            "to_speech_s": 0.056
+          },
+          {
+            "track": 94,
+            "class": "chair",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.491,
+            "frame_age_s": 0.19,
+            "confirm_s": 0.269,
+            "to_speech_s": 0.032
+          }
+        ],
+        "unspoken": [
+          {
+            "track": 42,
+            "keys": [
+              "vehicle:right"
+            ],
+            "alert_frames": 2,
+            "reason": "other"
+          },
+          {
+            "track": 72,
+            "keys": [
+              "stairs:track:72"
+            ],
+            "alert_frames": 4,
+            "reason": "other"
+          },
+          {
+            "track": 78,
+            "keys": [
+              "stairs:track:78"
+            ],
+            "alert_frames": 1,
+            "reason": "one_alert_frame"
+          }
+        ]
+      }
+    ]
+  },
+  "walks_2026_12_12": {
+    "spoken_tracks": 71,
+    "alerted_tracks": 81,
+    "delay": {
+      "n": 71,
+      "median_s": 1.091,
+      "mean_s": 1.313,
+      "p90_s": 2.043
+    },
+    "frame_age": {
+      "n": 71,
+      "median_s": 0.346,
+      "mean_s": 0.444,
+      "p90_s": 0.916
+    },
+    "confirm": {
+      "n": 71,
+      "median_s": 0.457,
+      "mean_s": 0.548,
+      "p90_s": 0.997
+    },
+    "to_speech": {
+      "n": 71,
+      "median_s": 0.204,
+      "mean_s": 0.321,
+      "p90_s": 0.557
+    },
+    "to_speech_over_0_5_s": 9,
+    "unspoken_reasons": {
+      "same_phrase_cooldown": 2,
+      "one_alert_frame": 2,
+      "other": 6
+    },
+    "logs": [
+      {
+        "log": "experiments/field/2026-12-12/geo-20261212-100236Z.jsonl",
+        "tracks": [
+          {
+            "track": 2,
+            "class": "stairs",
+            "key": "stairs:track:2",
+            "priority": 3,
+            "delay_s": 6.144,
+            "frame_age_s": 1.488,
+            "confirm_s": 0.997,
+            "to_speech_s": 3.659
+          },
+          {
+            "track": 3,
+            "class": "stairs",
+            "key": "stairs:track:3",
+            "priority": 3,
+            "delay_s": 2.082,
+            "frame_age_s": 1.028,
+            "confirm_s": 1.017,
+            "to_speech_s": 0.037
+          },
+          {
+            "track": 4,
+            "class": "stairs",
+            "key": "stairs:track:4",
+            "priority": 3,
+            "delay_s": 1.913,
+            "frame_age_s": 0.616,
+            "confirm_s": 0.979,
+            "to_speech_s": 0.318
+          },
+          {
+            "track": 5,
+            "class": "stairs",
+            "key": "stairs:track:5",
+            "priority": 3,
+            "delay_s": 1.37,
+            "frame_age_s": 0.837,
+            "confirm_s": 0.482,
+            "to_speech_s": 0.051
+          },
+          {
+            "track": 6,
+            "class": "stairs",
+            "key": "stairs:track:6",
+            "priority": 3,
+            "delay_s": 1.147,
+            "frame_age_s": 0.243,
+            "confirm_s": 0.638,
+            "to_speech_s": 0.266
+          },
+          {
+            "track": 7,
+            "class": "stairs",
+            "key": "stairs:track:7",
+            "priority": 3,
+            "delay_s": 1.112,
+            "frame_age_s": 0.346,
+            "confirm_s": 0.448,
+            "to_speech_s": 0.318
+          },
+          {
+            "track": 8,
+            "class": "stairs",
+            "key": "stairs:track:8",
+            "priority": 3,
+            "delay_s": 1.026,
+            "frame_age_s": 0.522,
+            "confirm_s": 0.283,
+            "to_speech_s": 0.221
+          },
+          {
+            "track": 19,
+            "class": "bench",
+            "key": "obstacle:right",
+            "priority": 1,
+            "delay_s": 1.791,
+            "frame_age_s": 0.4,
+            "confirm_s": 0.556,
+            "to_speech_s": 0.835
+          },
+          {
+            "track": 20,
+            "class": "stairs",
+            "key": "stairs:track:20",
+            "priority": 3,
+            "delay_s": 0.89,
+            "frame_age_s": 0.407,
+            "confirm_s": 0.237,
+            "to_speech_s": 0.246
+          },
+          {
+            "track": 25,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 1.264,
+            "frame_age_s": 0.429,
+            "confirm_s": 0.441,
+            "to_speech_s": 0.394
+          },
+          {
+            "track": 26,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 1.743,
+            "frame_age_s": 0.366,
+            "confirm_s": 0.96,
+            "to_speech_s": 0.417
+          },
+          {
+            "track": 38,
+            "class": "car",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 4.509,
+            "frame_age_s": 1.194,
+            "confirm_s": 1.321,
+            "to_speech_s": 1.994
+          },
+          {
+            "track": 53,
+            "class": "manhole",
+            "key": "manhole:track:53",
+            "priority": 3,
+            "delay_s": 1.305,
+            "frame_age_s": 0.29,
+            "confirm_s": 0.412,
+            "to_speech_s": 0.603
+          },
+          {
+            "track": 62,
+            "class": "manhole",
+            "key": "manhole:track:62",
+            "priority": 3,
+            "delay_s": 1.34,
+            "frame_age_s": 0.412,
+            "confirm_s": 0.876,
+            "to_speech_s": 0.052
+          },
+          {
+            "track": 64,
+            "class": "manhole",
+            "key": "manhole:track:64",
+            "priority": 3,
+            "delay_s": 1.938,
+            "frame_age_s": 0.702,
+            "confirm_s": 1.196,
+            "to_speech_s": 0.04
+          },
+          {
+            "track": 66,
+            "class": "stairs",
+            "key": "stairs:track:66",
+            "priority": 3,
+            "delay_s": 1.17,
+            "frame_age_s": 0.672,
+            "confirm_s": 0.426,
+            "to_speech_s": 0.072
+          },
+          {
+            "track": 68,
+            "class": "stairs",
+            "key": "stairs:track:68",
+            "priority": 3,
+            "delay_s": 1.976,
+            "frame_age_s": 1.02,
+            "confirm_s": 0.779,
+            "to_speech_s": 0.177
+          },
+          {
+            "track": 74,
+            "class": "dustbin",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 1.583,
+            "frame_age_s": 0.387,
+            "confirm_s": 0.441,
+            "to_speech_s": 0.756
+          },
+          {
+            "track": 83,
+            "class": "truck",
+            "key": "vehicle:center",
+            "priority": 3,
+            "delay_s": 0.602,
+            "frame_age_s": 0.143,
+            "confirm_s": 0.209,
+            "to_speech_s": 0.25
+          },
+          {
+            "track": 86,
+            "class": "person",
+            "key": "person:left",
+            "priority": 1,
+            "delay_s": 1.266,
+            "frame_age_s": 0.274,
+            "confirm_s": 0.435,
+            "to_speech_s": 0.557
+          },
+          {
+            "track": 92,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.742,
+            "frame_age_s": 0.224,
+            "confirm_s": 0.304,
+            "to_speech_s": 0.214
+          },
+          {
+            "track": 95,
+            "class": "guard rail",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 1.654,
+            "frame_age_s": 0.47,
+            "confirm_s": 0.932,
+            "to_speech_s": 0.252
+          },
+          {
+            "track": 96,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 2.563,
+            "frame_age_s": 0.708,
+            "confirm_s": 1.143,
+            "to_speech_s": 0.712
+          },
+          {
+            "track": 98,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 1.181,
+            "frame_age_s": 0.201,
+            "confirm_s": 0.577,
+            "to_speech_s": 0.403
+          },
+          {
+            "track": 104,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.836,
+            "frame_age_s": 0.368,
+            "confirm_s": 0.273,
+            "to_speech_s": 0.195
+          },
+          {
+            "track": 108,
+            "class": "person",
+            "key": "person:left",
+            "priority": 1,
+            "delay_s": 0.753,
+            "frame_age_s": 0.188,
+            "confirm_s": 0.368,
+            "to_speech_s": 0.197
+          },
+          {
+            "track": 114,
+            "class": "dustbin",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.958,
+            "frame_age_s": 0.52,
+            "confirm_s": 0.261,
+            "to_speech_s": 0.177
+          },
+          {
+            "track": 115,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.544,
+            "frame_age_s": 0.256,
+            "confirm_s": 0.255,
+            "to_speech_s": 0.033
+          },
+          {
+            "track": 119,
+            "class": "person",
+            "key": "person:left",
+            "priority": 1,
+            "delay_s": 1.091,
+            "frame_age_s": 0.435,
+            "confirm_s": 0.494,
+            "to_speech_s": 0.161
+          },
+          {
+            "track": 124,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.744,
+            "frame_age_s": 0.272,
+            "confirm_s": 0.231,
+            "to_speech_s": 0.241
+          },
+          {
+            "track": 129,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.948,
+            "frame_age_s": 0.204,
+            "confirm_s": 0.556,
+            "to_speech_s": 0.188
+          },
+          {
+            "track": 132,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.661,
+            "frame_age_s": 0.376,
+            "confirm_s": 0.254,
+            "to_speech_s": 0.031
+          },
+          {
+            "track": 138,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 1.002,
+            "frame_age_s": 0.271,
+            "confirm_s": 0.495,
+            "to_speech_s": 0.236
+          },
+          {
+            "track": 140,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 1.214,
+            "frame_age_s": 0.387,
+            "confirm_s": 0.796,
+            "to_speech_s": 0.031
+          }
+        ],
+        "unspoken": [
+          {
+            "track": 28,
+            "keys": [
+              "person:center"
+            ],
+            "alert_frames": 1,
+            "reason": "same_phrase_cooldown"
+          },
+          {
+            "track": 63,
+            "keys": [
+              "person:right"
+            ],
+            "alert_frames": 1,
+            "reason": "one_alert_frame"
+          },
+          {
+            "track": 73,
+            "keys": [
+              "manhole:track:73"
+            ],
+            "alert_frames": 2,
+            "reason": "other"
+          },
+          {
+            "track": 139,
+            "keys": [
+              "person:right"
+            ],
+            "alert_frames": 1,
+            "reason": "one_alert_frame"
+          },
+          {
+            "track": 142,
+            "keys": [
+              "person:group"
+            ],
+            "alert_frames": 2,
+            "reason": "other"
+          }
+        ]
+      },
+      {
+        "log": "experiments/field/2026-12-12/geo-20261212-101455Z.jsonl",
+        "tracks": [
+          {
+            "track": 143,
+            "class": "stairs",
+            "key": "stairs:track:143",
+            "priority": 3,
+            "delay_s": 2.904,
+            "frame_age_s": 1.164,
+            "confirm_s": 1.346,
+            "to_speech_s": 0.394
+          },
+          {
+            "track": 144,
+            "class": "stairs",
+            "key": "stairs:track:144",
+            "priority": 3,
+            "delay_s": 2.65,
+            "frame_age_s": 1.418,
+            "confirm_s": 0.905,
+            "to_speech_s": 0.327
+          },
+          {
+            "track": 145,
+            "class": "stairs",
+            "key": "stairs:track:145",
+            "priority": 3,
+            "delay_s": 0.882,
+            "frame_age_s": 0.201,
+            "confirm_s": 0.324,
+            "to_speech_s": 0.357
+          },
+          {
+            "track": 152,
+            "class": "stairs",
+            "key": "stairs:track:152",
+            "priority": 3,
+            "delay_s": 0.659,
+            "frame_age_s": 0.218,
+            "confirm_s": 0.203,
+            "to_speech_s": 0.238
+          },
+          {
+            "track": 154,
+            "class": "stairs",
+            "key": "stairs:track:154",
+            "priority": 3,
+            "delay_s": 2.043,
+            "frame_age_s": 0.881,
+            "confirm_s": 0.799,
+            "to_speech_s": 0.363
+          },
+          {
+            "track": 156,
+            "class": "stairs",
+            "key": "stairs:track:156",
+            "priority": 3,
+            "delay_s": 0.733,
+            "frame_age_s": 0.252,
+            "confirm_s": 0.239,
+            "to_speech_s": 0.242
+          },
+          {
+            "track": 160,
+            "class": "stairs",
+            "key": "stairs:track:160",
+            "priority": 3,
+            "delay_s": 1.22,
+            "frame_age_s": 0.343,
+            "confirm_s": 0.634,
+            "to_speech_s": 0.244
+          },
+          {
+            "track": 166,
+            "class": "manhole",
+            "key": "manhole:track:166",
+            "priority": 2,
+            "delay_s": 1.719,
+            "frame_age_s": 0.166,
+            "confirm_s": 0.541,
+            "to_speech_s": 1.012
+          },
+          {
+            "track": 171,
+            "class": "manhole",
+            "key": "manhole:track:171",
+            "priority": 3,
+            "delay_s": 0.622,
+            "frame_age_s": 0.193,
+            "confirm_s": 0.24,
+            "to_speech_s": 0.189
+          },
+          {
+            "track": 176,
+            "class": "stairs",
+            "key": "stairs:track:176",
+            "priority": 3,
+            "delay_s": 0.93,
+            "frame_age_s": 0.282,
+            "confirm_s": 0.626,
+            "to_speech_s": 0.022
+          },
+          {
+            "track": 185,
+            "class": "stairs",
+            "key": "stairs:track:185",
+            "priority": 3,
+            "delay_s": 1.501,
+            "frame_age_s": 0.395,
+            "confirm_s": 1.067,
+            "to_speech_s": 0.039
+          },
+          {
+            "track": 186,
+            "class": "stairs",
+            "key": "stairs:track:186",
+            "priority": 3,
+            "delay_s": 1.657,
+            "frame_age_s": 0.61,
+            "confirm_s": 0.97,
+            "to_speech_s": 0.077
+          },
+          {
+            "track": 189,
+            "class": "stairs",
+            "key": "stairs:track:189",
+            "priority": 3,
+            "delay_s": 2.4,
+            "frame_age_s": 1.123,
+            "confirm_s": 0.902,
+            "to_speech_s": 0.375
+          },
+          {
+            "track": 197,
+            "class": "stairs",
+            "key": "stairs:track:197",
+            "priority": 3,
+            "delay_s": 0.754,
+            "frame_age_s": 0.18,
+            "confirm_s": 0.448,
+            "to_speech_s": 0.126
+          },
+          {
+            "track": 210,
+            "class": "stairs",
+            "key": "stairs:track:210",
+            "priority": 3,
+            "delay_s": 0.867,
+            "frame_age_s": 0.432,
+            "confirm_s": 0.275,
+            "to_speech_s": 0.16
+          },
+          {
+            "track": 220,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.99,
+            "frame_age_s": 0.286,
+            "confirm_s": 0.506,
+            "to_speech_s": 0.198
+          },
+          {
+            "track": 223,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.924,
+            "frame_age_s": 0.172,
+            "confirm_s": 0.468,
+            "to_speech_s": 0.284
+          },
+          {
+            "track": 224,
+            "class": "stairs",
+            "key": "stairs:track:224",
+            "priority": 3,
+            "delay_s": 1.315,
+            "frame_age_s": 0.58,
+            "confirm_s": 0.627,
+            "to_speech_s": 0.108
+          },
+          {
+            "track": 228,
+            "class": "stairs",
+            "key": "stairs:track:228",
+            "priority": 3,
+            "delay_s": 0.551,
+            "frame_age_s": 0.227,
+            "confirm_s": 0.186,
+            "to_speech_s": 0.138
+          },
+          {
+            "track": 235,
+            "class": "stairs",
+            "key": "stairs:track:235",
+            "priority": 3,
+            "delay_s": 0.547,
+            "frame_age_s": 0.165,
+            "confirm_s": 0.244,
+            "to_speech_s": 0.139
+          },
+          {
+            "track": 239,
+            "class": "stairs",
+            "key": "stairs:track:239",
+            "priority": 2,
+            "delay_s": 0.902,
+            "frame_age_s": 0.185,
+            "confirm_s": 0.273,
+            "to_speech_s": 0.444
+          },
+          {
+            "track": 247,
+            "class": "stairs",
+            "key": "stairs:track:247",
+            "priority": 3,
+            "delay_s": 1.349,
+            "frame_age_s": 0.916,
+            "confirm_s": 0.326,
+            "to_speech_s": 0.107
+          },
+          {
+            "track": 250,
+            "class": "stairs",
+            "key": "stairs:track:250",
+            "priority": 3,
+            "delay_s": 0.89,
+            "frame_age_s": 0.22,
+            "confirm_s": 0.365,
+            "to_speech_s": 0.305
+          },
+          {
+            "track": 255,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.862,
+            "frame_age_s": 0.197,
+            "confirm_s": 0.457,
+            "to_speech_s": 0.208
+          },
+          {
+            "track": 258,
+            "class": "guard rail",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 1.457,
+            "frame_age_s": 0.246,
+            "confirm_s": 1.146,
+            "to_speech_s": 0.065
+          },
+          {
+            "track": 265,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.98,
+            "frame_age_s": 0.212,
+            "confirm_s": 0.564,
+            "to_speech_s": 0.204
+          },
+          {
+            "track": 281,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 0.737,
+            "frame_age_s": 0.172,
+            "confirm_s": 0.367,
+            "to_speech_s": 0.198
+          },
+          {
+            "track": 284,
+            "class": "dustbin",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.71,
+            "frame_age_s": 0.249,
+            "confirm_s": 0.287,
+            "to_speech_s": 0.174
+          },
+          {
+            "track": 289,
+            "class": "guard rail",
+            "key": "obstacle:left",
+            "priority": 2,
+            "delay_s": 1.579,
+            "frame_age_s": 0.49,
+            "confirm_s": 0.585,
+            "to_speech_s": 0.504
+          },
+          {
+            "track": 299,
+            "class": "bench",
+            "key": "obstacle:right",
+            "priority": 1,
+            "delay_s": 0.727,
+            "frame_age_s": 0.25,
+            "confirm_s": 0.323,
+            "to_speech_s": 0.154
+          },
+          {
+            "track": 303,
+            "class": "person",
+            "key": "person:right",
+            "priority": 1,
+            "delay_s": 0.651,
+            "frame_age_s": 0.21,
+            "confirm_s": 0.261,
+            "to_speech_s": 0.18
+          },
+          {
+            "track": 307,
+            "class": "stairs",
+            "key": "stairs:track:307",
+            "priority": 3,
+            "delay_s": 0.897,
+            "frame_age_s": 0.36,
+            "confirm_s": 0.494,
+            "to_speech_s": 0.043
+          },
+          {
+            "track": 312,
+            "class": "stairs",
+            "key": "stairs:track:312",
+            "priority": 3,
+            "delay_s": 1.278,
+            "frame_age_s": 0.658,
+            "confirm_s": 0.434,
+            "to_speech_s": 0.186
+          },
+          {
+            "track": 316,
+            "class": "person",
+            "key": "person:left",
+            "priority": 1,
+            "delay_s": 0.643,
+            "frame_age_s": 0.201,
+            "confirm_s": 0.274,
+            "to_speech_s": 0.169
+          },
+          {
+            "track": 317,
+            "class": "stairs",
+            "key": "stairs:track:317",
+            "priority": 3,
+            "delay_s": 1.357,
+            "frame_age_s": 0.613,
+            "confirm_s": 0.707,
+            "to_speech_s": 0.037
+          },
+          {
+            "track": 320,
+            "class": "person",
+            "key": "person:center",
+            "priority": 3,
+            "delay_s": 0.69,
+            "frame_age_s": 0.211,
+            "confirm_s": 0.229,
+            "to_speech_s": 0.25
+          },
+          {
+            "track": 331,
+            "class": "bench",
+            "key": "obstacle:center",
+            "priority": 3,
+            "delay_s": 0.605,
+            "frame_age_s": 0.218,
+            "confirm_s": 0.22,
+            "to_speech_s": 0.167
+          }
+        ],
+        "unspoken": [
+          {
+            "track": 146,
+            "keys": [
+              "stairs:track:146"
+            ],
+            "alert_frames": 2,
+            "reason": "other"
+          },
+          {
+            "track": 157,
+            "keys": [
+              "obstacle:center"
+            ],
+            "alert_frames": 2,
+            "reason": "other"
+          },
+          {
+            "track": 236,
+            "keys": [
+              "stairs:track:236"
+            ],
+            "alert_frames": 2,
+            "reason": "other"
+          },
+          {
+            "track": 237,
+            "keys": [
+              "stairs:track:237"
+            ],
+            "alert_frames": 2,
+            "reason": "other"
+          },
+          {
+            "track": 285,
+            "keys": [
+              "obstacle:center"
+            ],
+            "alert_frames": 1,
+            "reason": "same_phrase_cooldown"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -9,6 +9,9 @@ abstract interface class WakeWordBackend {
   Future<Map<String, dynamic>> initialize();
   Future<void> start();
   Future<void> stop();
+
+  /// See [WakeWordService.muteForSpeech].
+  Future<bool> mute(bool muted);
 }
 
 class NativeWakeWordBackend implements WakeWordBackend {
@@ -26,6 +29,9 @@ class NativeWakeWordBackend implements WakeWordBackend {
   Future<void> start() => channel.invokeMethod('wakeStart');
   @override
   Future<void> stop() => channel.invokeMethod('wakeStop');
+  @override
+  Future<bool> mute(bool muted) async =>
+      await channel.invokeMethod<bool>('wakeMute', {'muted': muted}) ?? false;
 }
 
 /// Android owns the single PCM source and hands it directly to Vosk.
@@ -148,6 +154,22 @@ class WakeWordService {
     onChanged?.call();
   }
 
+  /// Speech without releasing the microphone: the running listener keeps
+  /// recording and drops detections while [muted] and for ~2 s after (until
+  /// the speech has left the model's window), so speech never waits for the
+  /// recorder to close and no restart follows it. True when the listener took
+  /// it (for an unmute: still listens); false when there is none or it is
+  /// handing audio to a command: then [stop] and [start] as before.
+  Future<bool> muteForSpeech(bool muted) async {
+    if (_disposed || (muted && (!_listening || _handoff))) return false;
+    try {
+      return await _backend.mute(muted);
+    } catch (_) {
+      diagnosticLog('OWW MUTE FAILED muted=$muted');
+      return false;
+    }
+  }
+
   Future<void> stop() {
     ++_epoch;
     _listening = false;
@@ -164,5 +186,32 @@ class WakeWordService {
     await stop();
     await _starting;
     await _subscription.cancel();
+  }
+}
+
+/// What speech does with the wake listener. A listener that only listens is
+/// muted ([WakeWordService.muteForSpeech]): the phrase starts at once and
+/// listening goes on after it. Otherwise it is stopped and, after speech,
+/// started again, as before.
+class WakeSpeechHandoff {
+  WakeSpeechHandoff(this._wake);
+  final WakeWordService _wake;
+  bool _muted = false;
+
+  /// Speech holds the muted listener (not a stopped one).
+  bool get muted => _muted;
+
+  /// [canMute]: nothing else (a command, the recognizer) uses the audio.
+  Future<void> begin({required bool canMute}) async {
+    _muted = canMute && await _wake.muteForSpeech(true);
+    if (!_muted) await _wake.stop();
+  }
+
+  /// After speech: true when the listener goes on; false when it must be
+  /// started again (it was stopped, or stopped meanwhile).
+  Future<bool> end() async {
+    final muted = _muted;
+    _muted = false;
+    return muted && await _wake.muteForSpeech(false);
   }
 }

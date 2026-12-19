@@ -7,6 +7,8 @@ import re
 import struct
 import zipfile
 
+from inline_tflite_weights import external_buffers
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--apk', type=Path, required=True)
 parser.add_argument('--certificate', type=Path, required=True)
@@ -52,6 +54,7 @@ with zipfile.ZipFile(args.apk) as apk:
         hashes[name] = actual
     yolo = apk.read(assets_root + 'yolo11n_rod.tflite')
     assert hashlib.sha256(yolo).digest() == hashlib.sha256(Path('assets/models/yolo11n_rod.tflite').read_bytes()).digest()
+    assert external_buffers(yolo) == 0, 'Android cannot run this model: see tool/inline_tflite_weights.py'
     hashes['yolo11n_rod.tflite'] = hashlib.sha256(yolo).hexdigest()
     manifest = json.loads(apk.read('assets/vosk-model-small-ru-0.22/manifest.json'))
     for name, expected in manifest['files'].items():

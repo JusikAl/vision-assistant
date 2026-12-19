@@ -16,8 +16,9 @@ class FilteredAnswer {
 }
 
 /// One programmatic gate for every spoken model answer, whichever backend
-/// produced it: Claude through the website, Qwen3-VL on the PC server, or
-/// offline OCR. It runs on the phone right before speech, so no model
+/// produced it: Claude through the website or Qwen3-VL on the PC server. (Text
+/// read on the phone only quotes signs, see TextReader.) It runs on the phone
+/// right before speech, so no model
 /// instruction is trusted to keep directions, "path is clear" claims or
 /// distances out of what the user hears.
 ///

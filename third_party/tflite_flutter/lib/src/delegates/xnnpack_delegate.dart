@@ -60,8 +60,11 @@ class XNNPackDelegateOptions {
 
   XNNPackDelegateOptions._(this._options);
 
+  /// [extraFlags] are OR-ed into the runtime's default flags, for example
+  /// TFLITE_XNNPACK_DELEGATE_FLAG_FORCE_FP16 (0x4).
   factory XNNPackDelegateOptions({
     int numThreads = 1,
+    int extraFlags = 0,
   }) {
     if (Platform.isAndroid) {
       // Android is pinned to com.google.ai.edge.litert:litert:1.4.0.
@@ -72,10 +75,12 @@ class XNNPackDelegateOptions {
       final options = calloc<_AndroidLiteRt14XnnpackOptions>();
       options.ref = _androidXnnpackDefaults();
       options.ref.numThreads = numThreads;
+      options.ref.flags |= extraFlags;
       return XNNPackDelegateOptions._(options.cast());
     }
     final options = calloc<TfLiteXNNPackDelegateOptions>();
     options.ref.num_threads = numThreads;
+    options.ref.flags |= extraFlags;
 
     return XNNPackDelegateOptions._(options);
   }
