@@ -1,0 +1,1800 @@
+{
+  "images": 3511,
+  "split": "valid",
+  "crop": "centred 9:16 portrait",
+  "labels": "warning classes only (classes with a threshold in assets/config/safety_thresholds.json)",
+  "app_thresholds": "assets/config/safety_thresholds.json, chosen for the square 416 INT8 model",
+  "own_thresholds": "per model: the app's selection rule (highest F2 on the sweep grid, ties lower) run on these portrait crops; chosen and scored on the same images, so optimistic for every model alike",
+  "models": {
+    "build/model_variants/rod_e416.tflite": {
+      "sha256": "32a61a4f6fb30e359e9528c2bf57126a3f68318ec15093dd98a2dc00cda33680",
+      "input": "416x416",
+      "invoke_ms_p50_during_run": 13.5,
+      "own_thresholds": {
+        "bench": 0.15,
+        "bicycle rack": 0.7,
+        "bike": 0.1,
+        "bus": 0.1,
+        "car": 0.15,
+        "chair": 0.25,
+        "dog": 0.15,
+        "dustbin": 0.15,
+        "electrical box": 0.3,
+        "electrical pole": 0.15,
+        "fire hydrant": 0.1,
+        "guard rail": 0.1,
+        "manhole": 0.1,
+        "motorcycle": 0.2,
+        "person": 0.1,
+        "plant pot": 0.15,
+        "stairs": 0.1,
+        "teraffic barrel": 0.4,
+        "traffic cone": 0.2,
+        "tree": 0.2,
+        "truck": 0.2
+      }
+    },
+    "build/model_variants/rod_r416x256.tflite": {
+      "sha256": "f2e52a782196b8314c0693f59960b6a827cf5c22b7dbd47696b4497402fc3ea5",
+      "input": "256x416",
+      "invoke_ms_p50_during_run": 9.61,
+      "own_thresholds": {
+        "bench": 0.15,
+        "bicycle rack": 0.2,
+        "bike": 0.5,
+        "bus": 0.15,
+        "car": 0.15,
+        "chair": 0.1,
+        "dog": 0.15,
+        "dustbin": 0.1,
+        "electrical box": 0.15,
+        "electrical pole": 0.1,
+        "fire hydrant": 0.1,
+        "guard rail": 0.1,
+        "manhole": 0.1,
+        "motorcycle": 0.3,
+        "person": 0.1,
+        "plant pot": 0.35,
+        "stairs": 0.1,
+        "teraffic barrel": 0.4,
+        "traffic cone": 0.35,
+        "tree": 0.1,
+        "truck": 0.2
+      }
+    },
+    "build/model_variants/rod_e416q.tflite": {
+      "sha256": "8c2911fb7b68f92c7f66c42b24d2ae9f99a038199deba1106cc23d845cb7f41c",
+      "input": "416x416",
+      "invoke_ms_p50_during_run": 9.76,
+      "own_thresholds": {
+        "bench": 0.1,
+        "bicycle rack": 0.65,
+        "bike": 0.15,
+        "bus": 0.15,
+        "car": 0.15,
+        "chair": 0.3,
+        "dog": 0.15,
+        "dustbin": 0.3,
+        "electrical box": 0.15,
+        "electrical pole": 0.15,
+        "fire hydrant": 0.1,
+        "guard rail": 0.25,
+        "manhole": 0.1,
+        "motorcycle": 0.1,
+        "person": 0.1,
+        "plant pot": 0.25,
+        "stairs": 0.1,
+        "teraffic barrel": 0.3,
+        "traffic cone": 0.15,
+        "tree": 0.15,
+        "truck": 0.15
+      }
+    },
+    "build/model_variants/rod_r416x256q.tflite": {
+      "sha256": "8ec1be68cb18512c31bdb6748677db728282b47ce7bf9517db7ef34551ea99d3",
+      "input": "256x416",
+      "invoke_ms_p50_during_run": 6.28,
+      "own_thresholds": {
+        "bench": 0.1,
+        "bicycle rack": 0.5,
+        "bike": 0.5,
+        "bus": 0.15,
+        "car": 0.1,
+        "chair": 0.1,
+        "dog": 0.15,
+        "dustbin": 0.15,
+        "electrical box": 0.1,
+        "electrical pole": 0.1,
+        "fire hydrant": 0.1,
+        "guard rail": 0.3,
+        "manhole": 0.1,
+        "motorcycle": 0.1,
+        "person": 0.1,
+        "plant pot": 0.2,
+        "stairs": 0.1,
+        "teraffic barrel": 0.3,
+        "traffic cone": 0.15,
+        "tree": 0.1,
+        "truck": 0.2
+      }
+    },
+    "build/model_variants/rod_r416x256qp.tflite": {
+      "sha256": "568325a69825fd7736d5e1e2881f42f4de066244823d63e921232d8ae3eafe67",
+      "input": "256x416",
+      "invoke_ms_p50_during_run": 6.69,
+      "own_thresholds": {
+        "bench": 0.1,
+        "bicycle rack": 0.15,
+        "bike": 0.55,
+        "bus": 0.15,
+        "car": 0.1,
+        "chair": 0.1,
+        "dog": 0.15,
+        "dustbin": 0.1,
+        "electrical box": 0.1,
+        "electrical pole": 0.15,
+        "fire hydrant": 0.1,
+        "guard rail": 0.2,
+        "manhole": 0.1,
+        "motorcycle": 0.35,
+        "person": 0.15,
+        "plant pot": 0.2,
+        "stairs": 0.1,
+        "teraffic barrel": 0.45,
+        "traffic cone": 0.25,
+        "tree": 0.1,
+        "truck": 0.25
+      }
+    }
+  },
+  "pairs": {
+    "fp32_square_vs_rect": {
+      "first": "build/model_variants/rod_e416.tflite",
+      "second": "build/model_variants/rod_r416x256.tflite",
+      "agreement_at_app_thresholds": {
+        "warnings_first": 4344,
+        "warnings_second": 4291,
+        "matched": 4123,
+        "only_first": 221,
+        "only_second": 168,
+        "share_of_first_matched": 0.9491,
+        "share_of_second_matched": 0.9608,
+        "box_iou_median": 0.9782,
+        "box_iou_p5": 0.8456,
+        "confidence_diff_median": 0.0176,
+        "confidence_diff_p95": 0.1927,
+        "confidence_shift_median": -0.0084
+      },
+      "accuracy": {
+        "at_app_thresholds": {
+          "first": {
+            "tp": 3507,
+            "fp": 837,
+            "fn": 423,
+            "recall": 0.8924,
+            "precision": 0.8073,
+            "f2": 0.874
+          },
+          "second": {
+            "tp": 3480,
+            "fp": 811,
+            "fn": 450,
+            "recall": 0.8855,
+            "precision": 0.811,
+            "f2": 0.8695
+          },
+          "second_minus_first": {
+            "f2": -0.0044,
+            "f2_95ci": [
+              -0.0091,
+              0.0005
+            ],
+            "recall": -0.0069,
+            "recall_95ci": [
+              -0.0121,
+              -0.0013
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 621,
+                "fp": 231,
+                "fn": 154,
+                "recall": 0.8013,
+                "precision": 0.7289,
+                "f2": 0.7857,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 597,
+                "fp": 149,
+                "fn": 70,
+                "recall": 0.8951,
+                "precision": 0.8003,
+                "f2": 0.8743,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 52,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8547,
+                "f2": 0.9032,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 109,
+                "fp": 29,
+                "fn": 8,
+                "recall": 0.9316,
+                "precision": 0.7899,
+                "f2": 0.8993,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 99,
+                "fp": 49,
+                "fn": 15,
+                "recall": 0.8684,
+                "precision": 0.6689,
+                "f2": 0.8195,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 213,
+                "fp": 55,
+                "fn": 21,
+                "recall": 0.9103,
+                "precision": 0.7948,
+                "f2": 0.8846,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 71,
+                "fp": 13,
+                "fn": 6,
+                "recall": 0.9221,
+                "precision": 0.8452,
+                "f2": 0.9056,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 86,
+                "fp": 20,
+                "fn": 4,
+                "recall": 0.9556,
+                "precision": 0.8113,
+                "f2": 0.9227,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 626,
+                "fp": 236,
+                "fn": 149,
+                "recall": 0.8077,
+                "precision": 0.7262,
+                "f2": 0.79,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 597,
+                "fp": 133,
+                "fn": 70,
+                "recall": 0.8951,
+                "precision": 0.8178,
+                "f2": 0.8785,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 303,
+                "fp": 43,
+                "fn": 31,
+                "recall": 0.9072,
+                "precision": 0.8757,
+                "f2": 0.9007,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 109,
+                "fp": 35,
+                "fn": 8,
+                "recall": 0.9316,
+                "precision": 0.7569,
+                "f2": 0.8905,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 96,
+                "fp": 53,
+                "fn": 18,
+                "recall": 0.8421,
+                "precision": 0.6443,
+                "f2": 0.7934,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 207,
+                "fp": 51,
+                "fn": 27,
+                "recall": 0.8846,
+                "precision": 0.8023,
+                "f2": 0.8668,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 71,
+                "fp": 15,
+                "fn": 6,
+                "recall": 0.9221,
+                "precision": 0.8256,
+                "f2": 0.901,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 84,
+                "fp": 19,
+                "fn": 6,
+                "recall": 0.9333,
+                "precision": 0.8155,
+                "f2": 0.9071,
+                "labels": 90
+              }
+            }
+          }
+        },
+        "at_own_thresholds": {
+          "first": {
+            "tp": 3520,
+            "fp": 807,
+            "fn": 410,
+            "recall": 0.8957,
+            "precision": 0.8135,
+            "f2": 0.8779
+          },
+          "second": {
+            "tp": 3501,
+            "fp": 829,
+            "fn": 429,
+            "recall": 0.8908,
+            "precision": 0.8085,
+            "f2": 0.8731
+          },
+          "second_minus_first": {
+            "f2": -0.0049,
+            "f2_95ci": [
+              -0.0094,
+              -0.0002
+            ],
+            "recall": -0.0048,
+            "recall_95ci": [
+              -0.0098,
+              0.0005
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.1,
+                "tp": 633,
+                "fp": 294,
+                "fn": 142,
+                "recall": 0.8168,
+                "precision": 0.6828,
+                "f2": 0.7859,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.15,
+                "tp": 596,
+                "fp": 113,
+                "fn": 71,
+                "recall": 0.8936,
+                "precision": 0.8406,
+                "f2": 0.8824,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 52,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8547,
+                "f2": 0.9032,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.1,
+                "tp": 113,
+                "fp": 41,
+                "fn": 4,
+                "recall": 0.9658,
+                "precision": 0.7338,
+                "f2": 0.9084,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 99,
+                "fp": 49,
+                "fn": 15,
+                "recall": 0.8684,
+                "precision": 0.6689,
+                "f2": 0.8195,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.2,
+                "tp": 213,
+                "fp": 42,
+                "fn": 21,
+                "recall": 0.9103,
+                "precision": 0.8353,
+                "f2": 0.8942,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.15,
+                "tp": 71,
+                "fp": 7,
+                "fn": 6,
+                "recall": 0.9221,
+                "precision": 0.9103,
+                "f2": 0.9197,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 86,
+                "fp": 20,
+                "fn": 4,
+                "recall": 0.9556,
+                "precision": 0.8113,
+                "f2": 0.9227,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.1,
+                "tp": 641,
+                "fp": 310,
+                "fn": 134,
+                "recall": 0.8271,
+                "precision": 0.674,
+                "f2": 0.7912,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.15,
+                "tp": 591,
+                "fp": 95,
+                "fn": 76,
+                "recall": 0.8861,
+                "precision": 0.8615,
+                "f2": 0.881,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 303,
+                "fp": 43,
+                "fn": 31,
+                "recall": 0.9072,
+                "precision": 0.8757,
+                "f2": 0.9007,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.15,
+                "tp": 112,
+                "fp": 40,
+                "fn": 5,
+                "recall": 0.9573,
+                "precision": 0.7368,
+                "f2": 0.9032,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 96,
+                "fp": 53,
+                "fn": 18,
+                "recall": 0.8421,
+                "precision": 0.6443,
+                "f2": 0.7934,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.1,
+                "tp": 213,
+                "fp": 66,
+                "fn": 21,
+                "recall": 0.9103,
+                "precision": 0.7634,
+                "f2": 0.8765,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 71,
+                "fp": 15,
+                "fn": 6,
+                "recall": 0.9221,
+                "precision": 0.8256,
+                "f2": 0.901,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.5,
+                "tp": 83,
+                "fp": 8,
+                "fn": 7,
+                "recall": 0.9222,
+                "precision": 0.9121,
+                "f2": 0.9202,
+                "labels": 90
+              }
+            }
+          }
+        }
+      }
+    },
+    "int8_square_vs_rect": {
+      "first": "build/model_variants/rod_e416q.tflite",
+      "second": "build/model_variants/rod_r416x256q.tflite",
+      "agreement_at_app_thresholds": {
+        "warnings_first": 4311,
+        "warnings_second": 4222,
+        "matched": 4016,
+        "only_first": 295,
+        "only_second": 206,
+        "share_of_first_matched": 0.9316,
+        "share_of_second_matched": 0.9512,
+        "box_iou_median": 0.9334,
+        "box_iou_p5": 0.7549,
+        "confidence_diff_median": 0.0879,
+        "confidence_diff_p95": 0.2832,
+        "confidence_shift_median": -0.0879
+      },
+      "accuracy": {
+        "at_app_thresholds": {
+          "first": {
+            "tp": 3498,
+            "fp": 813,
+            "fn": 432,
+            "recall": 0.8901,
+            "precision": 0.8114,
+            "f2": 0.8731
+          },
+          "second": {
+            "tp": 3462,
+            "fp": 760,
+            "fn": 468,
+            "recall": 0.8809,
+            "precision": 0.82,
+            "f2": 0.868
+          },
+          "second_minus_first": {
+            "f2": -0.0051,
+            "f2_95ci": [
+              -0.0101,
+              -0.0001
+            ],
+            "recall": -0.0092,
+            "recall_95ci": [
+              -0.0148,
+              -0.0031
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 600,
+                "fp": 185,
+                "fn": 175,
+                "recall": 0.7742,
+                "precision": 0.7643,
+                "f2": 0.7722,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 601,
+                "fp": 167,
+                "fn": 66,
+                "recall": 0.901,
+                "precision": 0.7826,
+                "f2": 0.8746,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 48,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8644,
+                "f2": 0.9053,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 111,
+                "fp": 31,
+                "fn": 6,
+                "recall": 0.9487,
+                "precision": 0.7817,
+                "f2": 0.9098,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 99,
+                "fp": 54,
+                "fn": 15,
+                "recall": 0.8684,
+                "precision": 0.6471,
+                "f2": 0.8128,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 211,
+                "fp": 40,
+                "fn": 23,
+                "recall": 0.9017,
+                "precision": 0.8406,
+                "f2": 0.8888,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 72,
+                "fp": 13,
+                "fn": 5,
+                "recall": 0.9351,
+                "precision": 0.8471,
+                "f2": 0.916,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 86,
+                "fp": 24,
+                "fn": 4,
+                "recall": 0.9556,
+                "precision": 0.7818,
+                "f2": 0.9149,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 613,
+                "fp": 236,
+                "fn": 162,
+                "recall": 0.791,
+                "precision": 0.722,
+                "f2": 0.7761,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 596,
+                "fp": 123,
+                "fn": 71,
+                "recall": 0.8936,
+                "precision": 0.8289,
+                "f2": 0.8798,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 298,
+                "fp": 33,
+                "fn": 36,
+                "recall": 0.8922,
+                "precision": 0.9003,
+                "f2": 0.8938,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 113,
+                "fp": 30,
+                "fn": 4,
+                "recall": 0.9658,
+                "precision": 0.7902,
+                "f2": 0.9247,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 91,
+                "fp": 51,
+                "fn": 23,
+                "recall": 0.7982,
+                "precision": 0.6408,
+                "f2": 0.7609,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 202,
+                "fp": 38,
+                "fn": 32,
+                "recall": 0.8632,
+                "precision": 0.8417,
+                "f2": 0.8588,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 70,
+                "fp": 10,
+                "fn": 7,
+                "recall": 0.9091,
+                "precision": 0.875,
+                "f2": 0.9021,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 84,
+                "fp": 18,
+                "fn": 6,
+                "recall": 0.9333,
+                "precision": 0.8235,
+                "f2": 0.9091,
+                "labels": 90
+              }
+            }
+          }
+        },
+        "at_own_thresholds": {
+          "first": {
+            "tp": 3510,
+            "fp": 781,
+            "fn": 420,
+            "recall": 0.8931,
+            "precision": 0.818,
+            "f2": 0.877
+          },
+          "second": {
+            "tp": 3475,
+            "fp": 790,
+            "fn": 455,
+            "recall": 0.8842,
+            "precision": 0.8148,
+            "f2": 0.8694
+          },
+          "second_minus_first": {
+            "f2": -0.0076,
+            "f2_95ci": [
+              -0.013,
+              -0.0023
+            ],
+            "recall": -0.0089,
+            "recall_95ci": [
+              -0.0149,
+              -0.0031
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.1,
+                "tp": 635,
+                "fp": 333,
+                "fn": 140,
+                "recall": 0.8194,
+                "precision": 0.656,
+                "f2": 0.7805,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.15,
+                "tp": 590,
+                "fp": 92,
+                "fn": 77,
+                "recall": 0.8846,
+                "precision": 0.8651,
+                "f2": 0.8806,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 48,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8644,
+                "f2": 0.9053,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.15,
+                "tp": 114,
+                "fp": 33,
+                "fn": 3,
+                "recall": 0.9744,
+                "precision": 0.7755,
+                "f2": 0.9268,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.25,
+                "tp": 94,
+                "fp": 28,
+                "fn": 20,
+                "recall": 0.8246,
+                "precision": 0.7705,
+                "f2": 0.8131,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 211,
+                "fp": 40,
+                "fn": 23,
+                "recall": 0.9017,
+                "precision": 0.8406,
+                "f2": 0.8888,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.15,
+                "tp": 70,
+                "fp": 4,
+                "fn": 7,
+                "recall": 0.9091,
+                "precision": 0.9459,
+                "f2": 0.9162,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.15,
+                "tp": 85,
+                "fp": 14,
+                "fn": 5,
+                "recall": 0.9444,
+                "precision": 0.8586,
+                "f2": 0.9259,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.1,
+                "tp": 626,
+                "fp": 297,
+                "fn": 149,
+                "recall": 0.8077,
+                "precision": 0.6782,
+                "f2": 0.778,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 596,
+                "fp": 123,
+                "fn": 71,
+                "recall": 0.8936,
+                "precision": 0.8289,
+                "f2": 0.8798,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 298,
+                "fp": 33,
+                "fn": 36,
+                "recall": 0.8922,
+                "precision": 0.9003,
+                "f2": 0.8938,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.15,
+                "tp": 115,
+                "fp": 36,
+                "fn": 2,
+                "recall": 0.9829,
+                "precision": 0.7616,
+                "f2": 0.9289,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.3,
+                "tp": 84,
+                "fp": 10,
+                "fn": 30,
+                "recall": 0.7368,
+                "precision": 0.8936,
+                "f2": 0.7636,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.1,
+                "tp": 207,
+                "fp": 59,
+                "fn": 27,
+                "recall": 0.8846,
+                "precision": 0.7782,
+                "f2": 0.8611,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 70,
+                "fp": 10,
+                "fn": 7,
+                "recall": 0.9091,
+                "precision": 0.875,
+                "f2": 0.9021,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.5,
+                "tp": 82,
+                "fp": 5,
+                "fn": 8,
+                "recall": 0.9111,
+                "precision": 0.9425,
+                "f2": 0.9172,
+                "labels": 90
+              }
+            }
+          }
+        }
+      }
+    },
+    "int8_square_vs_rect_portrait_calibration": {
+      "first": "build/model_variants/rod_e416q.tflite",
+      "second": "build/model_variants/rod_r416x256qp.tflite",
+      "agreement_at_app_thresholds": {
+        "warnings_first": 4311,
+        "warnings_second": 4275,
+        "matched": 4037,
+        "only_first": 274,
+        "only_second": 238,
+        "share_of_first_matched": 0.9364,
+        "share_of_second_matched": 0.9443,
+        "box_iou_median": 0.9311,
+        "box_iou_p5": 0.7427,
+        "confidence_diff_median": 0.0648,
+        "confidence_diff_p95": 0.2322,
+        "confidence_shift_median": -0.0648
+      },
+      "accuracy": {
+        "at_app_thresholds": {
+          "first": {
+            "tp": 3498,
+            "fp": 813,
+            "fn": 432,
+            "recall": 0.8901,
+            "precision": 0.8114,
+            "f2": 0.8731
+          },
+          "second": {
+            "tp": 3463,
+            "fp": 812,
+            "fn": 467,
+            "recall": 0.8812,
+            "precision": 0.8101,
+            "f2": 0.866
+          },
+          "second_minus_first": {
+            "f2": -0.0072,
+            "f2_95ci": [
+              -0.0127,
+              -0.0014
+            ],
+            "recall": -0.0089,
+            "recall_95ci": [
+              -0.015,
+              -0.0022
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 600,
+                "fp": 185,
+                "fn": 175,
+                "recall": 0.7742,
+                "precision": 0.7643,
+                "f2": 0.7722,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 601,
+                "fp": 167,
+                "fn": 66,
+                "recall": 0.901,
+                "precision": 0.7826,
+                "f2": 0.8746,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 48,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8644,
+                "f2": 0.9053,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 111,
+                "fp": 31,
+                "fn": 6,
+                "recall": 0.9487,
+                "precision": 0.7817,
+                "f2": 0.9098,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 99,
+                "fp": 54,
+                "fn": 15,
+                "recall": 0.8684,
+                "precision": 0.6471,
+                "f2": 0.8128,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 211,
+                "fp": 40,
+                "fn": 23,
+                "recall": 0.9017,
+                "precision": 0.8406,
+                "f2": 0.8888,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 72,
+                "fp": 13,
+                "fn": 5,
+                "recall": 0.9351,
+                "precision": 0.8471,
+                "f2": 0.916,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 86,
+                "fp": 24,
+                "fn": 4,
+                "recall": 0.9556,
+                "precision": 0.7818,
+                "f2": 0.9149,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 618,
+                "fp": 261,
+                "fn": 157,
+                "recall": 0.7974,
+                "precision": 0.7031,
+                "f2": 0.7766,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 600,
+                "fp": 130,
+                "fn": 67,
+                "recall": 0.8996,
+                "precision": 0.8219,
+                "f2": 0.8829,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 296,
+                "fp": 33,
+                "fn": 38,
+                "recall": 0.8862,
+                "precision": 0.8997,
+                "f2": 0.8889,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 110,
+                "fp": 32,
+                "fn": 7,
+                "recall": 0.9402,
+                "precision": 0.7746,
+                "f2": 0.9016,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 93,
+                "fp": 48,
+                "fn": 21,
+                "recall": 0.8158,
+                "precision": 0.6596,
+                "f2": 0.7789,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 208,
+                "fp": 53,
+                "fn": 26,
+                "recall": 0.8889,
+                "precision": 0.7969,
+                "f2": 0.8688,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 68,
+                "fp": 13,
+                "fn": 9,
+                "recall": 0.8831,
+                "precision": 0.8395,
+                "f2": 0.874,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 84,
+                "fp": 17,
+                "fn": 6,
+                "recall": 0.9333,
+                "precision": 0.8317,
+                "f2": 0.9111,
+                "labels": 90
+              }
+            }
+          }
+        },
+        "at_own_thresholds": {
+          "first": {
+            "tp": 3510,
+            "fp": 781,
+            "fn": 420,
+            "recall": 0.8931,
+            "precision": 0.818,
+            "f2": 0.877
+          },
+          "second": {
+            "tp": 3469,
+            "fp": 770,
+            "fn": 461,
+            "recall": 0.8827,
+            "precision": 0.8184,
+            "f2": 0.869
+          },
+          "second_minus_first": {
+            "f2": -0.008,
+            "f2_95ci": [
+              -0.0136,
+              -0.0027
+            ],
+            "recall": -0.0104,
+            "recall_95ci": [
+              -0.0166,
+              -0.0048
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.1,
+                "tp": 635,
+                "fp": 333,
+                "fn": 140,
+                "recall": 0.8194,
+                "precision": 0.656,
+                "f2": 0.7805,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.15,
+                "tp": 590,
+                "fp": 92,
+                "fn": 77,
+                "recall": 0.8846,
+                "precision": 0.8651,
+                "f2": 0.8806,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 48,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8644,
+                "f2": 0.9053,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.15,
+                "tp": 114,
+                "fp": 33,
+                "fn": 3,
+                "recall": 0.9744,
+                "precision": 0.7755,
+                "f2": 0.9268,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.25,
+                "tp": 94,
+                "fp": 28,
+                "fn": 20,
+                "recall": 0.8246,
+                "precision": 0.7705,
+                "f2": 0.8131,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 211,
+                "fp": 40,
+                "fn": 23,
+                "recall": 0.9017,
+                "precision": 0.8406,
+                "f2": 0.8888,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.15,
+                "tp": 70,
+                "fp": 4,
+                "fn": 7,
+                "recall": 0.9091,
+                "precision": 0.9459,
+                "f2": 0.9162,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.15,
+                "tp": 85,
+                "fp": 14,
+                "fn": 5,
+                "recall": 0.9444,
+                "precision": 0.8586,
+                "f2": 0.9259,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 618,
+                "fp": 261,
+                "fn": 157,
+                "recall": 0.7974,
+                "precision": 0.7031,
+                "f2": 0.7766,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 600,
+                "fp": 130,
+                "fn": 67,
+                "recall": 0.8996,
+                "precision": 0.8219,
+                "f2": 0.8829,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 296,
+                "fp": 33,
+                "fn": 38,
+                "recall": 0.8862,
+                "precision": 0.8997,
+                "f2": 0.8889,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.15,
+                "tp": 115,
+                "fp": 38,
+                "fn": 2,
+                "recall": 0.9829,
+                "precision": 0.7516,
+                "f2": 0.9259,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.2,
+                "tp": 90,
+                "fp": 31,
+                "fn": 24,
+                "recall": 0.7895,
+                "precision": 0.7438,
+                "f2": 0.7799,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.1,
+                "tp": 212,
+                "fp": 63,
+                "fn": 22,
+                "recall": 0.906,
+                "precision": 0.7709,
+                "f2": 0.8753,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.15,
+                "tp": 68,
+                "fp": 10,
+                "fn": 9,
+                "recall": 0.8831,
+                "precision": 0.8718,
+                "f2": 0.8808,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.55,
+                "tp": 82,
+                "fp": 5,
+                "fn": 8,
+                "recall": 0.9111,
+                "precision": 0.9425,
+                "f2": 0.9172,
+                "labels": 90
+              }
+            }
+          }
+        }
+      }
+    },
+    "reference_square_fp32_vs_int8": {
+      "first": "build/model_variants/rod_e416.tflite",
+      "second": "build/model_variants/rod_e416q.tflite",
+      "agreement_at_app_thresholds": {
+        "warnings_first": 4344,
+        "warnings_second": 4311,
+        "matched": 4180,
+        "only_first": 164,
+        "only_second": 131,
+        "share_of_first_matched": 0.9622,
+        "share_of_second_matched": 0.9696,
+        "box_iou_median": 0.9481,
+        "box_iou_p5": 0.7993,
+        "confidence_diff_median": 0.0385,
+        "confidence_diff_p95": 0.1897,
+        "confidence_shift_median": -0.0291
+      },
+      "accuracy": {
+        "at_app_thresholds": {
+          "first": {
+            "tp": 3507,
+            "fp": 837,
+            "fn": 423,
+            "recall": 0.8924,
+            "precision": 0.8073,
+            "f2": 0.874
+          },
+          "second": {
+            "tp": 3498,
+            "fp": 813,
+            "fn": 432,
+            "recall": 0.8901,
+            "precision": 0.8114,
+            "f2": 0.8731
+          },
+          "second_minus_first": {
+            "f2": -0.0008,
+            "f2_95ci": [
+              -0.0048,
+              0.0031
+            ],
+            "recall": -0.0023,
+            "recall_95ci": [
+              -0.0069,
+              0.0023
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 621,
+                "fp": 231,
+                "fn": 154,
+                "recall": 0.8013,
+                "precision": 0.7289,
+                "f2": 0.7857,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 597,
+                "fp": 149,
+                "fn": 70,
+                "recall": 0.8951,
+                "precision": 0.8003,
+                "f2": 0.8743,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 52,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8547,
+                "f2": 0.9032,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 109,
+                "fp": 29,
+                "fn": 8,
+                "recall": 0.9316,
+                "precision": 0.7899,
+                "f2": 0.8993,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 99,
+                "fp": 49,
+                "fn": 15,
+                "recall": 0.8684,
+                "precision": 0.6689,
+                "f2": 0.8195,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 213,
+                "fp": 55,
+                "fn": 21,
+                "recall": 0.9103,
+                "precision": 0.7948,
+                "f2": 0.8846,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 71,
+                "fp": 13,
+                "fn": 6,
+                "recall": 0.9221,
+                "precision": 0.8452,
+                "f2": 0.9056,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 86,
+                "fp": 20,
+                "fn": 4,
+                "recall": 0.9556,
+                "precision": 0.8113,
+                "f2": 0.9227,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.15,
+                "tp": 600,
+                "fp": 185,
+                "fn": 175,
+                "recall": 0.7742,
+                "precision": 0.7643,
+                "f2": 0.7722,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.1,
+                "tp": 601,
+                "fp": 167,
+                "fn": 66,
+                "recall": 0.901,
+                "precision": 0.7826,
+                "f2": 0.8746,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 48,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8644,
+                "f2": 0.9053,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.25,
+                "tp": 111,
+                "fp": 31,
+                "fn": 6,
+                "recall": 0.9487,
+                "precision": 0.7817,
+                "f2": 0.9098,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 99,
+                "fp": 54,
+                "fn": 15,
+                "recall": 0.8684,
+                "precision": 0.6471,
+                "f2": 0.8128,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 211,
+                "fp": 40,
+                "fn": 23,
+                "recall": 0.9017,
+                "precision": 0.8406,
+                "f2": 0.8888,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.1,
+                "tp": 72,
+                "fp": 13,
+                "fn": 5,
+                "recall": 0.9351,
+                "precision": 0.8471,
+                "f2": 0.916,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 86,
+                "fp": 24,
+                "fn": 4,
+                "recall": 0.9556,
+                "precision": 0.7818,
+                "f2": 0.9149,
+                "labels": 90
+              }
+            }
+          }
+        },
+        "at_own_thresholds": {
+          "first": {
+            "tp": 3520,
+            "fp": 807,
+            "fn": 410,
+            "recall": 0.8957,
+            "precision": 0.8135,
+            "f2": 0.8779
+          },
+          "second": {
+            "tp": 3510,
+            "fp": 781,
+            "fn": 420,
+            "recall": 0.8931,
+            "precision": 0.818,
+            "f2": 0.877
+          },
+          "second_minus_first": {
+            "f2": -0.0009,
+            "f2_95ci": [
+              -0.005,
+              0.0031
+            ],
+            "recall": -0.0025,
+            "recall_95ci": [
+              -0.0068,
+              0.0018
+            ]
+          },
+          "per_class": {
+            "first": {
+              "Person": {
+                "threshold": 0.1,
+                "tp": 633,
+                "fp": 294,
+                "fn": 142,
+                "recall": 0.8168,
+                "precision": 0.6828,
+                "f2": 0.7859,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.15,
+                "tp": 596,
+                "fp": 113,
+                "fn": 71,
+                "recall": 0.8936,
+                "precision": 0.8406,
+                "f2": 0.8824,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 52,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8547,
+                "f2": 0.9032,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.1,
+                "tp": 113,
+                "fp": 41,
+                "fn": 4,
+                "recall": 0.9658,
+                "precision": 0.7338,
+                "f2": 0.9084,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.1,
+                "tp": 99,
+                "fp": 49,
+                "fn": 15,
+                "recall": 0.8684,
+                "precision": 0.6689,
+                "f2": 0.8195,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.2,
+                "tp": 213,
+                "fp": 42,
+                "fn": 21,
+                "recall": 0.9103,
+                "precision": 0.8353,
+                "f2": 0.8942,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.15,
+                "tp": 71,
+                "fp": 7,
+                "fn": 6,
+                "recall": 0.9221,
+                "precision": 0.9103,
+                "f2": 0.9197,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.1,
+                "tp": 86,
+                "fp": 20,
+                "fn": 4,
+                "recall": 0.9556,
+                "precision": 0.8113,
+                "f2": 0.9227,
+                "labels": 90
+              }
+            },
+            "second": {
+              "Person": {
+                "threshold": 0.1,
+                "tp": 635,
+                "fp": 333,
+                "fn": 140,
+                "recall": 0.8194,
+                "precision": 0.656,
+                "f2": 0.7805,
+                "labels": 775
+              },
+              "Car": {
+                "threshold": 0.15,
+                "tp": 590,
+                "fp": 92,
+                "fn": 77,
+                "recall": 0.8846,
+                "precision": 0.8651,
+                "f2": 0.8806,
+                "labels": 667
+              },
+              "Stairs": {
+                "threshold": 0.1,
+                "tp": 306,
+                "fp": 48,
+                "fn": 28,
+                "recall": 0.9162,
+                "precision": 0.8644,
+                "f2": 0.9053,
+                "labels": 334
+              },
+              "Bus": {
+                "threshold": 0.15,
+                "tp": 114,
+                "fp": 33,
+                "fn": 3,
+                "recall": 0.9744,
+                "precision": 0.7755,
+                "f2": 0.9268,
+                "labels": 117
+              },
+              "Guard rail": {
+                "threshold": 0.25,
+                "tp": 94,
+                "fp": 28,
+                "fn": 20,
+                "recall": 0.8246,
+                "precision": 0.7705,
+                "f2": 0.8131,
+                "labels": 114
+              },
+              "Tree": {
+                "threshold": 0.15,
+                "tp": 211,
+                "fp": 40,
+                "fn": 23,
+                "recall": 0.9017,
+                "precision": 0.8406,
+                "f2": 0.8888,
+                "labels": 234
+              },
+              "Electrical Pole": {
+                "threshold": 0.15,
+                "tp": 70,
+                "fp": 4,
+                "fn": 7,
+                "recall": 0.9091,
+                "precision": 0.9459,
+                "f2": 0.9162,
+                "labels": 77
+              },
+              "Bike": {
+                "threshold": 0.15,
+                "tp": 85,
+                "fp": 14,
+                "fn": 5,
+                "recall": 0.9444,
+                "precision": 0.8586,
+                "f2": 0.9259,
+                "labels": 90
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

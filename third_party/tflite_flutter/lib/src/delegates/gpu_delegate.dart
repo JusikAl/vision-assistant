@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import 'dart:ffi';
+import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:quiver/check.dart';
@@ -134,12 +135,82 @@ class GpuDelegateOptionsV2 {
     return GpuDelegateOptionsV2._(options);
   }
 
+  /// Android options that start from the runtime's own
+  /// `TfLiteGpuDelegateOptionsV2Default()`, so fields that the pinned LiteRT
+  /// appends after the generated struct keep their native defaults.
+  ///
+  /// [isPrecisionLossAllowed] lets the GPU compute in FP16.
+  /// [sustainedSpeed] prefers steady throughput over a single fast answer.
+  /// [openClOnly] fails instead of falling back to OpenGL, whose context is
+  /// bound to the creating thread.
+  factory GpuDelegateOptionsV2.liteRtDefaults({
+    bool isPrecisionLossAllowed = false,
+    bool sustainedSpeed = false,
+    bool openClOnly = false,
+  }) {
+    if (!Platform.isAndroid) {
+      throw UnsupportedError('LiteRT GPU defaults are Android only');
+    }
+    final options = calloc<_AndroidLiteRtGpuOptions>();
+    options.ref = _androidGpuDefaults();
+    options.ref
+      ..isPrecisionLossAllowed = isPrecisionLossAllowed ? 1 : 0
+      ..inferencePreference = sustainedSpeed
+          ? TfLiteGpuInferenceUsage
+              .TFLITE_GPU_INFERENCE_PREFERENCE_SUSTAINED_SPEED
+          : options.ref.inferencePreference;
+    if (isPrecisionLossAllowed) {
+      // MAX_PRECISION first would forbid FP16 whatever the flag says.
+      options.ref
+        ..inferencePriority1 =
+            TfLiteGpuInferencePriority.TFLITE_GPU_INFERENCE_PRIORITY_MIN_LATENCY
+        ..inferencePriority2 =
+            TfLiteGpuInferencePriority.TFLITE_GPU_INFERENCE_PRIORITY_AUTO
+        ..inferencePriority3 =
+            TfLiteGpuInferencePriority.TFLITE_GPU_INFERENCE_PRIORITY_AUTO;
+    }
+    if (openClOnly) {
+      options.ref.experimentalFlags |= _TfLiteGpuExperimentalFlagsUtil.clOnly;
+    }
+    return GpuDelegateOptionsV2._(options.cast());
+  }
+
   void delete() {
     checkState(!_deleted, message: 'TfLiteGpuDelegateV2 already deleted.');
     calloc.free(_options);
     _deleted = true;
   }
 }
+
+// The generated struct ends at model_token; newer LiteRT releases append
+// fields after it. The leading fields keep the generated layout, and the
+// spare tail is larger than anything the runtime adds, so neither the
+// by-value default nor the delegate reads or writes past this allocation.
+final class _AndroidLiteRtGpuOptions extends Struct {
+  @Int32()
+  external int isPrecisionLossAllowed;
+  @Int32()
+  external int inferencePreference;
+  @Int32()
+  external int inferencePriority1;
+  @Int32()
+  external int inferencePriority2;
+  @Int32()
+  external int inferencePriority3;
+  @Int64()
+  external int experimentalFlags;
+  @Int32()
+  external int maxDelegatedPartitions;
+  @Array(256)
+  external Array<Uint8> nativeTail;
+}
+
+final _AndroidLiteRtGpuOptions Function() _androidGpuDefaults =
+    DynamicLibrary.open('libtensorflowlite_gpu_jni.so').lookupFunction<
+        _AndroidLiteRtGpuOptions Function(),
+        _AndroidLiteRtGpuOptions Function()>(
+  'TfLiteGpuDelegateOptionsV2Default',
+);
 
 class _TfLiteGpuExperimentalFlagsUtil {
   static const int none = 0;

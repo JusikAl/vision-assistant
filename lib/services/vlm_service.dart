@@ -12,7 +12,9 @@ import 'vlm_answer_filter.dart';
 
 enum VlmState { idle, capturing, processing, speaking, cancelled, error }
 
-/// What the user asked about the frame.
+/// What the user asked about the frame. The app sends only [describe] to a
+/// model; [read] and [bus] are answered on the phone (TextReader). Both
+/// servers and the filter rules know all three by these names.
 enum VlmTask {
   /// «опиши окружение»: a short scene description.
   describe,
@@ -413,9 +415,8 @@ class HttpVlmBackend implements VlmBackend {
 List<String>? _evidenceList(VlmFrame frame) =>
     frame.evidence == null ? null : (frame.evidence!.toList()..sort());
 
-/// Russian words in a description; read and bus answers may be a number.
-RegExp _language(VlmTask task) =>
-    RegExp(task == VlmTask.describe ? r'[а-яА-ЯёЁ]' : r'[а-яА-ЯёЁ0-9]');
+/// A description has Russian words.
+final _language = RegExp('[а-яА-ЯёЁ]');
 const _maxSpoken = 600;
 
 /// The sentences of a streamed answer that passed the phone filter; only
@@ -452,7 +453,7 @@ class _StreamedAnswer {
       );
       droppedRules.addAll(filtered.droppedRules);
       final own = filtered.text;
-      if (own == null || !_language(task).hasMatch(own)) return null;
+      if (own == null || !_language.hasMatch(own)) return null;
       final spoken = kept.isEmpty
           ? VlmAnswerFilter.spoken(filtered, task)!
           : own;
@@ -575,13 +576,11 @@ class VlmService {
     }
   }
 
-  /// Task of the running request; the capture callback reads it to choose
-  /// resolution and crop.
-  VlmTask activeTask = VlmTask.describe;
-
-  Future<String?> describe({VlmTask task = VlmTask.describe}) async {
+  /// Describes the scene: the only task this service has. A frame taken for
+  /// the text reader is refused, so it never reaches a network backend.
+  Future<String?> describe() async {
+    const task = VlmTask.describe;
     if (_disposed || isBusy) return null;
-    activeTask = task;
     if (canRequest?.call() == false) return null;
     final epoch = ++_epoch;
     bool current() => !_disposed && epoch == _epoch;
@@ -701,10 +700,10 @@ class VlmService {
       filterWatch.stop();
       final text = filtered.text;
       // A description with every sentence removed is still an answer:
-      // "Описание недоступно". Text reading with nothing left is an error.
+      // "Описание недоступно".
       if (spoken == null ||
           (text != null &&
-              (text.length > _maxSpoken || !_language(task).hasMatch(text)))) {
+              (text.length > _maxSpoken || !_language.hasMatch(text)))) {
         throw const FormatException('Invalid or stale VLM result');
       }
       description = spoken;

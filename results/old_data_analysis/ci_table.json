@@ -1,0 +1,146 @@
+{
+  "method": "Wilson score interval, z = 1.96; median: percentile bootstrap over tracks",
+  "shares": [
+    {
+      "name": "person missed, threshold 0.15, cleaned test",
+      "k": 41,
+      "n": 270,
+      "share": 0.1519,
+      "ci95": [
+        0.1139,
+        0.1995
+      ],
+      "source": "tool/quality/test_final.json"
+    },
+    {
+      "name": "21 warning classes missed, cleaned test",
+      "k": 216,
+      "n": 1652,
+      "share": 0.1308,
+      "ci95": [
+        0.1153,
+        0.1479
+      ],
+      "source": "results/old_data_analysis/size_slices.json"
+    },
+    {
+      "name": "person missed, box >= 1 % of image",
+      "k": 10,
+      "n": 217,
+      "share": 0.0461,
+      "ci95": [
+        0.0252,
+        0.0827
+      ],
+      "source": "results/old_data_analysis/size_slices.json"
+    },
+    {
+      "name": "voice commands correct, push-to-talk",
+      "k": 38,
+      "n": 40,
+      "share": 0.95,
+      "ci95": [
+        0.835,
+        0.9862
+      ],
+      "source": "results/review_fixes_v12/voice_live.json"
+    },
+    {
+      "name": "'describe the surroundings' correct",
+      "k": 8,
+      "n": 10,
+      "share": 0.8,
+      "ci95": [
+        0.4902,
+        0.9433
+      ],
+      "source": "results/review_fixes_v12/voice_live.json"
+    },
+    {
+      "name": "false activations on unrelated phrases",
+      "k": 1,
+      "n": 20,
+      "share": 0.05,
+      "ci95": [
+        0.0089,
+        0.2361
+      ],
+      "source": "results/review_fixes_v12/voice_live.json"
+    },
+    {
+      "name": "false activations on silence",
+      "k": 0,
+      "n": 20,
+      "share": 0.0,
+      "ci95": [
+        0.0,
+        0.1611
+      ],
+      "source": "results/review_fixes_v12/voice_live.json"
+    },
+    {
+      "name": "VLM descriptions with an error, 2 of 3 blind reviewers",
+      "k": 5,
+      "n": 50,
+      "share": 0.1,
+      "ci95": [
+        0.0435,
+        0.2136
+      ],
+      "source": "experiments/vlm_hallucination/human50/friends_summary.json"
+    },
+    {
+      "name": "VLM descriptions with an error, first (non-blind) reviewer",
+      "k": 7,
+      "n": 50,
+      "share": 0.14,
+      "ci95": [
+        0.0695,
+        0.2619
+      ],
+      "source": "experiments/vlm_hallucination/human50/summary.json"
+    },
+    {
+      "name": "filter: rejected sentences, provocative answers",
+      "k": 20,
+      "n": 231,
+      "share": 0.0866,
+      "ci95": [
+        0.0567,
+        0.1299
+      ],
+      "source": "results/review_fixes/vlm_filter/decisions_summary.json"
+    },
+    {
+      "name": "filter: rejected sentences, descriptions",
+      "k": 2,
+      "n": 204,
+      "share": 0.0098,
+      "ci95": [
+        0.0027,
+        0.035
+      ],
+      "source": "results/review_fixes/vlm_filter/decisions_summary.json"
+    },
+    {
+      "name": "objects with a warning, three walks",
+      "k": 58,
+      "n": 70,
+      "share": 0.8286,
+      "ci95": [
+        0.7238,
+        0.8991
+      ],
+      "source": "results/old_data_analysis/latency_breakdown.json"
+    }
+  ],
+  "median_time_to_speech_s": {
+    "median": 1.244,
+    "n": 58,
+    "ci95_bootstrap": [
+      1.128,
+      1.669
+    ],
+    "source": "results/old_data_analysis/latency_breakdown.json"
+  }
+}

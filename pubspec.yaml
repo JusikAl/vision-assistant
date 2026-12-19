@@ -3,7 +3,7 @@ name: navisense
 description: "AI Navigation Assistant for visually impaired people."
 publish_to: 'none'
 
-version: 0.1.0-beta.4+14
+version: 0.1.0-beta.4+16
 
 environment:
   sdk: ^3.13.5
@@ -16,6 +16,7 @@ dependencies:
 
   http: ^1.6.0
   crypto: ^3.0.6
+  ffi: ^2.2.0
   http_parser: ^4.1.2
   camera: ^0.12.2
   camera_android_camerax: ^0.7.6

@@ -29,6 +29,14 @@ class FakeWakeBackend implements WakeWordBackend {
     if (startFailure != null) throw startFailure!;
   }
 
+  final mutes = <bool>[];
+  bool muteResult = true;
+  @override
+  Future<bool> mute(bool muted) async {
+    mutes.add(muted);
+    return muteResult;
+  }
+
   @override
   Future<void> stop() async {
     stops++;
@@ -194,4 +202,88 @@ void main() {
       await decoder.controller.close();
     },
   );
+
+  group('speech keeps the wake microphone', () {
+    late FakeWakeBackend backend;
+    late WakeWordService wake;
+    setUp(() {
+      backend = FakeWakeBackend();
+      wake = WakeWordService(backend: backend);
+    });
+    tearDown(() async {
+      await wake.dispose();
+      await backend.controller.close();
+    });
+
+    test('a listening listener is muted, not stopped, and goes on', () async {
+      await wake.start(onDetected: () async {});
+      final handoff = WakeSpeechHandoff(wake);
+      await handoff.begin(canMute: true);
+      expect(handoff.muted, isTrue);
+      expect(backend.mutes, [true]);
+      expect(backend.stops, 0);
+      expect(wake.isListening, isTrue);
+      expect(await handoff.end(), isTrue, reason: 'no restart needed');
+      expect(backend.mutes, [true, false]);
+      expect(backend.starts, 1);
+    });
+
+    test('anything else is stopped and restarted as before', () async {
+      await wake.start(onDetected: () async {});
+      final handoff = WakeSpeechHandoff(wake);
+      await handoff.begin(canMute: false); // e.g. a command is recognized
+      expect(backend.mutes, isEmpty);
+      expect(backend.stops, 1);
+      expect(await handoff.end(), isFalse);
+
+      // Not listening: nothing to mute.
+      await handoff.begin(canMute: true);
+      expect(backend.mutes, isEmpty);
+      expect(backend.stops, 2);
+      expect(await handoff.end(), isFalse);
+    });
+
+    test('a native refusal or failure falls back to stop', () async {
+      await wake.start(onDetected: () async {});
+      backend.muteResult = false; // e.g. the loop is handing off a command
+      final handoff = WakeSpeechHandoff(wake);
+      await handoff.begin(canMute: true);
+      expect(handoff.muted, isFalse);
+      expect(backend.stops, 1);
+      expect(await handoff.end(), isFalse);
+    });
+
+    test('a listener that stopped during speech is restarted', () async {
+      await wake.start(onDetected: () async {});
+      final handoff = WakeSpeechHandoff(wake);
+      await handoff.begin(canMute: true);
+      backend.muteResult = false; // the native loop ended meanwhile
+      expect(await handoff.end(), isFalse);
+    });
+
+    test('a detection hand-off is never muted', () async {
+      await wake.start(
+        onDetected: () => Completer<void>().future, // command in progress
+      );
+      backend.controller.add({'type': 'detected', 'score': .9});
+      expect(await wake.muteForSpeech(true), isFalse);
+      expect(backend.mutes, isEmpty);
+    });
+  });
+
+  test('speech cancels the recognizer only during a session', () async {
+    final decoder = SharedVoskBackend();
+    final vosk = VoskService(backend: decoder);
+    await vosk.setSpeaking(true);
+    expect(decoder.cancels, 0, reason: 'a cancel would stop the wake loop');
+    await vosk.setSpeaking(false);
+    final pending = vosk.startListening();
+    await Future<void>.delayed(Duration.zero);
+    await vosk.setSpeaking(true);
+    expect(decoder.cancels, 1);
+    expect(await pending, isNull);
+    await vosk.setSpeaking(false);
+    await vosk.dispose();
+    await decoder.controller.close();
+  });
 }

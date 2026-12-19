@@ -1,7 +1,10 @@
 name: Model quality
 
 # Re-evaluates the on-device detector whenever the model or its
-# pre/post-processing changes; fails if recall regresses vs tool/quality/baseline.json.
+# pre/post-processing changes; fails if recall regresses vs
+# tool/quality/baseline_portrait.json. The shipped model has a 288x416
+# (portrait) input, so it is scored on 9:16 crops of the photos, the shape of
+# the phone's frame (--portrait), not on whole square photos.
 on:
   workflow_dispatch:
   pull_request:
@@ -50,7 +53,7 @@ jobs:
           print(f"ROD_DATASET={path}/ROD-Dataset/dataset")
           PY
       - if: steps.creds.outputs.ok == 'true'
-        run: python tool/model_quality_gate.py --dataset "$ROD_DATASET" --report quality-report.json
+        run: python tool/model_quality_gate.py --portrait --dataset "$ROD_DATASET" --report quality-report.json
       - if: always() && steps.creds.outputs.ok == 'true'
         uses: actions/upload-artifact@v4
         with:

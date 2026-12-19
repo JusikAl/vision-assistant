@@ -6,6 +6,7 @@ import 'package:navisense/services/safety_service.dart';
 SafetyAlert alert(String key, WarningPriority priority) => SafetyAlert(
   key: key,
   text: key,
+  side: key.split(':').last,
   priority: priority.value,
   observedAt: DateTime(2026),
 );
@@ -20,8 +21,8 @@ void main() {
     played = [];
     haptics = HapticAlertService(
       clock: () => now,
-      vibrate: (timings) async {
-        played.add(timings);
+      vibrate: (pattern) async {
+        played.add(pattern.timings);
         return true;
       },
     );
@@ -35,6 +36,73 @@ void main() {
     expect(of('car:left', WarningPriority.p2), HapticPattern.left);
     expect(of('car:right', WarningPriority.p2), HapticPattern.right);
     expect(of('bench:left', WarningPriority.p3), isNull);
+  });
+
+  test('vibration is on the side the warning names', () {
+    // Stairs, manholes and detailed groups keep their side out of the key.
+    const boxes = {
+      HapticPattern.left: ('Слева', [10.0, 130.0]),
+      HapticPattern.right: ('Справа', [490.0, 610.0]),
+    };
+    for (final detail in WarningDetail.values) {
+      for (final name in ['Stairs', 'Manhole', 'Car', 'Electrical pole']) {
+        for (final MapEntry(key: pattern, value: (word, lefts))
+            in boxes.entries) {
+          for (final count in [1, 2]) {
+            final scene = SafetyService(clock: () => now)..detail = detail;
+            var alerts = const <SafetyAlert>[];
+            for (var i = 0; i < 4; i++) {
+              now = now.add(const Duration(milliseconds: 300));
+              alerts = scene.evaluate(
+                detections: [
+                  for (final x in lefts.take(count))
+                    {
+                      'class_name': name,
+                      'confidence': .9,
+                      'bbox': [x, 300.0, x + 100, 600.0],
+                    },
+                ],
+                imageWidth: 720,
+                imageHeight: 1280,
+              );
+            }
+            final reason = '${detail.name} $count $name $word';
+            expect(alerts, isNotEmpty, reason: reason);
+            for (final alert in alerts) {
+              expect(alert.text, startsWith(word), reason: reason);
+              expect(
+                HapticAlertService.patternFor(alert),
+                pattern,
+                reason: reason,
+              );
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('a group on both sides is felt as ahead, like its words', () {
+    final scene = SafetyService(clock: () => now)
+      ..detail = WarningDetail.detailed;
+    var alerts = const <SafetyAlert>[];
+    for (var i = 0; i < 4; i++) {
+      now = now.add(const Duration(milliseconds: 300));
+      alerts = scene.evaluate(
+        detections: [
+          for (final x in [10.0, 610.0])
+            {
+              'class_name': 'Car',
+              'confidence': .9,
+              'bbox': [x, 300.0, x + 100, 600.0],
+            },
+        ],
+        imageWidth: 720,
+        imageHeight: 1280,
+      );
+    }
+    expect(alerts.single.text, 'Впереди несколько автомобилей');
+    expect(HapticAlertService.patternFor(alerts.single), HapticPattern.center);
   });
 
   test('patterns are distinguishable by pulse count', () {

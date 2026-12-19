@@ -25,8 +25,13 @@ class SafetyAlert {
     this.approaching = false,
     this.namedText,
     this.frameSeq,
+    this.side = 'center',
     this.evidence = const [],
   });
+
+  /// Where [text] says it is: 'left', 'right' or 'center'. Vibration follows
+  /// it, not [key]: stairs, manholes and groups have no side in their key.
+  final String side;
 
   /// Detection result that produced this alert (SafetyService.evaluate's
   /// frameSeq), so a spoken warning can be matched to its frame in a log.
@@ -668,6 +673,7 @@ class SafetyService {
         qualitativeText: qualitative,
         namedText: named,
         frameSeq: frameSeq,
+        side: track.side,
         evidence: [
           AlertEvidence(
             className: name,

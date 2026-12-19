@@ -1,0 +1,2 @@
+{"model": "rod_e416q.tflite", "runtime_a": "2.4.1", "runtime_b": "1.4.0", "images": 150, "detections_both": 262, "only_a": 4, "only_b": 0, "score_diff_median": 0.0, "score_diff_max": 0.10597366094589233}
+{"model": "rod_e416.tflite", "runtime_a": "2.4.1", "runtime_b": "1.4.0", "images": 150, "detections_both": 266, "only_a": 0, "only_b": 0, "score_diff_median": 1.7881393432617188e-07, "score_diff_max": 3.337860107421875e-06}

@@ -48,9 +48,10 @@ class _CloudSettingsDialogState extends State<CloudSettingsDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Подробное описание сцены и чтение надписей (Claude) и поиск мест '
-            'с пешеходными маршрутами (2ГИС) работают через сайт проекта. '
-            'Снимок с камеры уходит на сайт и в Anthropic, координаты — в 2ГИС.',
+            'Подробное описание сцены (Claude) и поиск мест с пешеходными '
+            'маршрутами (2ГИС) работают через сайт проекта. Снимок для описания '
+            'уходит на сайт и в Anthropic, координаты — в 2ГИС. Надписи '
+            'читаются на самом телефоне.',
           ),
           const SizedBox(height: 12),
           if (!widget.available)

@@ -6,10 +6,11 @@ lib/services/yolo_postprocessor.dart) and compares recall/precision per class
 with a committed baseline. Exit code 1 when recall regresses, so a retrained
 model cannot silently get worse at finding people and obstacles.
 
-    # check (CI or before replacing assets/models/yolo11n_rod.tflite)
-    python tool/model_quality_gate.py
+    # check (CI or before replacing assets/models/yolo11n_rod.tflite); the
+    # shipped model has a 288x416 input, so it is gated on portrait crops
+    python tool/model_quality_gate.py --portrait
     # accept the current model as the new reference (review the diff!)
-    python tool/model_quality_gate.py --update-baseline
+    python tool/model_quality_gate.py --portrait --update-baseline
     # recommend per-class warning thresholds by F2 on validation (writes JSON;
     # tool/select_thresholds.py then writes them into the shared config)
     python tool/model_quality_gate.py --tune-thresholds --split valid --all-images
@@ -36,6 +37,12 @@ thresholds, plus "all 21 classes") and mAP come from that single run:
     python tool/model_quality_gate.py --tables tool/quality/test_final --split test --all-images \
         --image-list tool/quality/test_clean.txt
 
+A rectangular (portrait) input, e.g. 288x416, sees a square photo between
+wide grey bands; the phone gives it a portrait frame. --portrait evaluates a
+centred 9:16 crop of each photo instead (labels at least half inside), for
+every mode; the recall gate then compares with tool/quality/baseline_portrait.json:
+    python tool/model_quality_gate.py --portrait --model build/model_variants/rod_r416x288q.tflite
+
 Only image *names* are committed (tool/quality/manifest.txt); the images come
 from the dataset (Kaggle "abtinzandi/obstacle-detection-dataset", ROD).
 Needs numpy, Pillow and ai-edge-litert (or tflite-runtime).
@@ -60,7 +67,12 @@ DEFAULT_DATASET = (Path.home() / ".cache/kagglehub/datasets/abtinzandi/obstacle-
 # The app's decoder settings, from the shared config (YoloPostprocessor checks
 # the same file in test/safety_config_test.dart).
 CONFIG = safety_config.load_config()
-INPUT_SIZE = 320
+# Set from the model's input tensor by interpreter_for(): width and height
+# (288x416 for a portrait export) and the longer side.
+INPUT_WIDTH = INPUT_HEIGHT = INPUT_SIZE = 320
+# --portrait: the phone's frame is portrait (720x1280), the ROD photos are
+# square. Each photo is cut to this centred width:height crop.
+PORTRAIT = (9, 16)
 CONFIDENCE = safety_config.decode_threshold(CONFIG)
 NMS_IOU = CONFIG["decode"]["nms_iou"]
 MAX_DETECTIONS = CONFIG["decode"]["max_detections"]
@@ -93,13 +105,60 @@ DEFAULT_THRESHOLDS_OUT = QUALITY / "thresholds.json"
 
 
 def interpreter_for(model: Path, threads: int):
+    """The model's interpreter; also sets INPUT_WIDTH/INPUT_HEIGHT (and
+    INPUT_SIZE, the longer side) from its input tensor, so letterbox(),
+    decode() and the Dart bridge use the model's own size."""
+    global INPUT_SIZE, INPUT_WIDTH, INPUT_HEIGHT
     try:
         from ai_edge_litert.interpreter import Interpreter
     except ImportError:
         from tflite_runtime.interpreter import Interpreter  # type: ignore
     interpreter = Interpreter(model_path=str(model), num_threads=threads)
     interpreter.allocate_tensors()
+    shape = [int(v) for v in interpreter.get_input_details()[0]["shape"]]
+    channels_first = len(shape) == 4 and shape[1] == 3
+    height, width = (shape[2], shape[3]) if channels_first else (shape[1], shape[2])
+    channels = shape[1] if channels_first else shape[-1]
+    if len(shape) != 4 or shape[0] != 1 or channels != 3 or width % 32 or height % 32:
+        raise SystemExit(f"{model}: unsupported input shape {shape}")
+    # A rectangular (portrait) input sees a square photo with wide grey bands;
+    # evaluate it with --portrait, as the phone feeds it.
+    INPUT_WIDTH, INPUT_HEIGHT = width, height
+    INPUT_SIZE = max(width, height)
     return interpreter
+
+
+def input_label():
+    """The input size for reports: 416 for a square input, "288x416" else."""
+    return INPUT_SIZE if INPUT_WIDTH == INPUT_HEIGHT else f"{INPUT_WIDTH}x{INPUT_HEIGHT}"
+
+
+def anchors_for(width: int, height: int) -> int:
+    """Output anchors of a YOLO input (strides 8, 16, 32)."""
+    return sum((width // stride) * (height // stride) for stride in (8, 16, 32))
+
+
+def input_for_anchors(anchors: int) -> tuple[int, int]:
+    """(width, height) of the input behind a YOLO output with this many
+    anchors. The loaded model's own input when its count matches: a
+    rectangular input cannot be told from its anchors (288x416 and 416x288
+    both give 2457). Otherwise the square side, so a stale INPUT_* from
+    another model does not matter."""
+    if anchors_for(INPUT_WIDTH, INPUT_HEIGHT) == anchors:
+        return INPUT_WIDTH, INPUT_HEIGHT
+    side = side_for_anchors(anchors)
+    return side, side
+
+
+def side_for_anchors(anchors: int) -> int:
+    """Input side of a YOLO output with this many anchors (strides 8, 16, 32):
+    anchors = 21 * (side / 32)^2, so 2100 -> 320, 3549 -> 416. decode() takes
+    the side from the output itself, not from INPUT_SIZE, which the last
+    loaded model sets."""
+    side = round(32 * (anchors / 21) ** 0.5)
+    if side % 32 or 21 * (side // 32) ** 2 != anchors:
+        raise ValueError(f"{anchors} anchors is not a square YOLO input")
+    return side
 
 
 def letterbox(image):
@@ -108,11 +167,11 @@ def letterbox(image):
     from PIL import Image
 
     width, height = image.size
-    scale = min(INPUT_SIZE / width, INPUT_SIZE / height)
-    scaled_w = max(1, min(INPUT_SIZE, round(width * scale)))
-    scaled_h = max(1, min(INPUT_SIZE, round(height * scale)))
-    pad_left, pad_top = (INPUT_SIZE - scaled_w) // 2, (INPUT_SIZE - scaled_h) // 2
-    canvas = np.full((INPUT_SIZE, INPUT_SIZE, 3), 114, dtype=np.uint8)
+    scale = min(INPUT_WIDTH / width, INPUT_HEIGHT / height)
+    scaled_w = max(1, min(INPUT_WIDTH, round(width * scale)))
+    scaled_h = max(1, min(INPUT_HEIGHT, round(height * scale)))
+    pad_left, pad_top = (INPUT_WIDTH - scaled_w) // 2, (INPUT_HEIGHT - scaled_h) // 2
+    canvas = np.full((INPUT_HEIGHT, INPUT_WIDTH, 3), 114, dtype=np.uint8)
     resized = image.convert("RGB").resize((scaled_w, scaled_h), Image.BILINEAR)
     canvas[pad_top:pad_top + scaled_h, pad_left:pad_left + scaled_w] = np.asarray(resized)
     return canvas.astype(np.float32) / 255.0, scale, pad_left, pad_top
@@ -138,14 +197,16 @@ def decode(output, scale, pad_left, pad_top, width, height, confidence_floor=CON
     channels = 4 + len(CLASS_NAMES)
     tensor = output.reshape(-1)
     tensor = tensor.reshape(channels, -1) if output.shape[1] == channels else tensor.reshape(-1, channels).T
-    multiplier = INPUT_SIZE if np.max(np.abs(tensor[:4, ::7])) <= 2.0 else 1.0
+    # Normalized boxes: x and w scale by the input width, y and h by its height.
+    scale_x, scale_y = (input_for_anchors(tensor.shape[1]) if np.max(np.abs(tensor[:4, ::7])) <= 2.0
+                        else (1.0, 1.0))
     scores = tensor[4:]
     best = np.argmax(scores, axis=0)
     confidence = scores[best, np.arange(scores.shape[1])]
     keep = np.flatnonzero(confidence > confidence_floor)
     candidates = []
     for i in keep:
-        cx, cy, w, h = (float(v) * multiplier for v in tensor[:4, i])
+        cx, cy, w, h = (float(v) * m for v, m in zip(tensor[:4, i], (scale_x, scale_y, scale_x, scale_y)))
         if w <= 0 or h <= 0:
             continue
         box = [min(max((cx - w / 2 - pad_left) / scale, 0), width),
@@ -212,6 +273,28 @@ def ground_truth(label_file: Path, width, height):
     return boxes
 
 
+def portrait_crop(image, truth):
+    """Centred PORTRAIT (9:16) crop of a photo and the labels kept in it: a
+    label stays when at least half of its box is inside, clipped to the crop.
+    A photo already narrower than 9:16 is kept whole."""
+    width, height = image.size
+    crop_width = min(width, round(height * PORTRAIT[0] / PORTRAIT[1]))
+    left = (width - crop_width) // 2
+    kept = []
+    for cls, (x1, y1, x2, y2) in truth:
+        area = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+        cx1, cx2 = max(x1, left), min(x2, left + crop_width)
+        if area <= 0 or cx2 - cx1 < 1 or (cx2 - cx1) * (y2 - y1) < 0.5 * area:
+            continue
+        kept.append((cls, [cx1 - left, y1, cx2 - left, y2]))
+    return image.crop((left, 0, left + crop_width, height)), kept
+
+
+def frames_label(args) -> str:
+    """What each evaluated image is: the photo or its portrait crop."""
+    return "portrait 9:16 crops" if getattr(args, "portrait", False) else "photos"
+
+
 def match(predictions, truth):
     """Score-ordered one-to-one matching at IoU >= MATCH_IOU within a class.
 
@@ -262,8 +345,13 @@ class DartPreprocessor:
     BT.601 NV21 like a camera frame (evaluate_person.nv21). Build it once:
         dart compile exe tool/tz13_yolo_bridge.dart -o build/yolo_bridge.exe"""
 
-    def __init__(self, executable: Path = DART_BRIDGE, scratch: Path = ROOT / "build" / "bridge_scratch"):
+    def __init__(self, executable: Path = DART_BRIDGE, scratch: Path | None = None):
+        import os
+
         import evaluate_person
+
+        # One folder per process: two evaluations at once must not share files.
+        scratch = scratch or ROOT / "build" / "bridge_scratch" / str(os.getpid())
 
         if not Path(executable).is_file():
             raise SystemExit(f"{executable} not found: dart compile exe tool/tz13_yolo_bridge.dart -o {executable}")
@@ -279,8 +367,9 @@ class DartPreprocessor:
         packed, stride = self.nv21(rgb)
         self.raw.write_bytes(packed)
         geometry = self.bridge.call(op="prepare", input=str(self.raw), output=str(self.tensor),
-                                    width=rgb.width, height=rgb.height, stride=int(stride), nhwc=bool(nhwc))
-        shape = (INPUT_SIZE, INPUT_SIZE, 3) if nhwc else (3, INPUT_SIZE, INPUT_SIZE)
+                                    width=rgb.width, height=rgb.height, stride=int(stride), nhwc=bool(nhwc),
+                                    side=INPUT_SIZE, input_width=INPUT_WIDTH, input_height=INPUT_HEIGHT)
+        shape = (INPUT_HEIGHT, INPUT_WIDTH, 3) if nhwc else (3, INPUT_HEIGHT, INPUT_WIDTH)
         tensor = np.fromfile(self.tensor, dtype=np.float32).reshape(shape)
         return tensor, geometry["scale"], geometry["pad_left"], geometry["pad_top"]
 
@@ -291,7 +380,8 @@ class DartPreprocessor:
 def inferences(args):
     """Yields (raw model output, decode geometry, ground truth) per image.
     ``args.pipeline`` "dart" preprocesses with the app's Dart code, "python"
-    with letterbox()."""
+    with letterbox(); ``args.portrait`` evaluates portrait_crop() of each
+    photo."""
     import numpy as np
     from PIL import Image
 
@@ -306,6 +396,9 @@ def inferences(args):
     try:
         for index, name in enumerate(names):
             with Image.open(images / name) as image:
+                truth = ground_truth(labels / (Path(name).stem + ".txt"), *image.size)
+                if getattr(args, "portrait", False):
+                    image, truth = portrait_crop(image, truth)
                 width, height = image.size
                 if dart is not None:
                     tensor, scale, pad_left, pad_top = dart(image, nhwc=not channels_first)
@@ -315,7 +408,6 @@ def inferences(args):
                         tensor = tensor.transpose(2, 0, 1)
             interpreter.set_tensor(input_detail["index"], tensor[None].astype(np.float32))
             interpreter.invoke()
-            truth = ground_truth(labels / (Path(name).stem + ".txt"), width, height)
             yield (interpreter.get_tensor(output_detail["index"]).copy(),
                    (scale, pad_left, pad_top, width, height), truth)
             if (index + 1) % 50 == 0:
@@ -374,7 +466,9 @@ def evaluate(args) -> dict:
     return {
         "model_sha256": hashlib.sha256(args.model.read_bytes()).hexdigest(),
         "images": images,
-        "settings": {"input": INPUT_SIZE, "confidence": CONFIDENCE, "nms_iou": NMS_IOU, "match_iou": MATCH_IOU,
+        "settings": {"input": input_label(), "frames": frames_label(args),
+                     "pipeline": getattr(args, "pipeline", "python"), "confidence": CONFIDENCE,
+                     "nms_iou": NMS_IOU, "match_iou": MATCH_IOU,
                      "thresholds": "per class, assets/config/safety_thresholds.json"},
         "overall": {"gt": sum(gt_count), "tp": sum(tp), "fp": sum(fp),
                     "recall": ratio(sum(tp), sum(gt_count)), "precision": ratio(sum(tp), sum(tp) + sum(fp))},
@@ -481,6 +575,8 @@ def tune(args) -> dict:
         "subset": ("list " + Path(args.image_list).name if getattr(args, "image_list", None)
                    else "manifest" if args.split == "test" and not args.all_images else "all"),
         "pipeline": getattr(args, "pipeline", "python"),
+        "frames": frames_label(args),
+        "input": input_label(),
         "app_decode_threshold": CONFIDENCE,
         "tie": TIE,
         "min_precision": args.min_precision,
@@ -500,8 +596,8 @@ def print_tuning(report: dict) -> None:
             return "  - " if v is None else f"{v:4.2f}"
         return f"{row['threshold']:5.2f}  R={pct(row['recall'])} P={pct(row['precision'])} F2={pct(row['f2'])}"
 
-    print(f"{report['split']}: {report['images']} images ({report['subset']}), "
-          f"min precision {report['min_precision']}")
+    print(f"{report['split']}: {report['images']} images ({report['subset']}, "
+          f"{report.get('frames', 'photos')}), min precision {report['min_precision']}")
     print(f"{'class':16} {'gt':>4}   {'now':27}   {'F2-best':27}  flags")
     for name, entry in sorted(report["classes"].items(), key=lambda item: -item[1]["gt"]):
         flags = []
@@ -597,7 +693,8 @@ def mean_ap(args) -> dict:
         "subset": ("list " + Path(args.image_list).name if getattr(args, "image_list", None)
                    else "manifest" if args.split == "test" and not args.all_images else "all"),
         "pipeline": getattr(args, "pipeline", "python"),
-        "protocol": {"input": INPUT_SIZE, "letterbox": "app (pad 114, centred)", "confidence": MAP_CONFIDENCE,
+        "frames": frames_label(args),
+        "protocol": {"input": input_label(), "letterbox": "app (pad 114, centred)", "confidence": MAP_CONFIDENCE,
                      "nms_iou": MAP_NMS_IOU, "max_detections": MAP_MAX_DETECTIONS, "class": "argmax, as the app",
                      "ap": "101-point, IoU 0.50:0.95, Ultralytics matching"},
         **result,
@@ -681,6 +778,8 @@ def tables(args) -> dict:
         "subset": ("list " + Path(args.image_list).name if getattr(args, "image_list", None)
                    else "manifest" if args.split == "test" and not args.all_images else "all"),
         "pipeline": getattr(args, "pipeline", "python"),
+        "frames": frames_label(args),
+        "input": input_label(),
         "protocol": {"match_iou": MATCH_IOU, "app_decode": {"confidence": CONFIDENCE, "nms_iou": NMS_IOU,
                                                             "max_detections": MAX_DETECTIONS},
                      "map_decode": {"confidence": MAP_CONFIDENCE, "nms_iou": MAP_NMS_IOU,
@@ -719,6 +818,11 @@ def tables_markdown(report: dict) -> str:
 
 def compare(current: dict, baseline: dict) -> list[str]:
     failures = []
+    # Older baselines carry neither field: square photos, python letterbox.
+    for key, default in (("frames", "photos"), ("pipeline", "python")):
+        ours, theirs = current["settings"].get(key, default), baseline["settings"].get(key, default)
+        if ours != theirs:
+            return [f"baseline was made on {key} {theirs!r}, this run uses {ours!r}"]
     drop = baseline["overall"]["recall"] - current["overall"]["recall"]
     if drop > OVERALL_RECALL_TOLERANCE:
         failures.append(f"overall recall {baseline['overall']['recall']:.3f} -> "
@@ -747,7 +851,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     parser.add_argument("--model", type=Path, default=ROOT / "assets/models/yolo11n_rod.tflite")
-    parser.add_argument("--baseline", type=Path, default=QUALITY / "baseline.json")
+    parser.add_argument("--baseline", type=Path,
+                        help="default tool/quality/baseline.json, with --portrait baseline_portrait.json")
     parser.add_argument("--report", type=Path, help="write the full current metrics here")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--update-baseline", action="store_true")
@@ -766,6 +871,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="dart: the app's NV21 preprocessor through tool/tz13_yolo_bridge.dart "
                              "(build/yolo_bridge.exe); python: the letterbox() mirror. Default: dart for "
                              "--tune-thresholds, --map and --tables, python for the recall gate")
+    parser.add_argument("--portrait", action="store_true",
+                        help="evaluate a centred 9:16 crop of each photo, the shape of the phone's frame "
+                             "(labels kept when at least half inside); use it for a rectangular input")
     parser.add_argument("--map", action="store_true", help="mAP50 and mAP50-95 instead of gating")
     parser.add_argument("--map-out", type=Path, help="with --map: write the JSON here")
     parser.add_argument("--tables", type=Path, metavar="STEM",
@@ -773,6 +881,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rerun-test", action="store_true",
                         help="with --tables on the test split: allow overwriting an existing result")
     args = parser.parse_args(argv)
+    if args.baseline is None:
+        args.baseline = QUALITY / ("baseline_portrait.json" if args.portrait else "baseline.json")
     if args.pipeline is None:
         args.pipeline = "dart" if (args.map or args.tune_thresholds or args.tables) else "python"
     if args.pipeline == "dart" and not DART_BRIDGE.is_file():
@@ -784,6 +894,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Dataset not found: {args.dataset / args.split}. Download it with kagglehub or pass --dataset.",
               file=sys.stderr)
         return 2
+    if not args.portrait:
+        interpreter_for(args.model, 1)
+        if INPUT_WIDTH != INPUT_HEIGHT:
+            message = (f"{args.model} has a {input_label()} input: a square photo fills only "
+                       f"{min(INPUT_WIDTH, INPUT_HEIGHT)}x{min(INPUT_WIDTH, INPUT_HEIGHT)} of it. Pass --portrait "
+                       "to score it on the phone's frame shape.")
+            if not (args.map or args.tune_thresholds or args.tables):
+                print(message, file=sys.stderr)
+                return 2
+            print("warning: " + message, file=sys.stderr)
     if args.tables:
         out_json, out_md = args.tables.with_suffix(".json"), args.tables.with_suffix(".md")
         if args.split == "test" and out_json.exists() and not args.rerun_test:

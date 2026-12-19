@@ -108,7 +108,8 @@ class SmartSceneAnalyzer {
       final a = best.alert;
       var text = a.text;
       var named = a.namedText;
-      var position = _position(best.side);
+      var side = best.side;
+      var position = _position(side);
       // "транспорт" is a collective noun: one word for one or several.
       final collective = best.group == 'vehicle';
       if (members.length > 1 && best.group != null) {
@@ -124,7 +125,8 @@ class SmartSceneAnalyzer {
       } else if (members.length > 1) {
         final noun = _plurals[best.className];
         final sides = members.map((o) => o.side).toSet();
-        position = _position(sides.length == 1 ? sides.single : 'center');
+        side = sides.length == 1 ? sides.single : 'center';
+        position = _position(side);
         text = best.className == 'person' && members.length >= 5
             ? '$position группа людей'
             : '$position несколько ${noun ?? 'объектов класса ${best.className}'}';
@@ -180,7 +182,7 @@ class SmartSceneAnalyzer {
           identities: members.expand((o) => o.alert.cooldownKeys).toList(),
           detectedAtUs: a.detectedAtUs,
           decisionAtUs: a.decisionAtUs,
-          // A brief group key ends with its side, which vibration follows.
+          side: side,
           key:
               a.priority >= 4 ||
                   best.className == 'stairs' ||

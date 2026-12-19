@@ -25,7 +25,11 @@ class _Candidate {
 }
 
 class YoloPostprocessor {
-  static const int inputSize = 320;
+  /// Defaults of the 320 model. The decoder takes the actual input size from
+  /// [PreparedYoloInput.inputWidth] and [PreparedYoloInput.inputHeight] and
+  /// the candidate count from them ([yoloAnchorCountFor]), so a 416 or a
+  /// 256 x 416 model decodes the same way.
+  static const int inputSize = kYoloDefaultInputSide;
   static const int candidatesCount = 2100;
   static const int classCount = 25;
   static const int channels = 4 + classCount;
@@ -70,7 +74,11 @@ class YoloPostprocessor {
     Uint8List outputBytes,
     PreparedYoloInput geometry,
   ) {
-    const count = channels * candidatesCount;
+    final anchors = yoloAnchorCountFor(
+      geometry.inputWidth,
+      geometry.inputHeight,
+    );
+    final count = channels * anchors;
     if (outputBytes.lengthInBytes != count * Float32List.bytesPerElement) {
       throw StateError(
         'Unexpected YOLO output byte count: ${outputBytes.lengthInBytes}',
@@ -81,11 +89,7 @@ class YoloPostprocessor {
       outputBytes.offsetInBytes,
       count,
     );
-    return decodeFromFloat32(values, const [
-      1,
-      channels,
-      candidatesCount,
-    ], geometry);
+    return decodeFromFloat32(values, [1, channels, anchors], geometry);
   }
 
   static List<Map<String, dynamic>> decodeFromFloat32(
@@ -94,6 +98,10 @@ class YoloPostprocessor {
     PreparedYoloInput geometry, {
     void Function(Map<String, Object?> decision)? onDecision,
   }) {
+    final candidatesCount = yoloAnchorCountFor(
+      geometry.inputWidth,
+      geometry.inputHeight,
+    );
     final channelsFirst =
         shape.length == 3 &&
         shape[0] == 1 &&
@@ -116,8 +124,9 @@ class YoloPostprocessor {
         : tensor[index * channels + channel];
 
     // Ultralytics exports may return boxes either as normalized [0..1]
-    // coordinates or already in 320x320 input pixels. Detect the layout
-    // once per output, instead of multiplying every box blindly by 320.
+    // coordinates (x and width over the input width, y and height over the
+    // input height) or already in input pixels. Detect the layout once per
+    // output, instead of multiplying every box blindly by the input size.
     var largestCoordinate = 0.0;
     for (var i = 0; i < candidatesCount; i += 7) {
       for (var c = 0; c < 4; c++) {
@@ -127,12 +136,18 @@ class YoloPostprocessor {
         }
       }
     }
-    final multiplier = largestCoordinate <= 2.0 ? inputSize.toDouble() : 1.0;
+    final normalized = largestCoordinate <= 2.0;
+    final xMultiplier = normalized ? geometry.inputWidth.toDouble() : 1.0;
+    final yMultiplier = normalized ? geometry.inputHeight.toDouble() : 1.0;
 
     // Best class per candidate. Classes are visited in ascending order for
     // every candidate (strict '>'), so ties resolve exactly as before; the
     // channels-first layout is scanned row by row over contiguous memory
     // instead of 52 500 strided reads through a closure.
+    if (_bestScores.length < candidatesCount) {
+      _bestScores = Float64List(candidatesCount);
+      _bestClasses = Int32List(candidatesCount);
+    }
     final bestScores = _bestScores
       ..fillRange(0, candidatesCount, confidenceThreshold);
     final bestClasses = _bestClasses..fillRange(0, candidatesCount, -1);
@@ -170,10 +185,10 @@ class YoloPostprocessor {
       if (bestClass < 0) continue;
       final bestScore = bestScores[i];
 
-      final cx = value(0, i) * multiplier;
-      final cy = value(1, i) * multiplier;
-      final w = value(2, i) * multiplier;
-      final h = value(3, i) * multiplier;
+      final cx = value(0, i) * xMultiplier;
+      final cy = value(1, i) * yMultiplier;
+      final w = value(2, i) * xMultiplier;
+      final h = value(3, i) * yMultiplier;
       if (!cx.isFinite ||
           !cy.isFinite ||
           !w.isFinite ||
@@ -257,10 +272,11 @@ class YoloPostprocessor {
         .toList(growable: false);
   }
 
-  // Reused scratch (one decode at a time per isolate). Float64 keeps the
-  // comparison in double precision, as the previous local variables did.
-  static final Float64List _bestScores = Float64List(candidatesCount);
-  static final Int32List _bestClasses = Int32List(candidatesCount);
+  // Reused scratch (one decode at a time per isolate), grown for a larger
+  // input. Float64 keeps the comparison in double precision, as the
+  // previous local variables did.
+  static Float64List _bestScores = Float64List(candidatesCount);
+  static Int32List _bestClasses = Int32List(candidatesCount);
 
   static double _iou(_Candidate a, _Candidate b) {
     final width = math.max(0.0, math.min(a.x2, b.x2) - math.max(a.x1, b.x1));

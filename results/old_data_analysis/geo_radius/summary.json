@@ -1,0 +1,357 @@
+{
+  "logs": [
+    "experiments/field/2026-12-12/geo-20261212-100236Z.jsonl",
+    "experiments/field/2026-12-12/geo-20261212-101455Z.jsonl"
+  ],
+  "zones": "experiments/field/2026-12-12/zones",
+  "check": "30 m equals geo_modes_real/geo_modes.json",
+  "by_radius": {
+    "10 m": {
+      "frames_by_zone": {
+        "other": 1382,
+        "crossing": 128,
+        "stop": 71,
+        "roadway": 328
+      },
+      "modes": {
+        "A": {
+          "objects_warned": 81,
+          "single_frame": 44,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 6,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 3,
+            "single_frame_checked": 6
+          }
+        },
+        "B": {
+          "objects_warned": 81,
+          "earlier": 1,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 43,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 6,
+            "earlier": 1,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 2,
+            "single_frame_checked": 6
+          }
+        },
+        "C": {
+          "objects_warned": 115,
+          "earlier": 6,
+          "new_objects": 34,
+          "lost_objects": 0,
+          "single_frame": 73,
+          "single_frame_checked": 108,
+          "in_zone": {
+            "objects_warned": 40,
+            "earlier": 6,
+            "new_objects": 34,
+            "lost_objects": 0,
+            "single_frame": 32,
+            "single_frame_checked": 37
+          }
+        },
+        "B-all": {
+          "objects_warned": 89,
+          "earlier": 3,
+          "new_objects": 8,
+          "lost_objects": 0,
+          "single_frame": 49,
+          "single_frame_checked": 85,
+          "in_zone": {
+            "objects_warned": 6,
+            "earlier": 1,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 2,
+            "single_frame_checked": 6
+          }
+        },
+        "C-all": {
+          "objects_warned": 261,
+          "earlier": 59,
+          "new_objects": 179,
+          "lost_objects": 0,
+          "single_frame": 204,
+          "single_frame_checked": 255,
+          "in_zone": {
+            "objects_warned": 40,
+            "earlier": 6,
+            "new_objects": 34,
+            "lost_objects": 0,
+            "single_frame": 32,
+            "single_frame_checked": 37
+          }
+        }
+      }
+    },
+    "15 m": {
+      "frames_by_zone": {
+        "other": 942,
+        "roadway": 722,
+        "crossing": 168,
+        "stop": 77
+      },
+      "modes": {
+        "A": {
+          "objects_warned": 81,
+          "single_frame": 44,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 7,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 4,
+            "single_frame_checked": 7
+          }
+        },
+        "B": {
+          "objects_warned": 81,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 44,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 7,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 4,
+            "single_frame_checked": 7
+          }
+        },
+        "C": {
+          "objects_warned": 117,
+          "earlier": 7,
+          "new_objects": 36,
+          "lost_objects": 0,
+          "single_frame": 73,
+          "single_frame_checked": 110,
+          "in_zone": {
+            "objects_warned": 43,
+            "earlier": 7,
+            "new_objects": 36,
+            "lost_objects": 0,
+            "single_frame": 33,
+            "single_frame_checked": 40
+          }
+        },
+        "B-all": {
+          "objects_warned": 89,
+          "earlier": 3,
+          "new_objects": 8,
+          "lost_objects": 0,
+          "single_frame": 49,
+          "single_frame_checked": 85,
+          "in_zone": {
+            "objects_warned": 7,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 4,
+            "single_frame_checked": 7
+          }
+        },
+        "C-all": {
+          "objects_warned": 261,
+          "earlier": 59,
+          "new_objects": 179,
+          "lost_objects": 0,
+          "single_frame": 204,
+          "single_frame_checked": 255,
+          "in_zone": {
+            "objects_warned": 43,
+            "earlier": 7,
+            "new_objects": 36,
+            "lost_objects": 0,
+            "single_frame": 33,
+            "single_frame_checked": 40
+          }
+        }
+      }
+    },
+    "20 m": {
+      "frames_by_zone": {
+        "roadway": 1244,
+        "crossing": 203,
+        "other": 416,
+        "stop": 46
+      },
+      "modes": {
+        "A": {
+          "objects_warned": 81,
+          "single_frame": 44,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 5,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 3,
+            "single_frame_checked": 5
+          }
+        },
+        "B": {
+          "objects_warned": 81,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 44,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 5,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 3,
+            "single_frame_checked": 5
+          }
+        },
+        "C": {
+          "objects_warned": 124,
+          "earlier": 5,
+          "new_objects": 43,
+          "lost_objects": 0,
+          "single_frame": 81,
+          "single_frame_checked": 117,
+          "in_zone": {
+            "objects_warned": 48,
+            "earlier": 5,
+            "new_objects": 43,
+            "lost_objects": 0,
+            "single_frame": 40,
+            "single_frame_checked": 45
+          }
+        },
+        "B-all": {
+          "objects_warned": 89,
+          "earlier": 3,
+          "new_objects": 8,
+          "lost_objects": 0,
+          "single_frame": 49,
+          "single_frame_checked": 85,
+          "in_zone": {
+            "objects_warned": 5,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 3,
+            "single_frame_checked": 5
+          }
+        },
+        "C-all": {
+          "objects_warned": 261,
+          "earlier": 59,
+          "new_objects": 179,
+          "lost_objects": 0,
+          "single_frame": 204,
+          "single_frame_checked": 255,
+          "in_zone": {
+            "objects_warned": 48,
+            "earlier": 5,
+            "new_objects": 43,
+            "lost_objects": 0,
+            "single_frame": 40,
+            "single_frame_checked": 45
+          }
+        }
+      }
+    },
+    "30 m": {
+      "frames_by_zone": {
+        "roadway": 1536,
+        "crossing": 284,
+        "other": 89
+      },
+      "modes": {
+        "A": {
+          "objects_warned": 81,
+          "single_frame": 44,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 5,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 3,
+            "single_frame_checked": 5
+          }
+        },
+        "B": {
+          "objects_warned": 81,
+          "earlier": 0,
+          "new_objects": 0,
+          "lost_objects": 0,
+          "single_frame": 44,
+          "single_frame_checked": 77,
+          "in_zone": {
+            "objects_warned": 5,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 3,
+            "single_frame_checked": 5
+          }
+        },
+        "C": {
+          "objects_warned": 122,
+          "earlier": 5,
+          "new_objects": 41,
+          "lost_objects": 0,
+          "single_frame": 79,
+          "single_frame_checked": 115,
+          "in_zone": {
+            "objects_warned": 46,
+            "earlier": 5,
+            "new_objects": 41,
+            "lost_objects": 0,
+            "single_frame": 38,
+            "single_frame_checked": 43
+          }
+        },
+        "B-all": {
+          "objects_warned": 89,
+          "earlier": 3,
+          "new_objects": 8,
+          "lost_objects": 0,
+          "single_frame": 49,
+          "single_frame_checked": 85,
+          "in_zone": {
+            "objects_warned": 5,
+            "earlier": 0,
+            "new_objects": 0,
+            "lost_objects": 0,
+            "single_frame": 3,
+            "single_frame_checked": 5
+          }
+        },
+        "C-all": {
+          "objects_warned": 261,
+          "earlier": 59,
+          "new_objects": 179,
+          "lost_objects": 0,
+          "single_frame": 204,
+          "single_frame_checked": 255,
+          "in_zone": {
+            "objects_warned": 46,
+            "earlier": 5,
+            "new_objects": 41,
+            "lost_objects": 0,
+            "single_frame": 38,
+            "single_frame_checked": 43
+          }
+        }
+      }
+    }
+  }
+}

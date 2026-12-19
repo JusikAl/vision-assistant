@@ -43,6 +43,11 @@ class _Speech {
   static int _sequence = 0;
   final int enqueuedUs;
   int? startedUs;
+
+  /// When the runner took this job, and how long it then waited for the
+  /// microphone (0 when the audio was already owned). Logged with the start.
+  DateTime? pickedAt;
+  double handoffMs = 0;
   String cancelReason = 'EXPLICIT_CANCEL';
   final Object? owner;
   final bool Function()? isCurrent;
@@ -187,7 +192,32 @@ class SafetyTtsService {
 
   /// A warning began to play (engine start callback, once per spoken job).
   /// Used by the geo-context experiment log to tie speech to its frame.
-  void Function(SafetyAlert alert)? onAlertSpoken;
+  /// [timing] splits confirmation-to-start (see [speechTiming]).
+  void Function(SafetyAlert alert, Map<String, double> timing)? onAlertSpoken;
+
+  /// Where the time from confirmation to the engine's start callback went,
+  /// in ms: `wait_ms` (until the runner took the warning: an earlier phrase,
+  /// initialization, a native stop), `handoff_ms` (microphone release),
+  /// `native_start_ms` (speak request to start callback) and their total
+  /// `confirmed_to_start_ms`. Callbacks, not recorded sound.
+  static Map<String, double> speechTiming({
+    required DateTime now,
+    DateTime? confirmedAt,
+    DateTime? pickedAt,
+    double handoffMs = 0,
+    double? nativeStartMs,
+  }) {
+    double ms(Duration d) => (d.inMicroseconds / 100).round() / 10;
+    return {
+      if (confirmedAt != null)
+        'confirmed_to_start_ms': ms(now.difference(confirmedAt)),
+      if (confirmedAt != null && pickedAt != null)
+        'wait_ms': ms(pickedAt.difference(confirmedAt)),
+      'handoff_ms': (handoffMs * 10).round() / 10,
+      if (nativeStartMs != null)
+        'native_start_ms': (nativeStartMs * 10).round() / 10,
+    };
+  }
 
   /// Start (once per spoken job) and end of every phrase; observes only.
   void Function(SpeechTrace trace)? onSpeechTrace;
@@ -277,6 +307,20 @@ class SafetyTtsService {
   /// Classes the detector reported recently (see [SafetyService.recentClasses]).
   Set<String>? recentClasses(Duration window) => _safety.recentClasses(window);
 
+  /// flutter_tts units (see SpeechSpeed). A change applies from the next
+  /// phrase on; before the engine is ready [_setup] sends it.
+  double get speechRate => _speechRate;
+  double _speechRate = 0.50;
+  set speechRate(double value) {
+    if (value == _speechRate) return;
+    _speechRate = value;
+    unawaited(
+      _initialization
+          ?.then<void>((_) => _tts.setSpeechRate(_speechRate))
+          .catchError((Object error) => debugPrint('TTS rate: $error')),
+    );
+  }
+
   bool get enabled => _enabled;
   bool get isSpeaking => _active != null;
   bool get isWarning => _active?.alert != null;
@@ -346,18 +390,32 @@ class SafetyTtsService {
       }
       lastObstacleToSpeechMs = null;
       final key = active.alert?.key;
+      final confirmed = key == null ? null : _confirmedAt[key];
       if (key != null) {
         for (final identity in active.alert!.cooldownKeys) {
           _lastSpoken[identity] = now;
         }
-        final confirmed = _confirmedAt[key];
         if (confirmed != null) {
           lastObstacleToSpeechMs =
               now.difference(confirmed).inMicroseconds / 1000;
         }
       }
       final alert = active.alert;
-      if (alert != null && firstStart) onAlertSpoken?.call(alert);
+      if (alert != null && firstStart) {
+        final timing = speechTiming(
+          now: now,
+          confirmedAt: confirmed,
+          pickedAt: active.pickedAt,
+          handoffMs: active.handoffMs,
+          nativeStartMs: lastResponseMs,
+        );
+        diagnostics.emit(
+          'TTS_TIMING',
+          reason: 'WARNING_STARTED',
+          data: {'message_id': active.id, ...timing},
+        );
+        onAlertSpoken?.call(alert, timing);
+      }
       if (firstStart) {
         onSpeechTrace?.call(
           SpeechTrace(
@@ -448,7 +506,7 @@ class SafetyTtsService {
         'TTS OFFLINE voice=${selected['name']} network_required=false',
       );
     }
-    await _tts.setSpeechRate(0.50);
+    await _tts.setSpeechRate(_speechRate);
     await _tts.setPitch(1.0);
     await _tts.setVolume(1.0);
     await _tts.awaitSpeakCompletion(true);
@@ -739,6 +797,7 @@ class SafetyTtsService {
         }
         if (job == null) break;
         _active = job;
+        job.pickedAt = _clock();
         _scheduleExpiry();
 
         diagnostics.trace(
@@ -752,7 +811,10 @@ class SafetyTtsService {
           // Our cancellation also covers engines whose speak future never
           // resolves after stop. Native stop still precedes the next speak.
           // The microphone stays released across back-to-back utterances.
+          final handoffFrom = _clock();
           await _acquireAudio();
+          job.handoffMs =
+              _clock().difference(handoffFrom).inMicroseconds / 1000;
           if (_disposed ||
               job.cancelled.isCompleted ||
               job.isCurrent?.call() == false ||
@@ -804,6 +866,7 @@ class SafetyTtsService {
                 detectedAtUs: old.detectedAtUs,
                 decisionAtUs: old.decisionAtUs,
                 approaching: old.approaching,
+                side: old.side,
               );
               _event(
                 'RISK_EVALUATED',

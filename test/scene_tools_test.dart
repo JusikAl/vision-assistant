@@ -12,7 +12,6 @@ import 'package:navisense/services/cloud_vlm_backend.dart';
 import 'package:image/image.dart' as img;
 import 'package:navisense/services/distance_estimator.dart';
 import 'package:navisense/services/jpeg_crop.dart';
-import 'package:navisense/services/offline_ocr_backend.dart';
 import 'package:navisense/services/navigation/compass.dart';
 import 'package:navisense/services/voice_command_handler.dart';
 import 'package:navisense/services/voice_command_parser.dart';
@@ -499,59 +498,22 @@ void main() {
   });
 
   group('reading tasks', () {
-    test(
-      'the website gets the task and the read answer has no prefix',
-      () async {
-        late String sent;
-        final access = CloudAccess(
-          baseUrl: 'https://navi.example/',
-          store: MemoryCloudTokenStore('navi_abcdefghijklmnopqrstuvwxyz012345'),
-        );
-        await access.load();
-        final backend = CloudVlmBackend(
-          access,
-          client: MockClient((request) async {
-            sent = latin1.decode(request.bodyBytes);
-            return http.Response.bytes(
-              utf8.encode(
-                jsonEncode({
-                  'status': 'success',
-                  'description': 'Над дверью вывеска «Аптека 24».',
-                }),
-              ),
-              200,
-            );
-          }),
-        );
-        var now = DateTime.utc(2026, 12, 2, 10);
+    test('a frame taken for reading never reaches a model', () async {
+      final now = DateTime.utc(2026, 12, 2, 10);
+      for (final task in [VlmTask.read, VlmTask.bus]) {
+        final backend = _FakeBackend('claude');
         final service = VlmService(
           backend: backend,
           capture: () async =>
-              VlmFrame(Uint8List.fromList([1, 2]), now, task: VlmTask.read),
+              VlmFrame(Uint8List.fromList([1]), now, task: task),
           speak: (text, owner, isCurrent) async {},
           cancelSpeech: (_) {},
           clock: () => now,
         );
-        expect(
-          await service.describe(task: VlmTask.read),
-          'Над дверью вывеска «Аптека 24».',
-        );
-        expect(sent, contains('name="task"\r\n\r\nread'));
-        expect(VlmTask.read.question, contains('Прочитай'));
-      },
-    );
-
-    test('a frame captured for another task is rejected', () async {
-      final now = DateTime.utc(2026, 12, 2, 10);
-      final service = VlmService(
-        backend: _FakeBackend('claude'),
-        capture: () async => VlmFrame(Uint8List.fromList([1]), now),
-        speak: (text, owner, isCurrent) async {},
-        cancelSpeech: (_) {},
-        clock: () => now,
-      );
-      expect(await service.describe(task: VlmTask.bus), isNull);
-      expect(service.state, VlmState.error);
+        expect(await service.describe(), isNull);
+        expect(service.state, VlmState.error);
+        expect(backend.calls, 0);
+      }
     });
 
     test('bus box selection and crop', () {
@@ -577,107 +539,6 @@ void main() {
       expect(cropped.height, closeTo(520, 2));
       // Almost the whole frame: sent as is.
       expect(cropJpeg(jpeg, const NormalizedBox(0, 0, 1, 0.95)), same(jpeg));
-    });
-  });
-
-  group('offline OCR', () {
-    Map<String, dynamic> line(String text, double top, double bottom) => {
-      'text': text,
-      'score': 0.9,
-      'left': 0.1,
-      'top': top,
-      'right': 0.9,
-      'bottom': bottom,
-    };
-    VlmFrame frame(VlmTask task) => VlmFrame(
-      Uint8List.fromList([1]),
-      DateTime.utc(2026, 12, 2),
-      task: task,
-    );
-
-    test('reads lines verbatim, Kazakh included', () async {
-      final ocr = OfflineOcrBackend(
-        read: (_) async => {
-          'lines': [
-            line('АПТЕКА 24', 0.1, 0.2),
-            line('Дәріхана. Қош келдіңіз', 0.3, 0.35),
-          ],
-          'ms': 310,
-        },
-      );
-      final result = await ocr.describe(
-        frame(VlmTask.read),
-        'r',
-        Future.value(),
-      );
-      expect(
-        result['description'],
-        'Без интернета прочитано: «АПТЕКА 24». «Дәріхана. Қош келдіңіз».',
-      );
-      expect(result['provider'], 'offline_ocr');
-      expect(OfflineOcrBackend.spokenText(const []), 'Текста не видно.');
-      await expectLater(
-        ocr.describe(frame(VlmTask.describe), 'd', Future.value()),
-        throwsUnsupportedError,
-      );
-    });
-
-    test('bus number is the tallest short token with digits', () {
-      final lines = [
-        const OcrLine('Маршрут 32 Вокзал', 0.9, 0.1, 0.05),
-        const OcrLine('12А', 0.9, 0.3, 0.2),
-        const OcrLine('2026', 0.9, 0.6, 0.3),
-      ];
-      expect(
-        OfflineOcrBackend.spokenBus(lines),
-        'Похоже, автобус номер 12А. Прочитано без интернета, проверьте.',
-      );
-      expect(
-        OfflineOcrBackend.spokenBus([const OcrLine('ВОКЗАЛ', 1, 0, 0.3)]),
-        'Номер автобуса не виден.',
-      );
-    });
-
-    test('chain: Claude, then Qwen, then OCR only for reading', () async {
-      final open = Completer<void>().future; // Nobody cancels.
-      final claude = _FakeBackend('claude')..fail = true;
-      final qwen = _FakeBackend('qwen')..fail = true;
-      final ocr = _FakeBackend('ocr');
-      var lan = false;
-      final chain = FallbackVlmBackend(
-        primary: FallbackVlmBackend(
-          primary: claude,
-          secondary: qwen,
-          primaryEnabled: () => true,
-          secondaryAvailable: () => lan,
-        ),
-        secondary: ocr,
-        primaryEnabled: () => true,
-        secondaryAvailable: () => true,
-        secondaryAccepts: (f) => OfflineOcrBackend.supports(f.task),
-      );
-      expect(
-        (await chain.describe(frame(VlmTask.read), 'a', open))['by'],
-        'ocr',
-      );
-      lan = true;
-      qwen.fail = false;
-      expect(
-        (await chain.describe(frame(VlmTask.read), 'b', open))['by'],
-        'qwen',
-      );
-      claude.fail = false;
-      expect(
-        (await chain.describe(frame(VlmTask.bus), 'c', open))['by'],
-        'claude',
-      );
-      claude.fail = true;
-      lan = false;
-      await expectLater(
-        chain.describe(frame(VlmTask.describe), 'd', open),
-        throwsA(isA<CloudVlmException>()),
-      );
-      expect(ocr.calls, 1);
     });
   });
 

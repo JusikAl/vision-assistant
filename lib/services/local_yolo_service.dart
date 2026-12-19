@@ -1,22 +1,25 @@
 import 'diagnostic_log.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
+import 'yolo_acceleration.dart';
 import 'yolo_postprocessor.dart';
 import 'yolo_preprocessor.dart';
 
-// CPU only. Android XNNPACK is enabled after device validation; NNAPI/GPU
-// require separate accuracy, driver and native-thread affinity validation.
-const int _kThreads = int.fromEnvironment('YOLO_THREADS', defaultValue: 4);
-const bool _kXnnpack = bool.fromEnvironment('YOLO_XNNPACK', defaultValue: true);
-const int _kInputSize = 320;
+// Production: Android XNNPACK with 4 threads, enabled after device
+// validation. FP16, GPU, core pinning and a model file are measurement
+// flags (yolo_acceleration.dart), all off by default. The GPU delegate is
+// validated neither for accuracy nor for use from a Dart isolate, which
+// may run on another OS thread for each message; it asks for OpenCL only.
 
 class LocalYoloResult {
   const LocalYoloResult({
@@ -51,11 +54,22 @@ class LocalYoloResult {
 }
 
 class _WorkerInit {
-  const _WorkerInit(this.replyPort, this.model, this.threads, this.useXnnpack);
+  const _WorkerInit(
+    this.replyPort,
+    this.model,
+    this.threads,
+    this.useXnnpack, {
+    required this.fp16,
+    required this.pinPerformanceCores,
+    required this.gpu,
+  });
   final SendPort replyPort;
   final TransferableTypedData model;
   final int threads;
   final bool useXnnpack;
+  final bool fp16;
+  final bool pinPerformanceCores;
+  final String gpu;
 }
 
 class _WorkerFrame {
@@ -116,7 +130,11 @@ void _localYoloWorker(dynamic configuration) {
   final commands = ReceivePort();
 
   Interpreter? interpreter;
-  XNNPackDelegate? delegate;
+  Delegate? delegate;
+  ThreadAffinity? affinity;
+  var pinnedCores = const <int>[];
+  var engineName = 'cpu';
+  Uint8List? modelBytes;
   final initWatch = Stopwatch()..start();
   double warmupMs = 0;
   var frameNumber = 0;
@@ -124,29 +142,57 @@ void _localYoloWorker(dynamic configuration) {
   late final Tensor outputTensor;
   late final List<int> outputShape;
   late final bool nhwc;
-  final inputBuffer = Float32List(3 * _kInputSize * _kInputSize);
+  // Input size read from the model: square (320, 416, 480, ...) or
+  // rectangular (256 wide x 416 high for the portrait frame).
+  late final int inputWidth, inputHeight;
+  late final Float32List inputBuffer;
 
   try {
     final bytes = init.model.materialize().asUint8List();
+    modelBytes = bytes;
+    // Pin before the delegate exists: its thread pool inherits the mask.
+    if (init.pinPerformanceCores) {
+      final pinner = affinity = ThreadAffinity.open();
+      final cores = performanceCores(readCpuCapacities());
+      if (pinner != null && pinner.pinCurrentThread(cores)) {
+        pinnedCores = pinner.currentCpus();
+      }
+    }
     late final Interpreter engine;
     // Explicit XNNPACK is validated with the pinned Android runtime. Missing
-    // symbols or delegate setup errors fall back to the original CPU path.
-    Interpreter createEngine(bool accelerated) {
+    // symbols or delegate setup errors fall back to the original CPU path;
+    // the ready message names the engine actually used.
+    Interpreter createEngine(String kind) {
       final options = InterpreterOptions()..threads = init.threads;
       try {
-        if (accelerated) {
+        if (kind.startsWith('gpu')) {
+          final gpuOptions = GpuDelegateOptionsV2.liteRtDefaults(
+            isPrecisionLossAllowed: kind == 'gpu-fp16',
+            sustainedSpeed: true,
+            openClOnly: true,
+          );
+          try {
+            delegate = GpuDelegateV2(options: gpuOptions);
+          } finally {
+            gpuOptions.delete();
+          }
+        } else if (kind != 'cpu') {
           final delegateOptions = XNNPackDelegateOptions(
             numThreads: init.threads,
+            extraFlags: kind == 'xnnpack-fp16' ? xnnpackForceFp16Flag : 0,
           );
           try {
             delegate = XNNPackDelegate(options: delegateOptions);
-            if (delegate!.base.address == 0) {
-              throw StateError('XNNPACK delegate creation returned null');
-            }
-            options.addDelegate(delegate!);
           } finally {
             delegateOptions.delete();
           }
+        }
+        final active = delegate;
+        if (active != null) {
+          if (active.base.address == 0) {
+            throw StateError('$kind delegate creation returned null');
+          }
+          options.addDelegate(active);
         }
         return Interpreter.fromBuffer(bytes, options: options);
       } finally {
@@ -154,14 +200,23 @@ void _localYoloWorker(dynamic configuration) {
       }
     }
 
+    final requested = Platform.isAndroid
+        ? yoloEngineName(
+            xnnpack: init.useXnnpack,
+            fp16: init.fp16,
+            gpu: init.gpu,
+          )
+        : 'cpu';
     try {
-      engine = createEngine(init.useXnnpack && Platform.isAndroid);
+      engine = createEngine(requested);
+      engineName = requested;
     } catch (error) {
-      if (delegate == null && !(init.useXnnpack && Platform.isAndroid)) rethrow;
+      if (requested == 'cpu') rethrow;
       delegate?.delete();
       delegate = null;
-      debugPrint('OFFLINE XNNPACK fallback to CPU: $error');
-      engine = createEngine(false);
+      debugPrint('OFFLINE $requested fallback to CPU: $error');
+      engine = createEngine('cpu');
+      engineName = 'cpu-fallback-from-$requested';
     }
     interpreter = engine;
 
@@ -178,24 +233,31 @@ void _localYoloWorker(dynamic configuration) {
       );
     }
 
+    // NHWC [1, H, W, 3] or NCHW [1, 3, H, W].
     if (inputShape.length == 4 &&
         inputShape[0] == 1 &&
-        inputShape[1] == _kInputSize &&
-        inputShape[2] == _kInputSize &&
-        inputShape[3] == 3) {
+        inputShape[3] == 3 &&
+        isSupportedYoloSide(inputShape[1]) &&
+        isSupportedYoloSide(inputShape[2])) {
       nhwc = true;
+      inputHeight = inputShape[1];
+      inputWidth = inputShape[2];
     } else if (inputShape.length == 4 &&
         inputShape[0] == 1 &&
         inputShape[1] == 3 &&
-        inputShape[2] == _kInputSize &&
-        inputShape[3] == _kInputSize) {
+        isSupportedYoloSide(inputShape[2]) &&
+        isSupportedYoloSide(inputShape[3])) {
       nhwc = false;
+      inputHeight = inputShape[2];
+      inputWidth = inputShape[3];
     } else {
       throw StateError('Unsupported YOLO input shape: $inputShape');
     }
+    final inputValues = 3 * inputWidth * inputHeight;
+    inputBuffer = Float32List(inputValues);
 
     const channels = YoloPostprocessor.channels;
-    const candidates = YoloPostprocessor.candidatesCount;
+    final candidates = yoloAnchorCountFor(inputWidth, inputHeight);
     final validOutput =
         outputShape.length == 3 &&
         outputShape[0] == 1 &&
@@ -205,27 +267,28 @@ void _localYoloWorker(dynamic configuration) {
       throw StateError('Unsupported YOLO output shape: $outputShape');
     }
 
-    if (inputTensor.numBytes() != 3 * _kInputSize * _kInputSize * 4 ||
+    if (inputTensor.numBytes() != inputValues * 4 ||
         outputTensor.numBytes() != channels * candidates * 4) {
       throw StateError('Unexpected float32 YOLO tensor byte length');
     }
 
     initWatch.stop();
-    final warmup = Float32List(3 * _kInputSize * _kInputSize);
+    final warmup = Float32List(inputValues);
     warmup.fillRange(0, warmup.length, 114 / 255);
     inputTensor.data = warmup.buffer.asUint8List();
     final warmupWatch = Stopwatch()..start();
     engine.invoke();
     warmupMs = warmupWatch.elapsedMicroseconds / 1000;
     diagnosticLog(
-      'OFFLINE YOLO ready: CPU threads=${init.threads}, '
-      'explicit_xnnpack=${delegate != null}',
+      'OFFLINE YOLO ready: engine=$engineName threads=${init.threads} '
+      'pinned_cores=${pinnedCores.join(',')}',
     );
     diagnosticLog('OFFLINE YOLO shapes: $inputShape -> $outputShape');
   } catch (e, st) {
     try {
       interpreter?.close();
       delegate?.delete();
+      affinity?.close();
     } catch (_) {}
     replyPort.send({
       'type': 'init_error',
@@ -242,14 +305,29 @@ void _localYoloWorker(dynamic configuration) {
     'port': commands.sendPort,
     'interpreterInitMs': initWatch.elapsedMicroseconds / 1000,
     'warmupMs': warmupMs,
-    'xnnpackActive': delegate != null,
+    'xnnpackActive': delegate is XNNPackDelegate,
+    'engine': engineName,
+    'pinnedCores': pinnedCores,
+    'inputWidth': inputWidth,
+    'inputHeight': inputHeight,
   });
+  // Labels a measurement run; after ready, so preload timing is unchanged.
+  final loadedModel = modelBytes;
+  modelBytes = null;
+  if (appDiagnosticsEnabled) {
+    replyPort.send({
+      'type': 'model_info',
+      'bytes': loadedModel.length,
+      'sha256': sha256.convert(loadedModel).toString(),
+    });
+  }
 
   commands.listen((dynamic message) {
     if (message == 'dispose') {
       try {
         activeInterpreter.close();
         delegate?.delete();
+        affinity?.close();
       } catch (_) {}
       commands.close();
       replyPort.send({'type': 'disposed'});
@@ -258,6 +336,8 @@ void _localYoloWorker(dynamic configuration) {
     if (message is! _WorkerFrame) return;
 
     final total = Stopwatch()..start();
+    // This message may run on another VM thread than the previous one.
+    if (pinnedCores.isNotEmpty) affinity?.pinCurrentThread(pinnedCores);
     try {
       final materializeWatch = Stopwatch()..start();
       final nv21 = message.nv21.materialize().asUint8List();
@@ -271,6 +351,8 @@ void _localYoloWorker(dynamic configuration) {
         rotation: message.rotation,
         nhwc: nhwc,
         outputBuffer: inputBuffer,
+        inputWidth: inputWidth,
+        inputHeight: inputHeight,
       );
       prepWatch.stop();
 
@@ -329,8 +411,12 @@ class LocalYoloService {
   static const modelAssetPath = 'assets/models/yolo11n_rod.tflite';
 
   LocalYoloService({
-    this.threads = _kThreads,
-    this.useXnnpack = _kXnnpack,
+    this.threads = YoloBuildFlags.threads,
+    this.useXnnpack = YoloBuildFlags.xnnpack,
+    this.fp16 = YoloBuildFlags.fp16,
+    this.pinPerformanceCores = YoloBuildFlags.pinPerformanceCores,
+    this.gpu = YoloBuildFlags.gpu,
+    this.modelFile = YoloBuildFlags.modelFile,
     this.slowFrameThreshold = const Duration(seconds: 20),
     this.hungFrameThreshold = const Duration(seconds: 30),
     @visibleForTesting this.modelLoader,
@@ -339,10 +425,23 @@ class LocalYoloService {
     if (threads < 1 || threads > 8) {
       throw ArgumentError.value(threads, 'threads', 'Expected 1..8');
     }
+    if (!yoloGpuModes.contains(gpu)) {
+      throw ArgumentError.value(gpu, 'gpu', 'Expected fp32 or fp16');
+    }
   }
 
   final int threads;
   final bool useXnnpack;
+
+  /// Measurement flags, see [YoloBuildFlags]; off in production.
+  final bool fp16;
+  final bool pinPerformanceCores;
+  final String gpu;
+
+  /// A .tflite path on the device instead of [modelAssetPath]; empty for
+  /// the asset. A missing file fails initialization (no silent fallback,
+  /// so a run never measures another model than it names).
+  final String modelFile;
   final Duration slowFrameThreshold;
 
   /// A frame unanswered this long means a hung native invoke: without a
@@ -358,6 +457,18 @@ class LocalYoloService {
   double interpreterInitMs = 0;
   double warmupInferenceMs = 0;
   bool xnnpackActive = false;
+
+  /// Engine the worker actually built (`xnnpack`, `xnnpack-fp16`,
+  /// `gpu-fp16`, `cpu`, `cpu-fallback-from-...`), its pinned cores and
+  /// the model input size; set when ready.
+  String engine = '';
+  List<int> pinnedCores = const [];
+  int inputWidth = 0, inputHeight = 0;
+
+  /// Size and SHA-256 of the loaded model; reported after ready in
+  /// debug/profile builds (or with APP_DIAGNOSTICS_ENABLED).
+  int? modelBytes;
+  String? modelSha256;
   final Stopwatch _cadence = Stopwatch();
 
   Isolate? _isolate;
@@ -389,8 +500,7 @@ class LocalYoloService {
   Future<void> _start() async {
     final startupWatch = Stopwatch()..start();
     final loadWatch = Stopwatch()..start();
-    final modelData =
-        await (modelLoader?.call() ?? rootBundle.load(modelAssetPath));
+    final modelData = await (modelLoader?.call() ?? _loadModel());
     modelLoadMs = loadWatch.elapsedMicroseconds / 1000;
     diagnosticLog(
       'OFFLINE INIT model_load_ms=${modelLoadMs.toStringAsFixed(2)}',
@@ -431,6 +541,9 @@ class LocalYoloService {
           TransferableTypedData.fromList([modelBytes]),
           threads,
           useXnnpack,
+          fp16: fp16,
+          pinPerformanceCores: pinPerformanceCores,
+          gpu: gpu,
         ),
         onError: errors.sendPort,
         onExit: errors.sendPort,
@@ -444,6 +557,12 @@ class LocalYoloService {
       await _teardown(e);
       rethrow;
     }
+  }
+
+  Future<ByteData> _loadModel() async {
+    if (modelFile.isEmpty) return rootBundle.load(modelAssetPath);
+    final bytes = await File(modelFile).readAsBytes();
+    return ByteData.sublistView(bytes);
   }
 
   void _onWorkerMessage(dynamic message) {
@@ -461,8 +580,24 @@ class LocalYoloService {
           'warmup_inference_ms=${warmupInferenceMs.toStringAsFixed(2)} '
           'first_inference=true threads=$threads explicit_xnnpack=$xnnpackActive',
         );
+        engine = message['engine'] as String? ?? '';
+        pinnedCores = List<int>.from(message['pinnedCores'] as List? ?? []);
+        inputWidth = message['inputWidth'] as int? ?? 0;
+        inputHeight = message['inputHeight'] as int? ?? 0;
+        // One JSON line per run for tool/yolo_speed_summary.py.
+        diagnosticLog(
+          'OFFLINE YOLO CONFIG ${jsonEncode({'engine': engine, 'threads': threads, 'requested_fp16': fp16, 'requested_gpu': gpu, 'requested_pin': pinPerformanceCores, 'pinned_cores': pinnedCores, 'input_width': inputWidth, 'input_height': inputHeight, 'model_file': modelFile})}',
+        );
         final ready = _ready;
         if (ready != null && !ready.isCompleted) ready.complete();
+        break;
+
+      case 'model_info':
+        modelBytes = message['bytes'] as int?;
+        modelSha256 = message['sha256'] as String?;
+        diagnosticLog(
+          'OFFLINE YOLO MODEL ${jsonEncode({'bytes': modelBytes, 'sha256': modelSha256})}',
+        );
         break;
 
       case 'init_error':

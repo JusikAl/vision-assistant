@@ -65,6 +65,10 @@ class BetaDiagnostics extends ChangeNotifier {
     'vosk_after_speech_ms',
     'vosk_compute_ms',
     'tts_native_start_ms',
+    // Before each phrase: waiting for the wake recorder to close (release)
+    // or only muting it (mute); see WakeWordService.muteForSpeech.
+    'microphone_release_ms',
+    'microphone_mute_ms',
     'confirmation_to_tts_ms',
     'camera_to_tts_ms',
     'camera_to_yolo_ms',

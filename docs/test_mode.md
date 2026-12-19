@@ -135,7 +135,7 @@ id,t_wake_ms,t_cmd_end_ms,recognized_text,matched_command,source,t_request_sent_
   последнего слова команды, вычисленный по звуку (Vosk). `t_final_ms` — когда
   распознавание закончилось, `t_ack_start_ms` — начало служебной фразы
   («Запрашиваю подробное описание…»). Началом ответа она не считается.
-- `source`: `claude`, `qwen`, `ocr` (чтение текста без сети) или `none`.
+- `source`: `claude`, `qwen`, `ocr` (чтение текста, всегда на телефоне) или `none`.
 - `error`: `no_command` — позвали, команды нет; `wake_missed` — отмеченный
   пропуск; `wake_missed_mic_busy` — пропуск, когда приложение говорило или
   слушало команду.

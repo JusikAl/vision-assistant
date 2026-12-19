@@ -1,0 +1,734 @@
+{
+  "current_320_fp32": {
+    "images": 3511,
+    "model_sha256": "81e210968f0706d1fc1d78ab43ab4cc1e491a4a11eb7b691f3c1e7a4768f6386",
+    "invoke_ms_pc": 10.25,
+    "all_classes": {
+      "recall": 0.8559,
+      "precision": 0.7745,
+      "f2": 0.8383,
+      "fp_per_image": 0.3438,
+      "missed": 698,
+      "gt": 4844
+    },
+    "classes": {
+      "Bench": {
+        "threshold": 0.3,
+        "recall": 0.95,
+        "precision": 0.8444,
+        "f2": 0.9268,
+        "fp": 7,
+        "gt": 40
+      },
+      "Bicycle Rack": {
+        "threshold": 0.6,
+        "recall": 0.9211,
+        "precision": 0.9459,
+        "f2": 0.9259,
+        "fp": 2,
+        "gt": 38
+      },
+      "Bike": {
+        "threshold": 0.1,
+        "recall": 0.8842,
+        "precision": 0.9438,
+        "f2": 0.8955,
+        "fp": 5,
+        "gt": 95
+      },
+      "Bus": {
+        "threshold": 0.15,
+        "recall": 0.84,
+        "precision": 0.6848,
+        "f2": 0.8036,
+        "fp": 58,
+        "gt": 150
+      },
+      "Car": {
+        "threshold": 0.1,
+        "recall": 0.8375,
+        "precision": 0.7671,
+        "f2": 0.8224,
+        "fp": 255,
+        "gt": 1003
+      },
+      "Chair": {
+        "threshold": 0.2,
+        "recall": 0.8807,
+        "precision": 0.8807,
+        "f2": 0.8807,
+        "fp": 50,
+        "gt": 419
+      },
+      "Dog": {
+        "threshold": 0.3,
+        "recall": 0.9538,
+        "precision": 0.9118,
+        "f2": 0.9451,
+        "fp": 6,
+        "gt": 65
+      },
+      "Dustbin": {
+        "threshold": 0.1,
+        "recall": 0.8758,
+        "precision": 0.8428,
+        "f2": 0.869,
+        "fp": 25,
+        "gt": 153
+      },
+      "Electrical Box": {
+        "threshold": 0.7,
+        "recall": 1.0,
+        "precision": 0.9667,
+        "f2": 0.9932,
+        "fp": 1,
+        "gt": 29
+      },
+      "Electrical Pole": {
+        "threshold": 0.25,
+        "recall": 0.8471,
+        "precision": 0.878,
+        "f2": 0.8531,
+        "fp": 10,
+        "gt": 85
+      },
+      "Fire hydrant": {
+        "threshold": 0.55,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f2": 1.0,
+        "fp": 0,
+        "gt": 25
+      },
+      "Guard rail": {
+        "threshold": 0.15,
+        "recall": 0.8244,
+        "precision": 0.5745,
+        "f2": 0.7584,
+        "fp": 80,
+        "gt": 131
+      },
+      "Manhole": {
+        "threshold": 0.15,
+        "recall": 0.9437,
+        "precision": 0.9133,
+        "f2": 0.9375,
+        "fp": 43,
+        "gt": 480
+      },
+      "Motorcycle": {
+        "threshold": 0.1,
+        "recall": 0.8293,
+        "precision": 0.5714,
+        "f2": 0.7606,
+        "fp": 51,
+        "gt": 82
+      },
+      "Person": {
+        "threshold": 0.15,
+        "recall": 0.7754,
+        "precision": 0.7026,
+        "f2": 0.7597,
+        "fp": 339,
+        "gt": 1033
+      },
+      "Plant Pot": {
+        "threshold": 0.3,
+        "recall": 0.9459,
+        "precision": 0.8537,
+        "f2": 0.9259,
+        "fp": 6,
+        "gt": 37
+      },
+      "Stairs": {
+        "threshold": 0.1,
+        "recall": 0.8909,
+        "precision": 0.7607,
+        "f2": 0.8614,
+        "fp": 95,
+        "gt": 339
+      },
+      "Teraffic Barrel": {
+        "threshold": 0.25,
+        "recall": 0.9412,
+        "precision": 1.0,
+        "f2": 0.9524,
+        "fp": 0,
+        "gt": 17
+      },
+      "Traffic Cone": {
+        "threshold": 0.1,
+        "recall": 0.9766,
+        "precision": 0.8653,
+        "f2": 0.9521,
+        "fp": 26,
+        "gt": 171
+      },
+      "Tree": {
+        "threshold": 0.15,
+        "recall": 0.8498,
+        "precision": 0.664,
+        "f2": 0.8048,
+        "fp": 126,
+        "gt": 293
+      },
+      "Truck": {
+        "threshold": 0.15,
+        "recall": 0.8365,
+        "precision": 0.8581,
+        "f2": 0.8407,
+        "fp": 22,
+        "gt": 159
+      }
+    }
+  },
+  "320_int8": {
+    "images": 3511,
+    "model_sha256": "8e00802cb6c046cbd80361506f98bbf7f338ae36a5f34bf71c9c03f7d3b01846",
+    "invoke_ms_pc": 6.53,
+    "all_classes": {
+      "recall": 0.8235,
+      "precision": 0.8216,
+      "f2": 0.8231,
+      "fp_per_image": 0.2467,
+      "missed": 855,
+      "gt": 4844
+    },
+    "classes": {
+      "Bench": {
+        "threshold": 0.1,
+        "recall": 0.9,
+        "precision": 0.7059,
+        "f2": 0.8531,
+        "fp": 15,
+        "gt": 40
+      },
+      "Bicycle Rack": {
+        "threshold": 0.3,
+        "recall": 0.9737,
+        "precision": 0.9487,
+        "f2": 0.9686,
+        "fp": 2,
+        "gt": 38
+      },
+      "Bike": {
+        "threshold": 0.1,
+        "recall": 0.8947,
+        "precision": 0.9659,
+        "f2": 0.9081,
+        "fp": 3,
+        "gt": 95
+      },
+      "Bus": {
+        "threshold": 0.15,
+        "recall": 0.84,
+        "precision": 0.6961,
+        "f2": 0.8067,
+        "fp": 55,
+        "gt": 150
+      },
+      "Car": {
+        "threshold": 0.1,
+        "recall": 0.7777,
+        "precision": 0.8506,
+        "f2": 0.7912,
+        "fp": 137,
+        "gt": 1003
+      },
+      "Chair": {
+        "threshold": 0.1,
+        "recall": 0.8544,
+        "precision": 0.8326,
+        "f2": 0.85,
+        "fp": 72,
+        "gt": 419
+      },
+      "Dog": {
+        "threshold": 0.1,
+        "recall": 0.9077,
+        "precision": 0.9672,
+        "f2": 0.919,
+        "fp": 2,
+        "gt": 65
+      },
+      "Dustbin": {
+        "threshold": 0.15,
+        "recall": 0.8366,
+        "precision": 0.8828,
+        "f2": 0.8454,
+        "fp": 17,
+        "gt": 153
+      },
+      "Electrical Box": {
+        "threshold": 0.15,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f2": 1.0,
+        "fp": 0,
+        "gt": 29
+      },
+      "Electrical Pole": {
+        "threshold": 0.1,
+        "recall": 0.8235,
+        "precision": 0.9459,
+        "f2": 0.8454,
+        "fp": 4,
+        "gt": 85
+      },
+      "Fire hydrant": {
+        "threshold": 0.25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f2": 1.0,
+        "fp": 0,
+        "gt": 25
+      },
+      "Guard rail": {
+        "threshold": 0.1,
+        "recall": 0.687,
+        "precision": 0.7563,
+        "f2": 0.6998,
+        "fp": 29,
+        "gt": 131
+      },
+      "Manhole": {
+        "threshold": 0.15,
+        "recall": 0.9187,
+        "precision": 0.9284,
+        "f2": 0.9207,
+        "fp": 34,
+        "gt": 480
+      },
+      "Motorcycle": {
+        "threshold": 0.1,
+        "recall": 0.7805,
+        "precision": 0.7273,
+        "f2": 0.7692,
+        "fp": 24,
+        "gt": 82
+      },
+      "Person": {
+        "threshold": 0.1,
+        "recall": 0.7561,
+        "precision": 0.7049,
+        "f2": 0.7452,
+        "fp": 327,
+        "gt": 1033
+      },
+      "Plant Pot": {
+        "threshold": 0.1,
+        "recall": 0.9189,
+        "precision": 0.9444,
+        "f2": 0.9239,
+        "fp": 2,
+        "gt": 37
+      },
+      "Stairs": {
+        "threshold": 0.1,
+        "recall": 0.885,
+        "precision": 0.8982,
+        "f2": 0.8876,
+        "fp": 34,
+        "gt": 339
+      },
+      "Teraffic Barrel": {
+        "threshold": 0.25,
+        "recall": 0.9412,
+        "precision": 1.0,
+        "f2": 0.9524,
+        "fp": 0,
+        "gt": 17
+      },
+      "Traffic Cone": {
+        "threshold": 0.15,
+        "recall": 0.9474,
+        "precision": 0.9,
+        "f2": 0.9375,
+        "fp": 18,
+        "gt": 171
+      },
+      "Tree": {
+        "threshold": 0.1,
+        "recall": 0.8157,
+        "precision": 0.7785,
+        "f2": 0.808,
+        "fp": 68,
+        "gt": 293
+      },
+      "Truck": {
+        "threshold": 0.15,
+        "recall": 0.8113,
+        "precision": 0.8487,
+        "f2": 0.8185,
+        "fp": 23,
+        "gt": 159
+      }
+    }
+  },
+  "416_fp32": {
+    "images": 3511,
+    "model_sha256": "32a61a4f6fb30e359e9528c2bf57126a3f68318ec15093dd98a2dc00cda33680",
+    "invoke_ms_pc": 13.95,
+    "all_classes": {
+      "recall": 0.8619,
+      "precision": 0.824,
+      "f2": 0.854,
+      "fp_per_image": 0.2541,
+      "missed": 669,
+      "gt": 4844
+    },
+    "classes": {
+      "Bench": {
+        "threshold": 0.1,
+        "recall": 0.95,
+        "precision": 0.7037,
+        "f2": 0.8879,
+        "fp": 16,
+        "gt": 40
+      },
+      "Bicycle Rack": {
+        "threshold": 0.45,
+        "recall": 0.9737,
+        "precision": 1.0,
+        "f2": 0.9788,
+        "fp": 0,
+        "gt": 38
+      },
+      "Bike": {
+        "threshold": 0.1,
+        "recall": 0.9053,
+        "precision": 0.9451,
+        "f2": 0.913,
+        "fp": 5,
+        "gt": 95
+      },
+      "Bus": {
+        "threshold": 0.25,
+        "recall": 0.88,
+        "precision": 0.7674,
+        "f2": 0.8549,
+        "fp": 40,
+        "gt": 150
+      },
+      "Car": {
+        "threshold": 0.1,
+        "recall": 0.8395,
+        "precision": 0.8167,
+        "f2": 0.8348,
+        "fp": 189,
+        "gt": 1003
+      },
+      "Chair": {
+        "threshold": 0.2,
+        "recall": 0.8687,
+        "precision": 0.8922,
+        "f2": 0.8733,
+        "fp": 44,
+        "gt": 419
+      },
+      "Dog": {
+        "threshold": 0.1,
+        "recall": 0.9231,
+        "precision": 0.9677,
+        "f2": 0.9317,
+        "fp": 2,
+        "gt": 65
+      },
+      "Dustbin": {
+        "threshold": 0.3,
+        "recall": 0.8758,
+        "precision": 0.9116,
+        "f2": 0.8827,
+        "fp": 13,
+        "gt": 153
+      },
+      "Electrical Box": {
+        "threshold": 0.1,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f2": 1.0,
+        "fp": 0,
+        "gt": 29
+      },
+      "Electrical Pole": {
+        "threshold": 0.2,
+        "recall": 0.8941,
+        "precision": 0.9744,
+        "f2": 0.9091,
+        "fp": 2,
+        "gt": 85
+      },
+      "Fire hydrant": {
+        "threshold": 0.1,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f2": 1.0,
+        "fp": 0,
+        "gt": 25
+      },
+      "Guard rail": {
+        "threshold": 0.15,
+        "recall": 0.7863,
+        "precision": 0.7305,
+        "f2": 0.7744,
+        "fp": 38,
+        "gt": 131
+      },
+      "Manhole": {
+        "threshold": 0.1,
+        "recall": 0.9396,
+        "precision": 0.8966,
+        "f2": 0.9307,
+        "fp": 52,
+        "gt": 480
+      },
+      "Motorcycle": {
+        "threshold": 0.1,
+        "recall": 0.8049,
+        "precision": 0.75,
+        "f2": 0.7933,
+        "fp": 22,
+        "gt": 82
+      },
+      "Person": {
+        "threshold": 0.15,
+        "recall": 0.8035,
+        "precision": 0.723,
+        "f2": 0.786,
+        "fp": 318,
+        "gt": 1033
+      },
+      "Plant Pot": {
+        "threshold": 0.1,
+        "recall": 1.0,
+        "precision": 0.9737,
+        "f2": 0.9946,
+        "fp": 1,
+        "gt": 37
+      },
+      "Stairs": {
+        "threshold": 0.15,
+        "recall": 0.9263,
+        "precision": 0.8895,
+        "f2": 0.9187,
+        "fp": 39,
+        "gt": 339
+      },
+      "Teraffic Barrel": {
+        "threshold": 0.45,
+        "recall": 0.9412,
+        "precision": 1.0,
+        "f2": 0.9524,
+        "fp": 0,
+        "gt": 17
+      },
+      "Traffic Cone": {
+        "threshold": 0.15,
+        "recall": 0.9766,
+        "precision": 0.893,
+        "f2": 0.9587,
+        "fp": 20,
+        "gt": 171
+      },
+      "Tree": {
+        "threshold": 0.15,
+        "recall": 0.802,
+        "precision": 0.786,
+        "f2": 0.7988,
+        "fp": 64,
+        "gt": 293
+      },
+      "Truck": {
+        "threshold": 0.1,
+        "recall": 0.8365,
+        "precision": 0.8313,
+        "f2": 0.8354,
+        "fp": 27,
+        "gt": 159
+      }
+    }
+  },
+  "416_int8": {
+    "images": 3511,
+    "model_sha256": "8c2911fb7b68f92c7f66c42b24d2ae9f99a038199deba1106cc23d845cb7f41c",
+    "invoke_ms_pc": 10.79,
+    "all_classes": {
+      "recall": 0.8598,
+      "precision": 0.8179,
+      "f2": 0.8511,
+      "fp_per_image": 0.264,
+      "missed": 679,
+      "gt": 4844
+    },
+    "classes": {
+      "Bench": {
+        "threshold": 0.1,
+        "recall": 0.95,
+        "precision": 0.7755,
+        "f2": 0.9091,
+        "fp": 11,
+        "gt": 40
+      },
+      "Bicycle Rack": {
+        "threshold": 0.4,
+        "recall": 0.9737,
+        "precision": 1.0,
+        "f2": 0.9788,
+        "fp": 0,
+        "gt": 38
+      },
+      "Bike": {
+        "threshold": 0.1,
+        "recall": 0.9053,
+        "precision": 0.9451,
+        "f2": 0.913,
+        "fp": 5,
+        "gt": 95
+      },
+      "Bus": {
+        "threshold": 0.25,
+        "recall": 0.88,
+        "precision": 0.7811,
+        "f2": 0.8583,
+        "fp": 37,
+        "gt": 150
+      },
+      "Car": {
+        "threshold": 0.1,
+        "recall": 0.8385,
+        "precision": 0.7809,
+        "f2": 0.8263,
+        "fp": 236,
+        "gt": 1003
+      },
+      "Chair": {
+        "threshold": 0.1,
+        "recall": 0.8902,
+        "precision": 0.8382,
+        "f2": 0.8793,
+        "fp": 72,
+        "gt": 419
+      },
+      "Dog": {
+        "threshold": 0.1,
+        "recall": 0.9385,
+        "precision": 0.9683,
+        "f2": 0.9443,
+        "fp": 2,
+        "gt": 65
+      },
+      "Dustbin": {
+        "threshold": 0.25,
+        "recall": 0.8758,
+        "precision": 0.8874,
+        "f2": 0.8781,
+        "fp": 17,
+        "gt": 153
+      },
+      "Electrical Box": {
+        "threshold": 0.15,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f2": 1.0,
+        "fp": 0,
+        "gt": 29
+      },
+      "Electrical Pole": {
+        "threshold": 0.1,
+        "recall": 0.9059,
+        "precision": 0.8556,
+        "f2": 0.8953,
+        "fp": 13,
+        "gt": 85
+      },
+      "Fire hydrant": {
+        "threshold": 0.1,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f2": 1.0,
+        "fp": 0,
+        "gt": 25
+      },
+      "Guard rail": {
+        "threshold": 0.1,
+        "recall": 0.7863,
+        "precision": 0.6645,
+        "f2": 0.7585,
+        "fp": 52,
+        "gt": 131
+      },
+      "Manhole": {
+        "threshold": 0.1,
+        "recall": 0.9417,
+        "precision": 0.8933,
+        "f2": 0.9316,
+        "fp": 54,
+        "gt": 480
+      },
+      "Motorcycle": {
+        "threshold": 0.1,
+        "recall": 0.8171,
+        "precision": 0.6837,
+        "f2": 0.7864,
+        "fp": 31,
+        "gt": 82
+      },
+      "Person": {
+        "threshold": 0.15,
+        "recall": 0.7764,
+        "precision": 0.7719,
+        "f2": 0.7755,
+        "fp": 237,
+        "gt": 1033
+      },
+      "Plant Pot": {
+        "threshold": 0.15,
+        "recall": 0.973,
+        "precision": 0.9474,
+        "f2": 0.9677,
+        "fp": 2,
+        "gt": 37
+      },
+      "Stairs": {
+        "threshold": 0.1,
+        "recall": 0.9351,
+        "precision": 0.8638,
+        "f2": 0.9199,
+        "fp": 50,
+        "gt": 339
+      },
+      "Teraffic Barrel": {
+        "threshold": 0.3,
+        "recall": 0.9412,
+        "precision": 1.0,
+        "f2": 0.9524,
+        "fp": 0,
+        "gt": 17
+      },
+      "Traffic Cone": {
+        "threshold": 0.15,
+        "recall": 0.9708,
+        "precision": 0.9121,
+        "f2": 0.9584,
+        "fp": 16,
+        "gt": 171
+      },
+      "Tree": {
+        "threshold": 0.15,
+        "recall": 0.8123,
+        "precision": 0.7987,
+        "f2": 0.8095,
+        "fp": 60,
+        "gt": 293
+      },
+      "Truck": {
+        "threshold": 0.1,
+        "recall": 0.8491,
+        "precision": 0.8084,
+        "f2": 0.8406,
+        "fp": 32,
+        "gt": 159
+      }
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "threads": 4,
+  "runs_per_model": 600,
+  "models": {
+    "rod_e416.tflite": {
+      "input_shape": [
+        1,
+        3,
+        416,
+        416
+      ],
+      "invoke_ms_p50": 12.53,
+      "invoke_ms_p90": 13.43
+    },
+    "rod_r416x256.tflite": {
+      "input_shape": [
+        1,
+        3,
+        416,
+        256
+      ],
+      "invoke_ms_p50": 9.27,
+      "invoke_ms_p90": 10.15
+    },
+    "rod_e416q.tflite": {
+      "input_shape": [
+        1,
+        3,
+        416,
+        416
+      ],
+      "invoke_ms_p50": 9.32,
+      "invoke_ms_p90": 10.06
+    },
+    "rod_r416x256q.tflite": {
+      "input_shape": [
+        1,
+        3,
+        416,
+        256
+      ],
+      "invoke_ms_p50": 5.66,
+      "invoke_ms_p90": 6.32
+    },
+    "rod_r416x256qp.tflite": {
+      "input_shape": [
+        1,
+        3,
+        416,
+        256
+      ],
+      "invoke_ms_p50": 5.74,
+      "invoke_ms_p90": 6.47
+    },
+    "rod_r416x288.tflite": {
+      "input_shape": [
+        1,
+        3,
+        416,
+        288
+      ],
+      "invoke_ms_p50": 9.64,
+      "invoke_ms_p90": 10.45
+    },
+    "rod_r416x288q.tflite": {
+      "input_shape": [
+        1,
+        3,
+        416,
+        288
+      ],
+      "invoke_ms_p50": 6.29,
+      "invoke_ms_p90": 6.93
+    }
+  }
+}

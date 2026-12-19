@@ -7,10 +7,11 @@ import 'frame_encoder.dart';
 import 'jpeg_crop.dart';
 import 'vlm_service.dart';
 
-/// Hands one fresh camera frame to a scene description request without
-/// blocking the detection pipeline: the request waits for the next frame
-/// (or takes one younger than 250 ms), encodes it as JPEG and, for «какой
-/// автобус», crops it to the bus that YOLO found.
+/// Hands one fresh camera frame to a scene description or to the text reader
+/// (each has its own grabber) without blocking the detection pipeline: the
+/// request waits for the next frame (or takes one younger than 250 ms),
+/// encodes it as JPEG and, for «какой автобус», crops it to the bus that YOLO
+/// found.
 class VlmFrameGrabber {
   VlmFrameGrabber({
     required this.encoder,
@@ -21,11 +22,12 @@ class VlmFrameGrabber {
     required this.busBox,
     this.objects,
     this.evidence,
+    this.timeout = const Duration(seconds: 2),
   });
 
   final FrameEncoder encoder;
 
-  /// Alive, detecting and the camera is streaming.
+  /// Alive and the camera is streaming (for a description: detecting too).
   final bool Function() canCapture;
   final bool Function() running;
   final int Function() sensorOrientation;
@@ -41,9 +43,15 @@ class VlmFrameGrabber {
   /// description is checked against them.
   final Set<String>? Function()? evidence;
 
+  /// Longest wait for a frame and its JPEG.
+  final Duration timeout;
+
   static const _maxAge = Duration(milliseconds: 250);
 
   Completer<VlmFrame>? _request;
+
+  /// A request waits for a camera frame.
+  bool get wantsFrame => _request != null;
   CameraImage? _latest;
   DateTime? _latestAt, _requestedAt;
   int _epoch = 0;
@@ -64,7 +72,7 @@ class VlmFrameGrabber {
       _offer(latest, capturedAt: captured);
     }
     try {
-      return await request.future.timeout(const Duration(seconds: 2));
+      return await request.future.timeout(timeout);
     } finally {
       if (identical(_request, request)) _request = null;
     }
@@ -84,7 +92,7 @@ class VlmFrameGrabber {
     final pending = _request;
     _request = null;
     if (pending != null && !pending.isCompleted) {
-      pending.completeError(StateError('VLM cancelled'));
+      pending.completeError(StateError('Capture cancelled'));
     }
   }
 

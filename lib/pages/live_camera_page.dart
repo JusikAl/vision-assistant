@@ -7,12 +7,14 @@ import '../core/detection.dart';
 import '../services/beta_diagnostics.dart';
 import '../services/live_detection_controller.dart';
 import '../services/safety_tts_service.dart';
+import '../services/text_reader.dart';
 import '../services/vlm_service.dart';
 import '../services/vosk_service.dart';
 import '../services/wake_word_service.dart';
 import '../widgets/cloud_settings_dialog.dart';
 import '../widgets/lan_settings_dialog.dart';
 import '../widgets/live_detection_painter.dart';
+import '../widgets/speech_speed_tile.dart';
 import '../widgets/test_panel.dart';
 import 'beta_diagnostics_page.dart';
 
@@ -382,8 +384,11 @@ class LiveCameraPageState extends State<LiveCameraPage>
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Голосовые предупреждения'),
-                        subtitle: const Text(
-                          'Предупреждать об обнаруженных объектах',
+                        subtitle: Text(
+                          c.voiceEnabled
+                              ? 'Предупреждать об обнаруженных объектах'
+                              : 'Выключены. После перезапуска приложения '
+                                    'включатся снова',
                         ),
                         secondary: const Icon(Icons.record_voice_over),
                         value: c.voiceEnabled,
@@ -414,6 +419,11 @@ class LiveCameraPageState extends State<LiveCameraPage>
                         secondary: const Icon(Icons.vibration),
                         value: c.hapticsEnabled,
                         onChanged: c.setHapticsEnabled,
+                      ),
+
+                      SpeechSpeedTile(
+                        value: c.speechSpeed,
+                        onChanged: c.setSpeechSpeed,
                       ),
 
                       _DeveloperSettings(controller: c),
@@ -507,9 +517,9 @@ class LiveCameraPageState extends State<LiveCameraPage>
                                   'Распознавание недоступно. Можно повторить',
                                 _ =>
                                   c.wakeEnabled
-                                      ? 'Голосовые команды: начать, закончить, что впереди, опиши окружение'
+                                      ? 'Голосовые команды: начать, закончить, что впереди, прочитай, какой автобус, опиши окружение'
                                       : c.voiceActionsAccepted
-                                      ? 'Нажмите микрофон: начать, закончить, что впереди, опиши окружение'
+                                      ? 'Нажмите микрофон: начать, закончить, что впереди, прочитай, какой автобус, опиши окружение'
                                       : 'Голос в режиме проверки. Для управления используйте кнопки.',
                               },
                         textAlign: TextAlign.center,
@@ -571,6 +581,17 @@ class LiveCameraPageState extends State<LiveCameraPage>
                           ),
                         ),
 
+                      if (c.reader.statusText.isNotEmpty)
+                        Semantics(
+                          liveRegion:
+                              c.reader.state == ReadingState.capturing ||
+                              c.reader.state == ReadingState.reading,
+                          child: Text(
+                            c.reader.statusText,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+
                       if (c.processingVoiceCommand)
                         TextButton(
                           onPressed: c.cancelVoiceCommand,
@@ -613,16 +634,42 @@ class LiveCameraPageState extends State<LiveCameraPage>
                           : 'Описать окружение',
                     ),
                   ),
-                  if (!c.vlm.isBusy)
-                    OutlinedButton.icon(
-                      onPressed: () => c.readText(),
-                      icon: const Icon(Icons.text_fields),
-                      label: const Text('Прочитать текст'),
-                    ),
+                  // Always there: reading needs neither the connection nor the
+                  // description to finish, and a new press starts it again.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: c.cameraReady ? c.readText : null,
+                          icon: const Icon(Icons.text_fields),
+                          label: const Text(
+                            'Прочитать текст',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: c.cameraReady ? c.whichBus : null,
+                          icon: const Icon(Icons.directions_bus),
+                          label: const Text(
+                            'Какой автобус',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   if (c.vlm.isBusy)
                     TextButton(
                       onPressed: c.cancelEnvironmentDescription,
                       child: const Text('Отменить описание'),
+                    ),
+                  if (c.reader.isBusy)
+                    TextButton(
+                      onPressed: c.cancelReading,
+                      child: const Text('Отменить чтение'),
                     ),
                   const SizedBox(height: 4),
                   SizedBox(
