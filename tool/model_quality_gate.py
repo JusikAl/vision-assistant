@@ -894,6 +894,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Dataset not found: {args.dataset / args.split}. Download it with kagglehub or pass --dataset.",
               file=sys.stderr)
         return 2
+    if args.tables:  # refused before the model is loaded
+        out_json, out_md = args.tables.with_suffix(".json"), args.tables.with_suffix(".md")
+        if args.split == "test" and out_json.exists() and not args.rerun_test:
+            print(f"{out_json} exists: the test split is evaluated once. Pass --rerun-test only if the "
+                  "thresholds and the cleaned list have not changed since.", file=sys.stderr)
+            return 2
     if not args.portrait:
         interpreter_for(args.model, 1)
         if INPUT_WIDTH != INPUT_HEIGHT:
@@ -905,11 +911,6 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             print("warning: " + message, file=sys.stderr)
     if args.tables:
-        out_json, out_md = args.tables.with_suffix(".json"), args.tables.with_suffix(".md")
-        if args.split == "test" and out_json.exists() and not args.rerun_test:
-            print(f"{out_json} exists: the test split is evaluated once. Pass --rerun-test only if the "
-                  "thresholds and the cleaned list have not changed since.", file=sys.stderr)
-            return 2
         if args.split == "test" and not args.image_list:
             print("warning: the test split without --image-list tool/quality/test_clean.txt includes "
                   "near-duplicates of train/valid images", file=sys.stderr)
