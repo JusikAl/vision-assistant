@@ -56,6 +56,12 @@ with zipfile.ZipFile(args.apk) as apk:
     assert hashlib.sha256(yolo).digest() == hashlib.sha256(Path('assets/models/yolo11n_rod.tflite').read_bytes()).digest()
     assert external_buffers(yolo) == 0, 'Android cannot run this model: see tool/inline_tflite_weights.py'
     hashes['yolo11n_rod.tflite'] = hashlib.sha256(yolo).hexdigest()
+    # The GPU engine's model and its known answer (tool/gpu_check_asset.py).
+    for name in ('yolo11n_rod_float.tflite', 'yolo11n_rod_float_check.bin'):
+        data = apk.read(assets_root + name)
+        assert data == Path('assets/models/' + name).read_bytes(), name
+        assert not name.endswith('.tflite') or external_buffers(data) == 0, name
+        hashes[name] = hashlib.sha256(data).hexdigest()
     manifest = json.loads(apk.read('assets/vosk-model-small-ru-0.22/manifest.json'))
     for name, expected in manifest['files'].items():
         assert hashlib.sha256(apk.read('assets/vosk-model-small-ru-0.22/' + name)).hexdigest() == expected, name

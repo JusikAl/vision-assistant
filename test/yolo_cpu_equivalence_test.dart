@@ -56,6 +56,22 @@ Float32List transpose(Float32List channelsFirst) {
   return out;
 }
 
+/// What the camera plugin returns for [sampling] (ImageProxyUtils.java has its
+/// own test that it reads the same pixels).
+Uint8List samplesOf(
+  Uint8List nv21,
+  int height,
+  int stride,
+  YoloSampling sampling,
+) => Uint8List.fromList([
+  for (final y in sampling.rows)
+    for (final x in sampling.columns) nv21[y * stride + x],
+  for (final y in sampling.rows)
+    for (final x in sampling.columns)
+      for (final vu in [0, 1])
+        nv21[stride * height + (y >> 1) * stride + (x & ~1) + vu],
+]);
+
 void main() {
   test('NV21 preprocessing is bit-identical for all rotations and layouts', () {
     final rng = math.Random(11);
@@ -96,6 +112,72 @@ void main() {
         }
       }
     }
+  });
+
+  test('the detector\'s own pixels give the same tensor as the frame', () {
+    final rng = math.Random(23);
+    for (final (w, h, stride) in [
+      (1280, 720, 1280),
+      (1280, 720, 1344),
+      (640, 480, 640),
+      (720, 1280, 720),
+    ]) {
+      final nv21 = randomNv21(rng, w, h, stride);
+      for (final rotation in [0, 90, 180, 270]) {
+        for (final (inW, inH, nhwc) in [(288, 416, true), (320, 320, false)]) {
+          final sampling = YoloSampling(
+            width: w,
+            height: h,
+            rotation: rotation,
+            inputWidth: inW,
+            inputHeight: inH,
+          );
+          final a = prepareYoloInputFromNv21(
+            nv21: nv21,
+            width: w,
+            height: h,
+            rowStride: stride,
+            rotation: rotation,
+            nhwc: nhwc,
+            inputWidth: inW,
+            inputHeight: inH,
+          );
+          final b = prepareYoloInputFromSamples(
+            samples: samplesOf(nv21, h, stride, sampling),
+            sampling: sampling,
+            nhwc: nhwc,
+          );
+          final reason = '$w x $h r$rotation input $inW x $inH';
+          expect(b.bytes, orderedEquals(a.bytes), reason: reason);
+          expect(
+            [b.scale, b.padLeft, b.padTop, b.sourceWidth, b.sourceHeight],
+            [a.scale, a.padLeft, a.padTop, a.sourceWidth, a.sourceHeight],
+            reason: reason,
+          );
+        }
+      }
+    }
+  });
+
+  test('a camera frame shrinks to a fifth, and wrong sizes are refused', () {
+    final sampling = YoloSampling(
+      width: 1280,
+      height: 720,
+      rotation: 90,
+      inputWidth: 288,
+      inputHeight: 416,
+    );
+    expect([sampling.rows.length, sampling.columns.length], [234, 416]);
+    expect(sampling.sampledBytes, 292032); // of 1382400
+    expect(sampling.matches(1280, 720, 90, 288, 416), isTrue);
+    expect(sampling.matches(1280, 720, 0, 288, 416), isFalse);
+    expect(
+      () => prepareYoloInputFromSamples(
+        samples: Uint8List(1382400),
+        sampling: sampling,
+      ),
+      throwsFormatException,
+    );
   });
 
   test('reused output buffer gives the same tensor as a fresh one', () {

@@ -154,6 +154,7 @@ class TextReader {
         'ocr_ms': ocrWatch.elapsedMicroseconds / 1000,
         'ocr_lines': lines.length,
         'roll': tilt,
+        'frame_acquisition_ms': frame.acquisitionMs,
         'capture_preprocessing_ms': frame.preprocessingMs,
         'jpeg_bytes': frame.jpeg.length,
         'full_response_ms': watch.elapsedMicroseconds / 1000,

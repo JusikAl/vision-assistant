@@ -1,0 +1,244 @@
+diff --git b/lib/services/camera_setup.dart b/lib/services/camera_setup.dart
+new file mode 100644
+index 0000000..ca63688
+--- /dev/null
++++ b/lib/services/camera_setup.dart
+@@ -0,0 +1,87 @@
++import 'package:camera/camera.dart' show CameraController;
++import 'package:camera_android_camerax/camera_android_camerax.dart';
++
++/// Which camera streams the app opens next to the frames of the detector.
++///
++/// The detector's frames never change here (1280x720). The picture on the
++/// screen is only for a sighted helper, and the app takes no photos.
++class CameraSetup {
++  const CameraSetup._(
++    this.name, {
++    this.previewWidth = 0,
++    this.previewHeight = 0,
++    this.frameWidth = 0,
++    this.frameHeight = 0,
++    this.photo = false,
++    this.preview = true,
++  });
++
++  final String name;
++
++  /// Size of the picture on the screen; 0 for the size of the camera preset.
++  final int previewWidth, previewHeight;
++
++  /// Size of the detector's frames; 0 for the size of the camera preset.
++  final int frameWidth, frameHeight;
++
++  /// The photo stream is open all the time.
++  final bool photo;
++
++  /// False: no picture at all. Only to measure what the picture costs.
++  final bool preview;
++
++  static const all = [
++    CameraSetup._('full', photo: true),
++    CameraSetup._('no-photo'),
++    CameraSetup._('small', previewWidth: 640, previewHeight: 360),
++    CameraSetup._('no-preview', preview: false),
++    CameraSetup._(
++      'half-frames',
++      frameWidth: 640,
++      frameHeight: 360,
++      photo: true,
++    ),
++    CameraSetup._(
++      'half-all',
++      previewWidth: 640,
++      previewHeight: 360,
++      frameWidth: 640,
++      frameHeight: 360,
++    ),
++  ];
++
++  static CameraSetup named(String name) => all.firstWhere(
++    (setup) => setup.name == name,
++    orElse: () => throw ArgumentError.value(name, 'CAMERA_SETUP'),
++  );
++
++  /// One name in an ordinary build. Several, separated by commas, only for a
++  /// measurement: every start of detection then opens the camera with the next
++  /// one, and the session log names it.
++  static const _spec = String.fromEnvironment(
++    'CAMERA_SETUP',
++    defaultValue: 'full',
++  );
++  static final List<CameraSetup> chosen = [
++    for (final name in _spec.split(',')) named(name.trim()),
++  ];
++  static bool get takesTurns => chosen.length > 1;
++  static int _turn = 0;
++
++  /// The setup for the camera that is opened now.
++  static CameraSetup next() => chosen[_turn++ % chosen.length];
++
++  /// Call before the camera is created.
++  void apply() {
++    AndroidCameraCameraX.previewWidth = previewWidth;
++    AndroidCameraCameraX.previewHeight = previewHeight;
++    AndroidCameraCameraX.analysisWidth = frameWidth;
++    AndroidCameraCameraX.analysisHeight = frameHeight;
++    AndroidCameraCameraX.photoStreamFromStart = photo;
++  }
++
++  /// Call after the camera is initialized.
++  Future<void> finish(CameraController camera) async {
++    if (!preview) await camera.pausePreview();
++  }
++}
+diff --git a/lib/services/live_detection_controller.dart b/lib/services/live_detection_controller.dart
+index 40570dc..cc4efa9 100644
+--- a/lib/services/live_detection_controller.dart
++++ b/lib/services/live_detection_controller.dart
+@@ -22,6 +22,7 @@ import '../core/safety_config.dart';
+ import 'adaptive_yolo_service.dart';
+ import 'beta_diagnostics.dart';
+ import 'camera_frame_rate.dart';
++import 'camera_setup.dart';
+ import 'geo_context/geo_experiment_log.dart';
+ import 'geo_context/geo_zone_service.dart';
+ import 'navigation/location_source.dart';
+@@ -97,6 +98,7 @@ class LiveDetectionController extends ChangeNotifier {
+       _screenAwake.set(!_disposed && (running || _navigation.guiding));
+ 
+   CameraController? cameraController;
++  CameraSetup? _cameraSetup;
+   Future<void>? _cameraInitialization;
+ 
+   WebSocketChannel? socket;
+@@ -452,6 +454,11 @@ class LiveDetectionController extends ChangeNotifier {
+             'speech_rate': _safetyTts.speechRate,
+             if (_localYolo case final AdaptiveYoloService yolo)
+               'engines': yolo.state,
++            if (cameraController?.value.previewSize case final size?)
++              'camera': {
++                'setup': _cameraSetup?.name,
++                'preview': [size.width.round(), size.height.round()],
++              },
+           },
+         );
+         diagnosticLog('GEO LOG ${log.file.path}');
+@@ -1214,6 +1221,7 @@ class LiveDetectionController extends ChangeNotifier {
+         orElse: () => cameras.first,
+       );
+ 
++      final setup = _cameraSetup = CameraSetup.next()..apply();
+       final camera = CameraController(
+         selected,
+         ResolutionPreset.high,
+@@ -1225,6 +1233,7 @@ class LiveDetectionController extends ChangeNotifier {
+       await camera.initialize();
+ 
+       await camera.lockCaptureOrientation(DeviceOrientation.portraitUp);
++      await setup.finish(camera);
+ 
+       if (!_alive) {
+         await camera.dispose();
+@@ -1250,6 +1259,11 @@ class LiveDetectionController extends ChangeNotifier {
+ 
+   Future<void> startDetection() async {
+     if (running || stopping || starting || !_alive) return;
++    if (CameraSetup.takesTurns) {
++      final camera = cameraController;
++      _update(() => cameraController = null);
++      await camera?.dispose();
++    }
+     if (cameraController?.value.isInitialized != true) await initializeCamera();
+     if (!_alive) return;
+     final camera = cameraController;
+diff --git a/third_party/camera_android_camerax/lib/src/android_camera_camerax.dart b/third_party/camera_android_camerax/lib/src/android_camera_camerax.dart
+index 81a1594..286aeb0 100644
+--- a/third_party/camera_android_camerax/lib/src/android_camera_camerax.dart
++++ b/third_party/camera_android_camerax/lib/src/android_camera_camerax.dart
+@@ -26,6 +26,14 @@ class AndroidCameraCameraX extends CameraPlatform {
+   /// Analysis override only; Preview/ImageCapture retain their configured preset.
+   static int analysisWidth = 0, analysisHeight = 0;
+ 
++  /// Preview override only: what the screen shows may be smaller than the
++  /// frames of the image stream. 0 keeps the configured preset.
++  static int previewWidth = 0, previewHeight = 0;
++
++  /// False: [imageCapture] is not opened with the camera; the first
++  /// [takePicture] opens it.
++  static bool photoStreamFromStart = true;
++
+   /// Constructs an [AndroidCameraCameraX].
+   AndroidCameraCameraX();
+ 
+@@ -433,7 +441,9 @@ class AndroidCameraCameraX extends CameraPlatform {
+ 
+     // Configure Preview instance.
+     preview = Preview(
+-      resolutionSelector: _presetResolutionSelector,
++      resolutionSelector:
++          _wideSelector(previewWidth, previewHeight) ??
++          _presetResolutionSelector,
+       targetFpsRange: _targetFpsRange,
+     );
+     _flutterSurfaceTextureId = await preview!.setSurfaceProvider(
+@@ -503,22 +513,9 @@ class AndroidCameraCameraX extends CameraPlatform {
+     _imageAnalysisOutputImageFormat =
+         _imageAnalysisOutputFormatFromImageFormatGroup(imageFormatGroup);
+     imageAnalysis = ImageAnalysis(
+-      resolutionSelector: analysisWidth > 0 && analysisHeight > 0
+-          ? ResolutionSelector(
+-              resolutionStrategy: ResolutionStrategy(
+-                boundSize: CameraSize(
+-                  width: analysisWidth,
+-                  height: analysisHeight,
+-                ),
+-                fallbackRule:
+-                    ResolutionStrategyFallbackRule.closestLowerThenHigher,
+-              ),
+-              aspectRatioStrategy: AspectRatioStrategy(
+-                preferredAspectRatio: AspectRatio.ratio16To9,
+-                fallbackRule: AspectRatioStrategyFallbackRule.auto,
+-              ),
+-            )
+-          : _presetResolutionSelector,
++      resolutionSelector:
++          _wideSelector(analysisWidth, analysisHeight) ??
++          _presetResolutionSelector,
+       targetFpsRange: _targetFpsRange,
+       outputImageFormat: _imageAnalysisOutputImageFormat,
+     );
+@@ -528,7 +525,11 @@ class AndroidCameraCameraX extends CameraPlatform {
+     // instead of here.
+     camera = await processCameraProvider!.bindToLifecycle(
+       cameraSelector!,
+-      <UseCase>[preview!, imageCapture!, imageAnalysis!],
++      <UseCase>[
++        preview!,
++        if (photoStreamFromStart) imageCapture!,
++        imageAnalysis!,
++      ],
+     );
+     await _updateCameraInfoAndLiveCameraState(_flutterSurfaceTextureId);
+     previewInitiallyBound = true;
+@@ -1625,6 +1626,21 @@ class AndroidCameraCameraX extends CameraPlatform {
+     }
+   }
+ 
++  /// Selector for a size the app asks for itself; null for 0.
++  static ResolutionSelector? _wideSelector(int width, int height) =>
++      width <= 0 || height <= 0
++      ? null
++      : ResolutionSelector(
++          resolutionStrategy: ResolutionStrategy(
++            boundSize: CameraSize(width: width, height: height),
++            fallbackRule: ResolutionStrategyFallbackRule.closestLowerThenHigher,
++          ),
++          aspectRatioStrategy: AspectRatioStrategy(
++            preferredAspectRatio: AspectRatio.ratio16To9,
++            fallbackRule: AspectRatioStrategyFallbackRule.auto,
++          ),
++        );
++
+   /// Returns the [ResolutionSelector] that maps to the specified resolution
+   /// preset for camera [UseCase]s.
+   ///

@@ -2,4 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+export 'src/analysis_frame_processor.dart'
+    show FrameSampling, sampledFrameFormat;
 export 'src/android_camera_camerax.dart';

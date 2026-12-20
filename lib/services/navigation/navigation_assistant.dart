@@ -30,6 +30,8 @@ class NavigationAssistant implements NavigationActions {
     CompassSource? compass,
     Future<double?> Function(LatLng where)? declination,
     this.onGuidingChanged,
+    this.voiceBusy,
+    this.busyRetryDelay = const Duration(seconds: 1),
     this.rerouteInterval = const Duration(seconds: 30),
     this.gpsRetryDelay = const Duration(seconds: 5),
     DateTime Function()? clock,
@@ -54,6 +56,13 @@ class NavigationAssistant implements NavigationActions {
 
   /// Called when guidance starts or ends (the screen stays on meanwhile).
   final void Function(bool guiding)? onGuidingChanged;
+
+  /// True while another reply sounds or waits. A phrase that waits more than
+  /// a few seconds is dropped, and the first answer is a long one, so a turn
+  /// is not announced over it: the route is looked at again a moment later,
+  /// from where the user is by then.
+  final bool Function()? voiceBusy;
+  final Duration busyRetryDelay;
   final Duration rerouteInterval;
 
   /// A GPS stream that ended is opened again after this delay.
@@ -72,6 +81,7 @@ class NavigationAssistant implements NavigationActions {
   bool _gpsLost = false;
   Timer? _gpsRetry;
   Timer? _deferredReroute;
+  Timer? _busyRetry;
   bool _wasGuiding = false;
 
   bool get guiding => _guide != null && !_guide!.finished;
@@ -146,7 +156,7 @@ class NavigationAssistant implements NavigationActions {
     _notifyGuiding();
     final notice = _safetyNoticeGiven
         ? ''
-        : ' Маршрут — только подсказка. Ориентируйтесь тростью и будьте внимательны на переходах.';
+        : ' Маршрут — только подсказка, он называет не все дороги. Ориентируйтесь тростью и будьте внимательны на переходах.';
     _safetyNoticeGiven = true;
     final start = _startDirection(fix, route, target.location);
     return '${_guide!.introduction}$start$notice';
@@ -271,6 +281,13 @@ class NavigationAssistant implements NavigationActions {
     if (guide == null) return;
     final located = fix.withCompass(_trueHeading(_compass.heading));
     _lastFix = located;
+    _busyRetry?.cancel();
+    _busyRetry = null;
+    if (voiceBusy?.call() ?? false) {
+      // The GPS may send nothing new while the user stands and listens.
+      _busyRetry = Timer(busyRetryDelay, () => unawaited(_onFix(fix)));
+      return;
+    }
     final update = guide.onFix(located);
     switch (update.event) {
       case GuideEvent.none:
@@ -337,6 +354,8 @@ class NavigationAssistant implements NavigationActions {
     _gpsRetry = null;
     _deferredReroute?.cancel();
     _deferredReroute = null;
+    _busyRetry?.cancel();
+    _busyRetry = null;
     _gpsLost = false;
     final subscription = _subscription;
     _subscription = null;

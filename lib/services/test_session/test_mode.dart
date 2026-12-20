@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:camera/camera.dart' show CameraImage;
+import 'package:camera/camera.dart' show CameraImage, ImageFormatGroup;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -207,6 +207,17 @@ class TestMode extends ChangeNotifier {
   }
 
   bool _savingJpeg = false;
+  int _lastJpegSeq = 0;
+
+  /// Whether result number [seq] is due to be kept as a picture, which needs
+  /// the whole camera frame. The frame after it is asked for before the
+  /// picture is saved, so it is not due again at once; two later it is, in
+  /// case the camera frame became another result than expected.
+  bool wantsPicture(int seq) {
+    if (_session == null || _savingJpeg) return false;
+    final since = seq - _lastJpegSeq;
+    return since == jpegEvery || since >= jpegEvery + 2;
+  }
 
   void frame({
     required Iterable<dynamic> detections,
@@ -219,11 +230,16 @@ class TestMode extends ChangeNotifier {
     final session = _session;
     if (session == null) return;
     String? jpeg;
-    if (image != null && _frameSeq % jpegEvery == 0) {
+    if (_frameSeq < _lastJpegSeq) _lastJpegSeq = 0; // A new run.
+    // A frame with only the detector's pixels waits for the next whole one.
+    if (image != null &&
+        image.format.group == ImageFormatGroup.nv21 &&
+        _frameSeq - _lastJpegSeq >= jpegEvery) {
       if (_savingJpeg || image.planes.length != 1) {
         session.jpegSkipped++;
       } else {
         jpeg = '$_frameMs.jpg';
+        _lastJpegSeq = _frameSeq;
       }
     }
     session.addFrame(

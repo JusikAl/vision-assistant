@@ -271,8 +271,11 @@ void main() {
   speechTest('critical warning beats a reply; normal warning waits for it', (
     tester,
   ) async {
+    expect(service.replyPending, isFalse);
     final reply = service.speakMessage('reply');
+    expect(service.replyPending, isTrue);
     await tester.pump();
+    expect(service.replyPending, isTrue);
     service.onFrame([alert('car:left', 2)]);
     await tester.pump();
     expect(native.stops, 0, reason: 'NORMAL never cuts a reply');
@@ -286,6 +289,7 @@ void main() {
     native.complete();
     await tester.pump();
     await reply;
+    expect(service.replyPending, isFalse, reason: 'a warning is not a reply');
   });
 
   speechTest('long description is not cut by a fixed timeout', (tester) async {

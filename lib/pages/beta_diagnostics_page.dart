@@ -113,6 +113,11 @@ class _BetaDiagnosticsPageState extends State<BetaDiagnosticsPage> {
               Text(
                 '${e.value}: ${stateLabels[model.statuses[e.key]] ?? 'Не подготовлен'}',
               ),
+            if (model.detectorEngine.isNotEmpty)
+              Text('Расчёт модели: ${model.detectorEngine}'),
+            Text(
+              'Последний сбой приложения: ${model.lastCrash?.description ?? 'нет данных'}',
+            ),
             Text('Последняя команда: ${betaCommandLabels[model.lastCommand]}'),
             Text(
               'Отказы Vosk: неизвестный основной результат — ${model.counters['vosk_primary_unknown'] ?? 0}; противоречивые варианты — ${model.counters['vosk_alternatives_conflict'] ?? 0}',
@@ -141,7 +146,7 @@ class _BetaDiagnosticsPageState extends State<BetaDiagnosticsPage> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Отчёт содержит только технические состояния, счётчики и выбранные задания. Записи, кадры, свободная речь и координаты не включаются. Автоматической отправки нет.',
+              'Отчёт содержит только технические состояния, счётчики, причину последнего сбоя и выбранные задания. Записи, кадры, свободная речь и координаты не включаются. Автоматической отправки нет.',
             ),
             const SizedBox(height: 8),
             FilledButton.icon(

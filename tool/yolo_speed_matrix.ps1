@@ -9,11 +9,14 @@ yolo_acceleration.dart). For every one the script records the thermal
 status and battery temperature, clears logcat, runs the real camera page
 for -Sessions Start/Stop cycles of -Seconds each, saves the flutter output
 to <OutDir>/<config>.log and the TFLite log (delegated node counts) to
-<config>.tflite.log, stops the app and waits -CooldownSeconds.
+<config>.tflite.log and stops the app. The next run starts after at least
+-CooldownSeconds; building its APK counts towards that time.
 
 Keep the phone unlocked with the screen on and point the camera at a
-normal street or room scene. The smoke build replaces the installed app;
-afterwards run `flutter run --profile -d <device>` or install the beta APK.
+normal street or room scene. The smoke build updates the installed app
+in place and keeps its data; the script stops if the phone refuses the update
+and never uninstalls anything. Afterwards put the normal app back with
+`adb install -r <beta APK>`.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File tool/yolo_speed_matrix.ps1 -Device d162aebf
@@ -42,12 +45,13 @@ Set-Location $root
 $known = @{
     'base'         = @()
     'base_again'   = @()
-    'threads2'     = @('YOLO_THREADS=2')
-    'threads3'     = @('YOLO_THREADS=3')
-    'pin'          = @('YOLO_PIN_BIG=true')
+    'threads2'     = @('YOLO_THREADS=2', 'YOLO_PIN_BIG=false')
+    'threads3'     = @('YOLO_THREADS=3', 'YOLO_PIN_BIG=false')
+    'threads4'     = @('YOLO_THREADS=4', 'YOLO_PIN_BIG=false')
+    'pin'          = @('YOLO_PIN_BIG=true', 'YOLO_THREADS=4')
     'pin_threads3' = @('YOLO_PIN_BIG=true', 'YOLO_THREADS=3')
-    'fp16'         = @('YOLO_FP16=true')
-    'pin_fp16'     = @('YOLO_PIN_BIG=true', 'YOLO_FP16=true')
+    'fp16'         = @('YOLO_FP16=true', 'YOLO_THREADS=4', 'YOLO_PIN_BIG=false')
+    'pin_fp16'     = @('YOLO_PIN_BIG=true', 'YOLO_THREADS=4', 'YOLO_FP16=true')
     'gpu16'        = @('YOLO_GPU=fp16')
     'gpu32'        = @('YOLO_GPU=fp32')
     'no_wake'      = @('OWW_ENABLED=false')
@@ -68,31 +72,61 @@ if (-not $adb) { throw 'adb not found: add platform-tools to PATH or set ANDROID
 
 $python = Join-Path $root '.venv\Scripts\python.exe'
 if (-not (Test-Path $python)) { $python = 'python' }
-$deviceDir = '/sdcard/Android/data/kz.navisense.app/files'
-$devicePath = "$deviceDir/yolo_model.tflite"
+$apk = 'build/app/outputs/flutter-apk/app-profile.apk'
+$apkMetadata = 'build/app/outputs/apk/profile/output-metadata.json'
+$package = 'kz.navisense.app'
+# Not the app's own files folder: until the app creates it, adb makes it as the
+# shell user and the app is then refused the file.
+$devicePath = '/data/local/tmp/navi_yolo_model.tflite'
 if ($ModelFile) {
     if (-not (Test-Path $ModelFile)) { throw "Model file not found: $ModelFile" }
     $expectedSha = (Get-FileHash -Algorithm SHA256 $ModelFile).Hash.ToLower()
 } else {
     $expectedSha = (Get-FileHash -Algorithm SHA256 'assets/models/yolo11n_rod.tflite').Hash.ToLower()
 }
+# ReadAllText refuses a file another process is still writing, so the end of a
+# run would never be seen.
+function Read-GrowingLog([string]$Path) {
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+    try { (New-Object IO.StreamReader($stream)).ReadToEnd() } finally { $stream.Dispose() }
+}
 New-Item -ItemType Directory -Force $OutDir | Out-Null
+$lastStop = $null
 
 foreach ($name in $Configs) {
     $label = if ($Tag) { "${Tag}_$name" } else { $name }
     $log = Join-Path $OutDir "$label.log"
     $defines = @(
         'OFFLINE_ONLY=true',
+        'YOLO_AUTO_GPU=false', # one engine per run, the one the flags name
         "CAMERA_SMOKE_SESSIONS=$Sessions",
         "CAMERA_SMOKE_SECONDS=$Seconds",
         "CAMERA_SMOKE_LAST_SECONDS=$Seconds"
     ) + $known[$name]
+    if ($ModelFile) { $defines += "YOLO_MODEL_FILE=$devicePath" }
+
+    # Built before touching the phone, so the phone cools down meanwhile.
+    Write-Host "[$label] building: $($defines -join ' ')"
+    $build = @('build', 'apk', '--profile', '-t', 'tool/yolo_camera_smoke.dart') +
+        ($defines | ForEach-Object { "--dart-define=$_" })
+    & cmd.exe /c "flutter $($build -join ' ') > `"$OutDir\$label.build.txt`" 2>&1"
+    if ($LASTEXITCODE -ne 0) { throw "Build failed, see $OutDir/$label.build.txt" }
+    $built = (Get-Content $apkMetadata -Raw | ConvertFrom-Json).applicationId
+    if ($built -ne $package) {
+        throw "The APK is '$built', not '$package'. Not installed: it would be a second app."
+    }
+    if ($lastStop) {
+        $left = $CooldownSeconds - [int]((Get-Date) - $lastStop).TotalSeconds
+        if ($left -gt 0) { Write-Host "Cooling down $left s more"; Start-Sleep -Seconds $left }
+    }
+    # `flutter run` uninstalls the app, data included, when an update is refused.
+    # Plain adb only reports the refusal, so the update goes through it first.
+    $install = (& $adb -s $Device install -r -t $apk) -join ' '
+    if ($install -notmatch 'Success') { throw "The phone refused the update, nothing was changed: $install" }
     if ($ModelFile) {
-        # Pushed before every run: a reinstall with another signature wipes
-        # the app's files. The summary flags a run whose model SHA differs.
-        & $adb -s $Device shell mkdir -p $deviceDir | Out-Null
+        # The summary flags a run whose model SHA differs.
         & $adb -s $Device push $ModelFile $devicePath | Out-Null
-        $defines += "YOLO_MODEL_FILE=$devicePath"
+        & $adb -s $Device shell chmod 644 $devicePath | Out-Null
     }
 
     $state = @("config: $label", "defines: $($defines -join ' ')", "expected_model_sha256: $expectedSha")
@@ -101,8 +135,7 @@ foreach ($name in $Configs) {
     $state | Set-Content -Encoding utf8 (Join-Path $OutDir "$label.device.txt")
     & $adb -s $Device logcat -c | Out-Null
 
-    $arguments = @('/c', 'flutter', 'run', '--profile', '-d', $Device, '-t', 'tool/yolo_camera_smoke.dart') +
-        ($defines | ForEach-Object { "--dart-define=$_" })
+    $arguments = @('/c', 'flutter', 'run', '--profile', '-d', $Device, "--use-application-binary=$apk")
     Write-Host "[$label] flutter $($arguments[2..($arguments.Length - 1)] -join ' ')"
     $process = Start-Process -FilePath 'cmd.exe' -ArgumentList $arguments -NoNewWindow -PassThru `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err"
@@ -111,20 +144,16 @@ foreach ($name in $Configs) {
     while ($watch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         Start-Sleep -Seconds 2
         $text = ''
-        try { $text = [IO.File]::ReadAllText((Resolve-Path $log)) } catch { }
+        try { $text = Read-GrowingLog (Resolve-Path $log) } catch { }
         if ($text -match 'CAMERA SMOKE COMPLETE') { $outcome = 'complete'; break }
         if ($text -match 'CAMERA SMOKE ERROR') { $outcome = 'error'; break }
         if ($process.HasExited) { $outcome = 'flutter exited'; break }
     }
     & taskkill /T /F /PID $process.Id 2>$null | Out-Null
     (& $adb -s $Device logcat -d -s tflite) | Set-Content -Encoding utf8 (Join-Path $OutDir "$label.tflite.log")
-    & $adb -s $Device shell am force-stop kz.navisense.app | Out-Null
+    & $adb -s $Device shell am force-stop $package | Out-Null
     Write-Host "[$label] $outcome after $([int]$watch.Elapsed.TotalSeconds) s"
-
-    if ($CooldownSeconds -gt 0 -and $name -ne $Configs[-1]) {
-        Write-Host "Cooling down $CooldownSeconds s"
-        Start-Sleep -Seconds $CooldownSeconds
-    }
+    $lastStop = Get-Date
 }
 
 & $python tool/yolo_speed_summary.py $OutDir --out (Join-Path $OutDir 'summary')

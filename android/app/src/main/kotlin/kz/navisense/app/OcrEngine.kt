@@ -324,7 +324,8 @@ class OcrEngine(assets: AssetManager) : AutoCloseable {
 }
 
 /**
- * Held while the Vosk model loads and while the text reader loads or reads.
+ * Held while the Vosk model or the wake phrase models load and while the text
+ * reader loads or reads. Listening for the wake phrase does not take it.
  * Without it the app crashed inside libvosk.so (corrupted heap) in 5 of 8
  * starts on the x86_64 emulator, when both loaded at the same moment.
  */

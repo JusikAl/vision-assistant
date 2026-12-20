@@ -46,6 +46,49 @@ void main() {
     );
   });
 
+  test('a hot battery counts when Android keeps reporting no heat', () {
+    // CPH2727, 2026-12-20: status 0 at any temperature.
+    HeatLevel heat(int status, double celsius) => ThrottlePolicy.heatOf(
+      DeviceHealth(thermalStatus: status, batteryCelsius: celsius),
+    );
+    expect(heat(0, 40.9), HeatLevel.normal);
+    expect(heat(0, 41), HeatLevel.warm);
+    expect(heat(0, 44), HeatLevel.hot);
+    expect(heat(0, 47), HeatLevel.critical);
+    // The higher of the two wins.
+    expect(heat(3, 30), HeatLevel.hot);
+    expect(heat(2, 45), HeatLevel.hot);
+  });
+
+  test('a battery at the limit does not repeat the warning', () {
+    final events = <DeviceHealthEvent>[];
+    final monitor = DeviceHealthMonitor(
+      onEvent: events.add,
+      read: () async => null,
+    );
+    final seen = <(HeatLevel, int)>[];
+    monitor.onReading = (_) =>
+        seen.add((monitor.heat, monitor.minFrameIntervalMs));
+    for (final celsius in [43.9, 44.0, 43.9, 44.1, 43.1, 42.9, 44.0]) {
+      monitor.accept(DeviceHealth(thermalStatus: 0, batteryCelsius: celsius));
+    }
+    expect(events, [
+      DeviceHealthEvent.overheating,
+      // 42.9 left the level, so the next 44.0 is a new warning.
+      DeviceHealthEvent.overheating,
+    ]);
+    // The reading callback sees the level of its own reading.
+    expect(seen, [
+      (HeatLevel.warm, 120),
+      for (var i = 0; i < 4; i++) (HeatLevel.hot, 200),
+      (HeatLevel.warm, 120),
+      (HeatLevel.hot, 200),
+    ]);
+    monitor.accept(const DeviceHealth(thermalStatus: 0, batteryCelsius: 39.9));
+    expect(events.last, DeviceHealthEvent.cooledDown);
+    expect(monitor.minFrameIntervalMs, 0);
+  });
+
   test('announces rising heat and low battery once', () {
     final events = <DeviceHealthEvent>[];
     final monitor = DeviceHealthMonitor(

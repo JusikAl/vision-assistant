@@ -1,0 +1,28 @@
+{
+ "limits": [
+  0.02,
+  0.01
+ ],
+ "float16": [
+  0.005292578125000003,
+  0.0009406250000000282
+ ],
+ "row_lost": {
+  "layers": 88,
+  "caught": 72,
+  "worst_missed_confidence_error": 0.0199,
+  "median_missed_confidence_error": 0.0053
+ },
+ "channel_lost": {
+  "layers": 88,
+  "caught": 68,
+  "worst_missed_confidence_error": 0.0162,
+  "median_missed_confidence_error": 0.0053
+ },
+ "noise_5_percent": {
+  "layers": 88,
+  "caught": 62,
+  "worst_missed_confidence_error": 0.0185,
+  "median_missed_confidence_error": 0.0053
+ }
+}

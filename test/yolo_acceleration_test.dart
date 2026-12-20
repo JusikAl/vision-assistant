@@ -18,6 +18,7 @@ void modelEchoWorker(dynamic init) {
     'warmupMs': 1,
     'engine': 'xnnpack-fp16',
     'pinnedCores': [4, 5, 6, 7],
+    'nice': init.nice,
     'inputWidth': 256,
     'inputHeight': 416,
   });
@@ -79,6 +80,41 @@ void main() {
     expect(readCpuCapacities(root: root.path), {0: 325, 1: 325});
   });
 
+  group('ThreadPriority', () {
+    late int nice;
+    late bool refuse;
+    late ThreadPriority priority;
+    setUp(() {
+      nice = 0;
+      refuse = false;
+      priority = ThreadPriority((which, who) => nice, (which, who, value) {
+        expect((which, who), (0, 0)); // the calling thread only
+        if (refuse) return -1;
+        nice = value;
+        return 0;
+      });
+    });
+
+    test('is raised for the work and put back', () {
+      expect(priority.run(-4, () => nice), -4);
+      expect(nice, 0);
+    });
+
+    test('is put back after an error', () {
+      expect(
+        () => priority.run(-4, () => throw StateError('x')),
+        throwsStateError,
+      );
+      expect(nice, 0);
+    });
+
+    test('a refusal does not stop the work', () {
+      refuse = true;
+      expect(priority.run(-4, () => 7), 7);
+      expect(nice, 0);
+    });
+  });
+
   test('engine names follow the flags', () {
     expect(yoloEngineName(xnnpack: true, fp16: false, gpu: ''), 'xnnpack');
     expect(yoloEngineName(xnnpack: true, fp16: true, gpu: ''), 'xnnpack-fp16');
@@ -87,19 +123,23 @@ void main() {
     expect(xnnpackForceFp16Flag, 0x4);
   });
 
-  test('production defaults are unchanged without dart-defines', () {
+  test('production defaults without dart-defines', () {
     final service = LocalYoloService();
-    expect(service.threads, 4);
+    expect(service.threads, 2);
     expect(service.useXnnpack, isTrue);
     expect(service.fp16, isFalse);
-    expect(service.pinPerformanceCores, isFalse);
+    expect(service.pinPerformanceCores, isTrue);
     expect(service.gpu, isEmpty);
     expect(service.modelFile, isEmpty);
+    // Behind the raster thread (-5) and the wake word (-16).
+    expect(service.nice, -4);
+    expect(ThreadPriority.open(), Platform.isAndroid ? isNotNull : isNull);
     expect(ThreadAffinity.open(), Platform.isAndroid ? isNotNull : isNull);
   });
 
   test('an unknown GPU mode is rejected', () {
     expect(() => LocalYoloService(gpu: 'fast'), throwsArgumentError);
+    expect(() => LocalYoloService(nice: -21), throwsArgumentError);
   });
 
   test('a model file replaces the asset and is reported', () async {
@@ -115,6 +155,7 @@ void main() {
     await service.initialize();
     expect(service.engine, 'xnnpack-fp16');
     expect(service.pinnedCores, [4, 5, 6, 7]);
+    expect(service.activeNice, -4);
     expect((service.inputWidth, service.inputHeight), (256, 416));
     final deadline = DateTime.now().add(const Duration(seconds: 5));
     while (service.modelBytes == null && DateTime.now().isBefore(deadline)) {

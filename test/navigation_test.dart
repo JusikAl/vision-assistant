@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:navisense/services/cloud_access.dart';
 import 'package:navisense/services/navigation/compass.dart';
+import 'package:navisense/services/navigation/dgis_access.dart';
 import 'package:navisense/services/navigation/dgis_client.dart';
 import 'package:navisense/services/navigation/geo.dart';
 import 'package:navisense/services/navigation/location_source.dart';
@@ -36,6 +37,19 @@ Future<CloudAccess> cloud([String? key = _deviceKey]) async {
   await access.load();
   return access;
 }
+
+const _dgisKey = '01234567-89ab-cdef-0123-456789abcdef';
+
+/// The user's own 2GIS key saved on the phone (or none).
+DgisAccess dgis([String? key]) => DgisAccess(store: MemoryCloudTokenStore(key));
+
+Matcher says(String text) => throwsA(
+  isA<NavigationException>().having(
+    (e) => e.spokenMessage,
+    'message',
+    contains(text),
+  ),
+);
 
 String line(List<LatLng> points) =>
     'LINESTRING(${points.map((p) => '${p.lon} ${p.lat}').join(', ')})';
@@ -173,6 +187,7 @@ void main() {
     test('places go through the website with the device key', () async {
       late http.Request seen;
       final client = DgisClient(
+        dgis: dgis(),
         access: await cloud(),
         client: MockClient((request) async {
           seen = request;
@@ -225,19 +240,13 @@ void main() {
           http.Response response, [
           String? key = _deviceKey,
         ]) async => DgisClient(
+          dgis: dgis(),
           access: await cloud(key),
           client: MockClient((_) async {
             calls++;
             return response;
           }),
         ).nearest(PlaceCategory.pharmacy, home);
-        Matcher says(String text) => throwsA(
-          isA<NavigationException>().having(
-            (e) => e.spokenMessage,
-            'message',
-            contains(text),
-          ),
-        );
         expect(
           await search(
             http.Response('{"meta":{"code":404},"result":null}', 200),
@@ -245,8 +254,11 @@ void main() {
           isEmpty,
         );
         calls = 0;
-        await expectLater(search(http.Response('', 200), null), says('ключ'));
-        expect(calls, 0, reason: 'nothing is sent without a device key');
+        await expectLater(
+          search(http.Response('', 200), null),
+          says('введите ключ 2ГИС'),
+        );
+        expect(calls, 0, reason: 'nothing is sent without any key');
         await expectLater(
           search(http.Response('{"error":"invalid_token"}', 401)),
           says('Ключ устройства не принят'),
@@ -259,6 +271,11 @@ void main() {
           search(http.Response('{"error":"not_configured"}', 503)),
           says('не настроен'),
         );
+        // 2GIS refuses the website's key inside an HTTP 200 answer.
+        await expectLater(
+          search(http.Response('{"meta":{"code":403},"result":{}}', 200)),
+          says('на сервере не настроен'),
+        );
       },
     );
 
@@ -266,6 +283,7 @@ void main() {
       late Map<String, dynamic> body;
       late Uri seen;
       final client = DgisClient(
+        dgis: dgis(),
         access: await cloud(),
         client: MockClient((request) async {
           seen = request.url;
@@ -291,6 +309,149 @@ void main() {
         throwsA(isA<NavigationException>()),
       );
     });
+
+    test('with the own key the phone asks 2GIS itself, not the site', () async {
+      final seen = <http.Request>[];
+      final client = DgisClient(
+        dgis: dgis(_dgisKey),
+        access: await cloud(),
+        client: MockClient((request) async {
+          seen.add(request);
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode(
+                request.method == 'POST'
+                    ? routeJson()
+                    : {
+                        'meta': {'code': 200},
+                        'result': {
+                          'items': [
+                            {
+                              'name': 'Аптека «Европа»',
+                              'address_name': 'Абая, 12',
+                              'point': {'lat': goal.lat, 'lon': goal.lon},
+                            },
+                          ],
+                        },
+                      },
+              ),
+            ),
+            200,
+          );
+        }),
+      );
+      final places = await client.nearest(PlaceCategory.pharmacy, home);
+      expect(places.single.name, 'Аптека «Европа»');
+      final route = await client.route(home, places.single.location);
+      expect(route.totalDistance, 300);
+
+      // Same request as places() and route() in web/mobile_api/dgis.py.
+      final [search, routing] = seen;
+      expect(search.method, 'GET');
+      expect(search.url.origin, 'https://catalog.api.2gis.com');
+      expect(search.url.path, '/3.0/items');
+      expect(search.url.queryParameters, {
+        'q': 'аптека',
+        'location': '${home.lon},${home.lat}',
+        'point': '${home.lon},${home.lat}',
+        'radius': '3000',
+        'sort': 'distance',
+        'fields': 'items.point,items.address',
+        'page_size': '5',
+        'locale': 'ru_KZ',
+        'key': _dgisKey,
+      });
+      expect(routing.url.origin, 'https://routing.api.2gis.com');
+      expect(routing.url.path, '/routing/7.0.0/global');
+      expect(routing.url.queryParameters, {'key': _dgisKey});
+      expect(jsonDecode(routing.body), {
+        'points': [
+          {'type': 'walking', 'lon': home.lon, 'lat': home.lat, 'start': true},
+          {'type': 'walking', 'lon': goal.lon, 'lat': goal.lat},
+        ],
+        'transport': 'walking',
+        'output': 'detailed',
+        'locale': 'ru',
+      });
+      for (final request in seen) {
+        expect(
+          request.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('authorization')),
+          reason: 'the website key is not for 2GIS',
+        );
+      }
+    });
+
+    test('a refusal from 2GIS is speakable and never holds the key', () async {
+      var calls = 0;
+      DgisClient answering(Future<http.Response> Function(Uri url) answer) =>
+          DgisClient(
+            dgis: dgis(_dgisKey),
+            access: CloudAccess(baseUrl: '', store: MemoryCloudTokenStore()),
+            client: MockClient((request) {
+              calls++;
+              return answer(request.url);
+            }),
+          );
+      DgisClient fixed(String body, int status) =>
+          answering((_) async => http.Response(body, status));
+
+      // Real answers to a wrong key, 2026-12-19: Places says it in meta.code
+      // of an HTTP 200 answer, Routing in the HTTP status.
+      const badKeyPlaces =
+          '{"meta":{"api_version":"3.0.22403","code":403,"error":{"message":'
+          '"Authorization error, incorrect key.","type":"forbidden"}}}';
+      const badKeyRouting = '{"type":"forbidden","message":"invalid_key"}';
+      await expectLater(
+        fixed(badKeyPlaces, 200).nearest(PlaceCategory.pharmacy, home),
+        says('Ключ 2ГИС не принят'),
+      );
+      await expectLater(
+        fixed(badKeyRouting, 403).route(home, goal),
+        says('Ключ 2ГИС не принят'),
+      );
+      await expectLater(
+        fixed('{"meta":{"code":429}}', 200).nearest(PlaceCategory.store, home),
+        says('через минуту'),
+      );
+      expect(
+        await fixed(
+          '{"meta":{"code":404}}',
+          200,
+        ).nearest(PlaceCategory.store, home),
+        isEmpty,
+      );
+      await expectLater(
+        fixed('', 204).route(home, goal),
+        says('маршрут не найден'),
+      );
+      await expectLater(
+        fixed('<html>', 200).route(home, goal),
+        says('непонятный ответ'),
+      );
+      await expectLater(
+        fixed('{"meta":"odd"}', 500).nearest(PlaceCategory.store, home),
+        says('временно недоступен'),
+      );
+
+      // The network error text has the URL with the key in it.
+      try {
+        await answering(
+          (url) async => throw http.ClientException('failed', url),
+        ).nearest(PlaceCategory.store, home);
+        fail('no error');
+      } on NavigationException catch (e) {
+        expect(e.spokenMessage, contains('Проверьте интернет'));
+        expect('$e', isNot(contains(_dgisKey)));
+      }
+
+      calls = 0;
+      await expectLater(
+        fixed('{}', 200).route(home, north(20500)),
+        says('слишком далеко'),
+      );
+      expect(calls, 0, reason: 'a far route does not spend the key limit');
+    });
   });
 
   group('RouteGuide', () {
@@ -308,7 +469,7 @@ void main() {
       );
       expect(g.onFix(LocationFix(north(100))).event, GuideEvent.none);
       final ahead = g.onFix(LocationFix(north(170)));
-      expect(ahead.message, 'Через 30 метров: Поворот направо на ул. Абая.');
+      expect(ahead.message, 'Через 30 метров: поворот направо на ул. Абая.');
       expect(g.onFix(LocationFix(north(175))).event, GuideEvent.none);
       expect(
         g.onFix(LocationFix(north(195))).message,
@@ -379,24 +540,24 @@ void main() {
       expect(g.onFix(LocationFix(north(30))).event, GuideEvent.none);
       expect(
         g.onFix(LocationFix(north(70))).message,
-        'Через 30 метров: Разворот направо.',
+        'Через 30 метров: разворот направо.',
       );
       expect(g.onFix(LocationFix(north(98))).message, 'Разворот направо.');
       expect(g.onFix(LocationFix(north(60, back))).event, GuideEvent.none);
       expect(
         g.onFix(LocationFix(north(30, back))).message,
-        'Через 30 метров: Поворот налево.',
+        'Через 30 метров: поворот налево.',
       );
       expect(g.onFix(LocationFix(north(5, back))).message, 'Поворот налево.');
     });
 
-    test('a turn passed between two fixes is still spoken', () {
+    test('a turn passed between two fixes is said as passed', () {
       final g = guide();
       expect(g.onFix(LocationFix(north(150))).event, GuideEvent.none);
       // The next fix is already 20 m past the corner.
       expect(
         g.onFix(LocationFix(east(20, corner))).message,
-        'Поворот направо на ул. Абая.',
+        'Вы прошли: поворот направо на ул. Абая.',
       );
     });
 
@@ -466,6 +627,39 @@ void main() {
       await pumpEventQueue();
       expect(spoken.last, 'Сигнал GPS восстановлен. Продолжаю ведение.');
       await assistant.stopRoute();
+    });
+
+    test('a turn waits for a long answer to end', () async {
+      var busy = true;
+      final waiting = NavigationAssistant(
+        speak: (text) async => spoken.add(text),
+        voiceBusy: () => busy,
+        busyRetryDelay: const Duration(milliseconds: 20),
+        search: maps,
+        router: maps,
+        location: location,
+        compass: compass,
+        declination: (_) async => 0,
+      );
+      maps.places = [
+        Place(name: 'Аптека', address: '', location: goal, distance: 220),
+      ];
+      await waiting.findNearest(PlaceCategory.pharmacy);
+      spoken.clear();
+      location.controller.add(LocationFix(north(170)));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(spoken, isEmpty);
+      busy = false; // The user stands still: no new fix comes.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(spoken, ['Через 30 метров: поворот направо на ул. Абая.']);
+      busy = true;
+      location.controller.add(LocationFix(north(190)));
+      await pumpEventQueue();
+      await waiting.stopRoute();
+      busy = false;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(spoken, hasLength(1), reason: 'nothing after the route is over');
+      await waiting.dispose();
     });
 
     test('an ended GPS stream is opened again while guiding', () async {

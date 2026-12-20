@@ -871,6 +871,15 @@ abstract class ImageProxyUtils {
   /// Returns a packed NV21 buffer directly from native [image] planes.
   @static
   Uint8List getNv21Buffer(ImageProxy image);
+
+  /// Returns only the pixels at [rows] x [columns] of the image: their luma
+  /// row by row, then their V and U, interleaved, in the same order.
+  @static
+  Uint8List getSampledBuffer(
+    ImageProxy image,
+    Int32List columns,
+    Int32List rows,
+  );
 }
 
 /// A plane proxy which has an analogous interface as

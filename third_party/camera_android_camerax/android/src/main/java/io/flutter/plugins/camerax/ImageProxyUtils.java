@@ -93,4 +93,72 @@ public class ImageProxyUtils {
 
     return ByteBuffer.wrap(nv21Bytes);
   }
+
+  /**
+   * Reads only the pixels at {@code rows} x {@code columns} of an image in YUV_420_888 format.
+   *
+   * <p>The result holds their luma, row by row, followed by their V and U values, interleaved, in
+   * the same order. They equal what {@link #planesToNV21} has at these places; the lists may be in
+   * any order and repeat values.
+   */
+  @NonNull
+  public static byte[] samplePlanes(
+      @NonNull List<PlaneProxy> planes,
+      int width,
+      int height,
+      @NonNull int[] columns,
+      @NonNull int[] rows) {
+    if (planes.size() < 3) {
+      throw new IllegalArgumentException(
+          "The plane list must contain at least 3 planes (Y, U, V).");
+    }
+    for (int column : columns) {
+      if (column < 0 || column >= width) {
+        throw new IllegalArgumentException("Column " + column + " of " + width);
+      }
+    }
+    for (int row : rows) {
+      if (row < 0 || row >= height) {
+        throw new IllegalArgumentException("Row " + row + " of " + height);
+      }
+    }
+
+    final int count = columns.length * rows.length;
+    final byte[] samples = new byte[3 * count];
+    int position = 0;
+
+    // Whole rows are read at once: single reads from a direct buffer are far slower.
+    final PlaneProxy yPlane = planes.get(0);
+    final ByteBuffer yBuffer = yPlane.getBuffer().duplicate();
+    final int yRowStride = yPlane.getRowStride();
+    final byte[] yRow = new byte[width];
+    for (int row : rows) {
+      yBuffer.position(row * yRowStride);
+      yBuffer.get(yRow, 0, width);
+      for (int column : columns) {
+        samples[position++] = yRow[column];
+      }
+    }
+
+    final PlaneProxy uPlane = planes.get(1);
+    final PlaneProxy vPlane = planes.get(2);
+    final ByteBuffer uBuffer = uPlane.getBuffer().duplicate();
+    final ByteBuffer vBuffer = vPlane.getBuffer().duplicate();
+    final int uPixelStride = uPlane.getPixelStride();
+    final int vPixelStride = vPlane.getPixelStride();
+    // Bytes from the first to the last chroma value of a row.
+    final byte[] uRow = new byte[(width / 2 - 1) * uPixelStride + 1];
+    final byte[] vRow = new byte[(width / 2 - 1) * vPixelStride + 1];
+    for (int row : rows) {
+      uBuffer.position((row >> 1) * uPlane.getRowStride());
+      uBuffer.get(uRow, 0, uRow.length);
+      vBuffer.position((row >> 1) * vPlane.getRowStride());
+      vBuffer.get(vRow, 0, vRow.length);
+      for (int column : columns) {
+        samples[position++] = vRow[(column >> 1) * vPixelStride];
+        samples[position++] = uRow[(column >> 1) * uPixelStride];
+      }
+    }
+    return samples;
+  }
 }

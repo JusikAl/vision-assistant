@@ -267,6 +267,10 @@ class PigeonOverrides {
   /// Overrides [ImageProxyUtils.getNv21Buffer].
   static Future<Uint8List> Function(ImageProxy)? imageProxyUtils_getNv21Buffer;
 
+  /// Overrides [ImageProxyUtils.getSampledBuffer].
+  static Future<Uint8List> Function(ImageProxy, Int32List, Int32List)?
+  imageProxyUtils_getSampledBuffer;
+
   /// Overrides [QualitySelector.getResolution].
   static Future<CameraSize?> Function(CameraInfo, VideoQuality)? qualitySelector_getResolution;
 
@@ -295,6 +299,7 @@ class PigeonOverrides {
     imageAnalysis_new = null;
     analyzer_new = null;
     imageProxyUtils_getNv21Buffer = null;
+    imageProxyUtils_getSampledBuffer = null;
     qualitySelector_from = null;
     qualitySelector_fromOrderedList = null;
     qualitySelector_getResolution = null;
@@ -5900,6 +5905,44 @@ class ImageProxyUtils extends PigeonInternalProxyApiBaseClass {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[
       image,
+    ]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as Uint8List;
+  }
+
+  /// Returns only the pixels at [rows] x [columns] of the image: their luma
+  /// row by row, then their V and U, interleaved, in the same order.
+  static Future<Uint8List> getSampledBuffer(
+    ImageProxy image,
+    Int32List columns,
+    Int32List rows, {
+    BinaryMessenger? pigeon_binaryMessenger,
+    PigeonInstanceManager? pigeon_instanceManager,
+  }) async {
+    if (PigeonOverrides.imageProxyUtils_getSampledBuffer != null) {
+      return PigeonOverrides.imageProxyUtils_getSampledBuffer!(image, columns, rows);
+    }
+    final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec = _PigeonInternalProxyApiBaseCodec(
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
+    final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
+    const pigeonVar_channelName =
+        'dev.flutter.pigeon.camera_android_camerax.ImageProxyUtils.getSampledBuffer';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[
+      image,
+      columns,
+      rows,
     ]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 

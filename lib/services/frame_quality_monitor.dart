@@ -81,17 +81,23 @@ class FrameQualityMonitor {
   }
 
   /// Samples an NV21 (or any planar Y-first) buffer.
+  ///
+  /// [frameWidth] and [frameHeight] are given when the buffer holds only some
+  /// columns and rows of a frame: the compared pixels then lie as far apart
+  /// in the frame as without it, so the limits keep their meaning.
   static FrameStats measure(
     Uint8List luma, {
     required int width,
     required int height,
     required int rowStride,
+    int? frameWidth,
+    int? frameHeight,
   }) {
     if (width < 2 || height < 2 || luma.length < rowStride * (height - 1)) {
       return const FrameStats(0, 0, 0);
     }
-    final stepX = math.max(1, width ~/ _grid);
-    final stepY = math.max(1, height ~/ _grid);
+    final stepX = _step(width, frameWidth ?? width);
+    final stepY = _step(height, frameHeight ?? height);
     var count = 0;
     var sum = 0.0;
     var sumSq = 0.0;
@@ -115,6 +121,9 @@ class FrameQualityMonitor {
     final variance = math.max(0.0, sumSq / count - mean * mean);
     return FrameStats(mean, math.sqrt(variance), gradient / gradientCount);
   }
+
+  static int _step(int size, int frameSize) =>
+      math.max(1, ((frameSize ~/ _grid) * size / frameSize).round());
 
   /// Feeds one frame's statistics; returns an event when the user should be
   /// told something, otherwise null.

@@ -48,6 +48,12 @@ android {
         }
     }
     buildTypes {
+        // Same key as release, so a profile build updates the installed app in
+        // place. With the debug key Flutter would uninstall the app first and
+        // its logs and settings would be lost.
+        if (betaSigningFile.isFile) {
+            getByName("profile") { signingConfig = signingConfigs.getByName("beta") }
+        }
         release {
             signingConfig = signingConfigs.getByName("beta")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

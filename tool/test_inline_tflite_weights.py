@@ -8,8 +8,9 @@ import inline_tflite_weights as tool
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_shipped_model_runs_on_android():
-    assert tool.external_buffers((ROOT / "assets/models/yolo11n_rod.tflite").read_bytes()) == 0
+@pytest.mark.parametrize("name", ["yolo11n_rod.tflite", "yolo11n_rod_float.tflite"])
+def test_shipped_model_runs_on_android(name):
+    assert tool.external_buffers((ROOT / "assets/models" / name).read_bytes()) == 0
 
 
 def test_external_weights_are_found_and_moved_inside():

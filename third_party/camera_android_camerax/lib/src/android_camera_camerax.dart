@@ -23,6 +23,11 @@ class AndroidCameraCameraX extends CameraPlatform {
   static bool Function()? frameAdmission;
   static void Function(Map<String, num>)? frameProfile;
 
+  /// Asked for every accepted frame of an NV21 stream: which of its pixels
+  /// are needed, or null for the whole frame. A sampled frame has the raw
+  /// format [sampledFrameFormat].
+  static FrameSampling? Function(int width, int height)? frameSampling;
+
   /// Analysis override only; Preview/ImageCapture retain their configured preset.
   static int analysisWidth = 0, analysisHeight = 0;
 
@@ -420,9 +425,9 @@ class AndroidCameraCameraX extends CameraPlatform {
     );
 
     final int? targetFps = mediaSettings?.fps;
-    if (targetFps != null) {
-      _targetFpsRange = CameraIntegerRange(lower: targetFps, upper: targetFps);
-    }
+    _targetFpsRange = targetFps == null
+        ? null
+        : CameraIntegerRange(lower: targetFps, upper: targetFps);
 
     final QualitySelector? presetQualitySelector =
         _getQualitySelectorFromPreset(mediaSettings?.resolutionPreset);
@@ -1470,6 +1475,7 @@ class AndroidCameraCameraX extends CameraPlatform {
       nv21:
           _imageAnalysisOutputImageFormat == imageAnalysisOutputImageFormatNv21,
       admit: frameAdmission,
+      sample: frameSampling,
       profile: frameProfile,
       deliver: (data) {
         final controller = weakThis.target?.cameraImageDataStreamController;

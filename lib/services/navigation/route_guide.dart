@@ -99,17 +99,37 @@ class RouteGuide {
   /// passes nearby much later.
   static const _windowBack = 40.0, _windowAhead = 120.0;
 
-  /// Step 0 is the departure; it is spoken when the route starts.
+  /// Step 0 is the departure; it is spoken when the route starts. The next
+  /// one is named ahead only after the one before it is reached.
   int _next = 1;
+
+  /// Steps already named ahead ("через 40 метров", "затем").
   final Set<int> _preAnnounced = {};
+
+  /// Steps named after another one with "затем": at [maneuverRadius] they
+  /// would be said right after it, so they wait until the user is there.
+  final Set<int> _chained = {};
+
+  /// Steps this close are said in one phrase.
+  static const _chainMeters = 15.0, _chainLength = 3;
+
+  /// Where a chained step is said again by itself.
+  static const _chainedRadius = 5.0;
+
+  /// Closer than this to the main phrase, "через 20 метров" only repeats it.
+  static const _preAnnounceGap = 5.0;
+
+  /// A step further back than this is said as passed: a bare "поворот
+  /// направо" would send the user round the corner a second time.
+  static const _passedMeters = 8.0;
   int _offRouteFixes = 0;
   bool _finished = false;
   bool get finished => _finished;
 
   /// First phrase when guidance begins.
   String get introduction {
-    final first = route.steps.isNotEmpty ? route.steps.first.instruction : '';
-    final start = _usable(first) ? ' $first.' : '';
+    final first = route.steps.firstOrNull;
+    final start = first != null && first.spoken ? ' ${first.instruction}.' : '';
     return 'Маршрут до цели: ${spokenDistance(route.totalDistance)}.$start';
   }
 
@@ -146,29 +166,73 @@ class RouteGuide {
     _progress = _alongRoute(here, fix);
 
     // A maneuver passed long ago (a GPS gap) is skipped silently; one passed
-    // just now is still spoken: the user may need to turn back to it.
+    // just now is said as passed: the user may need to turn back to it.
     while (_next < route.steps.length &&
         _stepAlong[_next] < _progress - preAnnounceRadius) {
       _next++;
     }
     if (_next >= route.steps.length) return const GuideUpdate(GuideEvent.none);
-    final step = route.steps[_next];
-    final toStep = _stepAlong[_next] - _progress;
-    if (toStep <= maneuverRadius) {
+    final index = _next, step = route.steps[index];
+    final toStep = _stepAlong[index] - _progress;
+    final radius = _chained.contains(index) ? _chainedRadius : maneuverRadius;
+    if (toStep <= radius) {
       _next++;
-      if (_usable(step.instruction)) {
-        return GuideUpdate(GuideEvent.instruction, '${step.instruction}.');
+      if (step.spoken) {
+        if (toStep < -_passedMeters) {
+          return GuideUpdate(
+            GuideEvent.instruction,
+            'Вы прошли: ${_lower(step.instruction)}.',
+          );
+        }
+        final text = _withNext(index);
+        // The user is already at the chained ones too: not again in a second.
+        while (_chained.contains(_next) &&
+            _stepAlong[_next] - _progress <= _chainedRadius) {
+          _next++;
+        }
+        return GuideUpdate(
+          GuideEvent.instruction,
+          toStep > _passedMeters
+              ? 'Примерно через 10 метров: $text.'
+              : '${_upper(text)}.',
+        );
       }
     } else if (toStep <= preAnnounceRadius &&
-        _usable(step.instruction) &&
-        _preAnnounced.add(_next)) {
+        toStep > maneuverRadius + _preAnnounceGap &&
+        step.spoken &&
+        _progress >= _stepAlong[index - 1] &&
+        _preAnnounced.add(index)) {
       return GuideUpdate(
         GuideEvent.instruction,
-        'Через ${spokenDistance(toStep)}: ${step.instruction}.',
+        'Через ${spokenDistance(toStep)}: ${_withNext(index)}.',
       );
     }
     return const GuideUpdate(GuideEvent.none);
   }
+
+  /// The step and those right after it: "поворот налево, затем переход через
+  /// дорогу".
+  String _withNext(int index) {
+    final text = StringBuffer(_lower(route.steps[index].instruction));
+    for (var i = index + 1; i < route.steps.length; i++) {
+      if (i - index >= _chainLength ||
+          !route.steps[i].spoken ||
+          _stepAlong[i] - _stepAlong[i - 1] > _chainMeters) {
+        break;
+      }
+      text.write(', затем ${_lower(route.steps[i].instruction)}');
+      _preAnnounced.add(i);
+      _chained.add(i);
+    }
+    return '$text';
+  }
+
+  static String _lower(String text) => text.isEmpty
+      ? text
+      : text.substring(0, 1).toLowerCase() + text.substring(1);
+  static String _upper(String text) => text.isEmpty
+      ? text
+      : text.substring(0, 1).toUpperCase() + text.substring(1);
 
   double _slack(LocationFix fix) => fix.accuracy.clamp(0, 20).toDouble();
 
@@ -188,16 +252,12 @@ class RouteGuide {
       _cumulative,
       minAlong: _progress - _windowBack,
       maxAlong: _progress + _windowAhead,
+      expected: _progress,
     );
     if (near != null && near.distance <= offRouteMeters + _slack(fix)) {
       return near.along;
     }
     return projectOntoPolyline(here, route.path, _cumulative)?.along ??
         _progress;
-  }
-
-  static bool _usable(String instruction) {
-    final text = instruction.trim().toLowerCase();
-    return text.isNotEmpty && text != 'start' && text != 'finish';
   }
 }

@@ -129,6 +129,115 @@ final Float32List _unitLut = () {
   return table;
 }();
 
+/// Which pixels of a camera frame the model input reads, and where they go.
+/// The input takes one source pixel per model pixel, so a 720x1280 frame
+/// gives a 288x416 model 234x416 of its pixels; the rest is never looked at.
+class YoloSampling {
+  factory YoloSampling({
+    required int width,
+    required int height,
+    required int rotation,
+    required int inputWidth,
+    required int inputHeight,
+  }) {
+    if (!isSupportedYoloSide(inputWidth) || !isSupportedYoloSide(inputHeight)) {
+      throw ArgumentError(
+        'Expected multiples of 32 in 160..1280, got ${inputWidth}x$inputHeight',
+      );
+    }
+    if (width <= 0 || height <= 0) {
+      throw const FormatException('Invalid frame dimensions');
+    }
+    if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) {
+      throw ArgumentError.value(rotation, 'rotation', 'Expected 0/90/180/270');
+    }
+    final turned = rotation == 90 || rotation == 270;
+    final uprightWidth = turned ? height : width;
+    final uprightHeight = turned ? width : height;
+    final scale = math.min(
+      inputWidth / uprightWidth,
+      inputHeight / uprightHeight,
+    );
+    final scaledWidth = (uprightWidth * scale)
+        .round()
+        .clamp(1, inputWidth)
+        .toInt();
+    final scaledHeight = (uprightHeight * scale)
+        .round()
+        .clamp(1, inputHeight)
+        .toInt();
+
+    // Pixel of the upright picture shown by each column and row of the model
+    // input, then its place in the frame as the sensor delivers it.
+    final across = Int32List(scaledWidth), down = Int32List(scaledHeight);
+    for (var x = 0; x < scaledWidth; x++) {
+      final at = ((2 * x + 1) * uprightWidth) ~/ (2 * scaledWidth);
+      final upright = at < uprightWidth ? at : uprightWidth - 1;
+      across[x] = rotation == 90 || rotation == 180
+          ? uprightWidth - 1 - upright
+          : upright;
+    }
+    for (var y = 0; y < scaledHeight; y++) {
+      final at = ((2 * y + 1) * uprightHeight) ~/ (2 * scaledHeight);
+      final upright = at < uprightHeight ? at : uprightHeight - 1;
+      down[y] = rotation == 180 || rotation == 270
+          ? uprightHeight - 1 - upright
+          : upright;
+    }
+    return YoloSampling._(
+      width: width,
+      height: height,
+      rotation: rotation,
+      inputWidth: inputWidth,
+      inputHeight: inputHeight,
+      scale: scale,
+      columns: turned ? down : across,
+      rows: turned ? across : down,
+    );
+  }
+
+  YoloSampling._({
+    required this.width,
+    required this.height,
+    required this.rotation,
+    required this.inputWidth,
+    required this.inputHeight,
+    required this.scale,
+    required this.columns,
+    required this.rows,
+  });
+
+  /// The frame as the sensor delivers it.
+  final int width, height, rotation;
+  final int inputWidth, inputHeight;
+  final double scale;
+
+  /// Columns and rows of the frame that are read, in the order in which the
+  /// model input uses them.
+  final Int32List columns, rows;
+
+  /// The sensor's rows are columns of the upright picture.
+  bool get turned => rotation == 90 || rotation == 270;
+  int get scaledWidth => turned ? rows.length : columns.length;
+  int get scaledHeight => turned ? columns.length : rows.length;
+
+  /// Bytes of a sampled frame: luma, V and U of every sample.
+  int get sampledBytes => 3 * columns.length * rows.length;
+
+  bool matches(
+    int width,
+    int height,
+    int rotation,
+    int inputWidth,
+    int inputHeight,
+  ) =>
+      this.width == width &&
+      this.height == height &&
+      this.rotation == rotation &&
+      this.inputWidth == inputWidth &&
+      this.inputHeight == inputHeight;
+}
+
 /// Fast NV21 -> float32. Integer YUV->RGB, integer sampling.
 ///
 /// [nhwc] = false -> planar NCHW  [1, 3, side, side]
@@ -146,19 +255,16 @@ PreparedYoloInput prepareYoloInputFromNv21({
   int? inputWidth,
   int? inputHeight,
 }) {
-  final outWidth = inputWidth ?? side, outHeight = inputHeight ?? side;
-  if (!isSupportedYoloSide(outWidth) || !isSupportedYoloSide(outHeight)) {
-    throw ArgumentError(
-      'Expected multiples of 32 in 160..1280, got ${outWidth}x$outHeight',
-    );
-  }
-  if (width <= 0 || height <= 0 || rowStride < width) {
+  final sampling = YoloSampling(
+    width: width,
+    height: height,
+    rotation: rotation,
+    inputWidth: inputWidth ?? side,
+    inputHeight: inputHeight ?? side,
+  );
+  if (rowStride < width) {
     throw const FormatException('Invalid NV21 dimensions or stride');
   }
-  if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) {
-    throw ArgumentError.value(rotation, 'rotation', 'Expected 0/90/180/270');
-  }
-
   final uvRowBytes = ((width + 1) ~/ 2) * 2;
   if (uvRowBytes > rowStride) {
     throw const FormatException('NV21 stride too short for chroma');
@@ -173,24 +279,84 @@ PreparedYoloInput prepareYoloInputFromNv21({
     );
   }
 
-  final planeSize = outWidth * outHeight;
-  const inv255 = 1.0 / 255.0;
+  // Offsets of every sampled column and row, precomputed so that the pixel
+  // loop has no rotation branch and no multiplications.
+  return _fillYoloInput(
+    pixels: nv21,
+    sampling: sampling,
+    nhwc: nhwc,
+    outputBuffer: outputBuffer,
+    columnLuma: sampling.columns,
+    columnChroma: _offsets(sampling.columns, (x) => x & ~1),
+    rowLuma: _offsets(sampling.rows, (y) => y * rowStride),
+    rowChroma: _offsets(sampling.rows, (y) => uvStart + (y >> 1) * rowStride),
+  );
+}
 
-  final swapAxes = rotation == 90 || rotation == 270;
-  final orientedWidth = swapAxes ? height : width;
-  final orientedHeight = swapAxes ? width : height;
+/// The same input from a frame that holds only the pixels [sampling] reads
+/// (the camera plugin's FrameSampling): their luma, row by row, then their V
+/// and U, interleaved.
+PreparedYoloInput prepareYoloInputFromSamples({
+  required Uint8List samples,
+  required YoloSampling sampling,
+  bool nhwc = false,
+  Float32List? outputBuffer,
+}) {
+  if (samples.length != sampling.sampledBytes) {
+    throw FormatException(
+      'Expected ${sampling.sampledBytes} bytes of samples, '
+      'got ${samples.length}',
+    );
+  }
+  final stride = sampling.columns.length;
+  final chromaStart = stride * sampling.rows.length;
+  final columns = Int32List(stride), rows = Int32List(sampling.rows.length);
+  for (var i = 0; i < columns.length; i++) {
+    columns[i] = i;
+  }
+  for (var i = 0; i < rows.length; i++) {
+    rows[i] = i * stride;
+  }
+  return _fillYoloInput(
+    pixels: samples,
+    sampling: sampling,
+    nhwc: nhwc,
+    outputBuffer: outputBuffer,
+    columnLuma: columns,
+    columnChroma: _offsets(columns, (x) => 2 * x),
+    rowLuma: rows,
+    rowChroma: _offsets(rows, (y) => chromaStart + 2 * y),
+  );
+}
 
-  final scale = math.min(outWidth / orientedWidth, outHeight / orientedHeight);
-  final scaledWidth = (orientedWidth * scale)
-      .round()
-      .clamp(1, outWidth)
-      .toInt();
-  final scaledHeight = (orientedHeight * scale)
-      .round()
-      .clamp(1, outHeight)
-      .toInt();
+Int32List _offsets(Int32List from, int Function(int) offset) {
+  final offsets = Int32List(from.length);
+  for (var i = 0; i < from.length; i++) {
+    offsets[i] = offset(from[i]);
+  }
+  return offsets;
+}
+
+/// Letterbox and colour conversion. The luma of a sample is at the sum of the
+/// luma offsets of its column and row; V and U are at the sum of the others.
+PreparedYoloInput _fillYoloInput({
+  required Uint8List pixels,
+  required YoloSampling sampling,
+  required bool nhwc,
+  required Float32List? outputBuffer,
+  required Int32List columnLuma,
+  required Int32List columnChroma,
+  required Int32List rowLuma,
+  required Int32List rowChroma,
+}) {
+  final outWidth = sampling.inputWidth, outHeight = sampling.inputHeight;
+  final scaledWidth = sampling.scaledWidth;
+  final scaledHeight = sampling.scaledHeight;
   final padLeft = (outWidth - scaledWidth) ~/ 2;
   final padTop = (outHeight - scaledHeight) ~/ 2;
+
+  final planeSize = outWidth * outHeight;
+  const inv255 = 1.0 / 255.0;
 
   if (outputBuffer != null && outputBuffer.length != 3 * planeSize) {
     throw ArgumentError(
@@ -226,61 +392,22 @@ PreparedYoloInput prepareYoloInputFromNv21({
     }
   }
 
-  // The rotation makes the source coordinate depend on the output column
-  // through one axis and on the output row through the other. Both parts of
-  // the luma and chroma offsets are precomputed once per column / per row,
-  // so the per-pixel loop has no rotation branch and no multiplications.
-  final colLuma = Int32List(scaledWidth), colChroma = Int32List(scaledWidth);
-  for (var x = 0; x < scaledWidth; x++) {
-    final mapped = ((2 * x + 1) * orientedWidth) ~/ (2 * scaledWidth);
-    final orientedX = mapped < orientedWidth ? mapped : orientedWidth - 1;
-    switch (rotation) {
-      case 90: // sy = height - 1 - orientedX
-        final sy = height - 1 - orientedX;
-        colLuma[x] = sy * rowStride;
-        colChroma[x] = (sy >> 1) * rowStride;
-      case 180: // sx = width - 1 - orientedX
-        final sx = width - 1 - orientedX;
-        colLuma[x] = sx;
-        colChroma[x] = sx & ~1;
-      case 270: // sy = orientedX
-        colLuma[x] = orientedX * rowStride;
-        colChroma[x] = (orientedX >> 1) * rowStride;
-      default: // sx = orientedX
-        colLuma[x] = orientedX;
-        colChroma[x] = orientedX & ~1;
-    }
-  }
+  // A quarter turn swaps the roles: the frame's rows run across the picture.
+  final acrossLuma = sampling.turned ? rowLuma : columnLuma;
+  final acrossChroma = sampling.turned ? rowChroma : columnChroma;
+  final downLuma = sampling.turned ? columnLuma : rowLuma;
+  final downChroma = sampling.turned ? columnChroma : rowChroma;
   final unit = _unitLut;
 
   for (var y = 0; y < scaledHeight; y++) {
-    final mappedY = ((2 * y + 1) * orientedHeight) ~/ (2 * scaledHeight);
-    final orientedY = mappedY < orientedHeight ? mappedY : orientedHeight - 1;
-    final int rowLuma, rowChroma;
-    switch (rotation) {
-      case 90: // sx = orientedY
-        rowLuma = orientedY;
-        rowChroma = uvStart + (orientedY & ~1);
-      case 180: // sy = height - 1 - orientedY
-        final sy = height - 1 - orientedY;
-        rowLuma = sy * rowStride;
-        rowChroma = uvStart + (sy >> 1) * rowStride;
-      case 270: // sx = width - 1 - orientedY
-        final sx = width - 1 - orientedY;
-        rowLuma = sx;
-        rowChroma = uvStart + (sx & ~1);
-      default: // sy = orientedY
-        rowLuma = orientedY * rowStride;
-        rowChroma = uvStart + (orientedY >> 1) * rowStride;
-    }
-
+    final lumaAt = downLuma[y], chromaAt = downChroma[y];
     final destRow = (y + padTop) * outWidth + padLeft;
 
     for (var x = 0; x < scaledWidth; x++) {
-      final luma = nv21[rowLuma + colLuma[x]];
-      final uvIndex = rowChroma + colChroma[x];
-      final v = nv21[uvIndex] - 128;
-      final u = nv21[uvIndex + 1] - 128;
+      final luma = pixels[lumaAt + acrossLuma[x]];
+      final uvIndex = chromaAt + acrossChroma[x];
+      final v = pixels[uvIndex] - 128;
+      final u = pixels[uvIndex + 1] - 128;
 
       // Integer YUV->RGB (BT.601), scaled by 256. The table maps the clamped
       // value to value / 255 exactly as the previous per-pixel arithmetic.
@@ -308,9 +435,9 @@ PreparedYoloInput prepareYoloInputFromNv21({
       values.offsetInBytes,
       values.lengthInBytes,
     ),
-    sourceWidth: orientedWidth,
-    sourceHeight: orientedHeight,
-    scale: scale,
+    sourceWidth: sampling.turned ? sampling.height : sampling.width,
+    sourceHeight: sampling.turned ? sampling.width : sampling.height,
+    scale: sampling.scale,
     padLeft: padLeft,
     padTop: padTop,
     inputWidth: outWidth,

@@ -5757,6 +5757,16 @@ abstract class PigeonApiImageProxyUtils(
       image: androidx.camera.core.ImageProxy
   ): ByteArray
 
+  /**
+   * Returns only the pixels at [rows] x [columns] of the image: their luma row by row, then their V
+   * and U, interleaved, in the same order.
+   */
+  abstract fun getSampledBuffer(
+      image: androidx.camera.core.ImageProxy,
+      columns: IntArray,
+      rows: IntArray
+  ): ByteArray
+
   companion object {
     @Suppress("LocalVariableName")
     fun setUpMessageHandlers(binaryMessenger: BinaryMessenger, api: PigeonApiImageProxyUtils?) {
@@ -5774,6 +5784,30 @@ abstract class PigeonApiImageProxyUtils(
             val wrapped: List<Any?> =
                 try {
                   listOf(api.getNv21Buffer(imageArg))
+                } catch (exception: Throwable) {
+                  CameraXLibraryPigeonUtils.wrapError(exception)
+                }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel =
+            BasicMessageChannel<Any?>(
+                binaryMessenger,
+                "dev.flutter.pigeon.camera_android_camerax.ImageProxyUtils.getSampledBuffer",
+                codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val imageArg = args[0] as androidx.camera.core.ImageProxy
+            val columnsArg = args[1] as IntArray
+            val rowsArg = args[2] as IntArray
+            val wrapped: List<Any?> =
+                try {
+                  listOf(api.getSampledBuffer(imageArg, columnsArg, rowsArg))
                 } catch (exception: Throwable) {
                   CameraXLibraryPigeonUtils.wrapError(exception)
                 }

@@ -21,6 +21,11 @@ class BetaBridge(private val activity: Activity, messenger: BinaryMessenger) : A
             try {
                 when (call.method) {
                     "metadata" -> result.success(metadata())
+                    // Off the main thread: the crash record can be about 1 MB.
+                    "lastCrash" -> Thread {
+                        val crash = try { LastCrash.read(activity) } catch (_: Exception) { null }
+                        activity.runOnUiThread { result.success(crash) }
+                    }.start()
                     // Geo-context experiment logs (developer setting, off by default):
                     // app-specific external storage, pulled with adb; no permission needed.
                     "experimentDir" -> {

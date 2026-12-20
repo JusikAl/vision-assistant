@@ -36,27 +36,48 @@ enum HeatLevel { normal, warm, hot, critical }
 /// Pure policy: how much to slow detection for a given device state.
 /// Slower detection beats an overheated phone that shuts the app down.
 class ThrottlePolicy {
-  static HeatLevel heatOf(DeviceHealth h) {
-    final status = h.thermalStatus;
-    if (status >= 4) return HeatLevel.critical;
-    if (status == 3) return HeatLevel.hot;
-    if (status == 2) return HeatLevel.warm;
-    if (status >= 0) return HeatLevel.normal;
-    // No thermal API: fall back to battery temperature.
-    final celsius = h.batteryCelsius;
+  /// The higher of what Android reports and what the battery shows. Some
+  /// phones never fill in the thermal status: the CPH2727 kept reporting 0
+  /// ("ThermalHAL not initialized properly") while the system had already
+  /// lowered its CPU clocks (2026-12-20).
+  ///
+  /// [before] is the level of the previous reading, see [_batteryHeat].
+  static HeatLevel heatOf(
+    DeviceHealth h, {
+    HeatLevel before = HeatLevel.normal,
+  }) {
+    final status = switch (h.thermalStatus) {
+      >= 4 => HeatLevel.critical,
+      3 => HeatLevel.hot,
+      2 => HeatLevel.warm,
+      _ => HeatLevel.normal,
+    };
+    final battery = _batteryHeat(h.batteryCelsius, before);
+    return battery.index > status.index ? battery : status;
+  }
+
+  /// A level is left only [_coolDown] degrees below the temperature that
+  /// started it: a battery hovering at the limit must not repeat the spoken
+  /// warning on every reading.
+  static HeatLevel _batteryHeat(double? celsius, HeatLevel before) {
     if (celsius == null) return HeatLevel.normal;
-    if (celsius >= 47) return HeatLevel.critical;
-    if (celsius >= 44) return HeatLevel.hot;
-    if (celsius >= 41) return HeatLevel.warm;
+    bool reached(HeatLevel level, double limit) =>
+        celsius >= (before.index >= level.index ? limit - _coolDown : limit);
+    if (reached(HeatLevel.critical, 47)) return HeatLevel.critical;
+    if (reached(HeatLevel.hot, 44)) return HeatLevel.hot;
+    if (reached(HeatLevel.warm, 41)) return HeatLevel.warm;
     return HeatLevel.normal;
   }
+
+  static const _coolDown = 1.0;
 
   static bool lowBattery(DeviceHealth h) =>
       !h.charging && (h.batteryPercent ?? 100) <= 15;
 
   /// Minimum delay between analysed frames, in milliseconds (0 = no limit).
-  static int minFrameIntervalMs(DeviceHealth h) {
-    final heat = switch (heatOf(h)) {
+  /// [level] is the level already decided for this reading.
+  static int minFrameIntervalMs(DeviceHealth h, {HeatLevel? level}) {
+    final heat = switch (level ?? heatOf(h)) {
       HeatLevel.normal => 0,
       HeatLevel.warm => 120, // ~8 fps
       HeatLevel.hot => 200, // 5 fps
@@ -97,8 +118,9 @@ class DeviceHealthMonitor {
 
   DeviceHealth? get health => _health;
   HeatLevel get heat => _heat;
-  int get minFrameIntervalMs =>
-      _health == null ? 0 : ThrottlePolicy.minFrameIntervalMs(_health!);
+  int get minFrameIntervalMs => _health == null
+      ? 0
+      : ThrottlePolicy.minFrameIntervalMs(_health!, level: _heat);
 
   /// Battery percent per hour while detecting (needs >= 10 min of data and a
   /// drop of >= 2 %). Null until measurable or while charging.
@@ -157,12 +179,12 @@ class DeviceHealthMonitor {
         _lastBattery = (now, percent);
       }
     }
+    final before = _heat;
+    final heat = _heat = ThrottlePolicy.heatOf(reading, before: before);
     onReading?.call(reading);
 
-    final heat = ThrottlePolicy.heatOf(reading);
-    if (heat != _heat) {
-      final rising = heat.index > _heat.index;
-      _heat = heat;
+    if (heat != before) {
+      final rising = heat.index > before.index;
       if (rising && heat == HeatLevel.critical) {
         onEvent(DeviceHealthEvent.criticalHeat);
       } else if (rising && heat == HeatLevel.hot) {

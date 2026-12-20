@@ -38,4 +38,16 @@ public class ImageProxyUtilsProxyApi extends PigeonApiImageProxyUtils {
     packingCalls.incrementAndGet();
     return packed;
   }
+
+  @NonNull
+  @Override
+  public byte[] getSampledBuffer(
+      @NonNull androidx.camera.core.ImageProxy image, @NonNull int[] columns, @NonNull int[] rows) {
+    final long started = System.nanoTime();
+    final byte[] packed = ImageProxyUtils.samplePlanes(
+        java.util.Arrays.asList(image.getPlanes()), image.getWidth(), image.getHeight(), columns, rows);
+    packingNanos.addAndGet(System.nanoTime() - started);
+    packingCalls.incrementAndGet();
+    return packed;
+  }
 }

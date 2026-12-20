@@ -19,10 +19,13 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../core/app_config.dart';
 import '../core/detection.dart';
 import '../core/safety_config.dart';
+import 'adaptive_yolo_service.dart';
 import 'beta_diagnostics.dart';
+import 'camera_frame_rate.dart';
 import 'geo_context/geo_experiment_log.dart';
 import 'geo_context/geo_zone_service.dart';
 import 'navigation/location_source.dart';
+import 'next_frame_slot.dart';
 import 'detection_mode_manager.dart';
 import 'app_settings.dart';
 import 'detection_watchdog.dart';
@@ -43,6 +46,7 @@ import 'cloud_vlm_backend.dart';
 import 'distance_estimator.dart';
 import 'jpeg_crop.dart';
 import 'navigation/compass.dart';
+import 'navigation/dgis_access.dart';
 import 'navigation/navigation_assistant.dart';
 import 'navigation/place_category.dart';
 import 'screen_awake.dart';
@@ -53,15 +57,29 @@ import 'voice_command_parser.dart';
 import 'voice_command_router.dart';
 import 'vosk_service.dart';
 import 'wake_word_service.dart';
+import 'yolo_acceleration.dart';
+import 'yolo_preprocessor.dart' show YoloSampling;
+import 'yolo_sweep_service.dart';
 
 /// All live-detection logic behind [LiveCameraPage]: camera stream, offline
 /// YOLO / server WebSocket switching, safety speech, wake word + Vosk voice
 /// commands and on-demand VLM descriptions. Has no BuildContext, so it can be
 /// driven and tested without widgets; the page only renders its state.
 class LiveDetectionController extends ChangeNotifier {
-  /// [cloud] replaces the app's website access in tests.
-  LiveDetectionController({CloudAccess? cloud})
-    : _cloud = cloud ?? CloudAccess.instance;
+  /// [cloud] replaces the app's website access in tests, [yolo] the detector.
+  LiveDetectionController({
+    CloudAccess? cloud,
+    DgisAccess? dgis,
+    LocalYoloService? yolo,
+  }) : _cloud = cloud ?? CloudAccess.instance,
+       _dgis = dgis ?? DgisAccess.instance,
+       _localYolo =
+           yolo ??
+           (YoloBuildFlags.sweep != ''
+               ? YoloSweepService(YoloBuildFlags.sweep)
+               : YoloBuildFlags.autoGpu
+               ? AdaptiveYoloService()
+               : LocalYoloService());
 
   bool _disposed = false;
   bool get _alive => !_disposed;
@@ -98,7 +116,7 @@ class LiveDetectionController extends ChangeNotifier {
 
   final _encoder = FrameEncoder();
   final DetectionModeManager _modeManager = DetectionModeManager();
-  final LocalYoloService _localYolo = LocalYoloService();
+  final LocalYoloService _localYolo;
   Timer? _reconnectTimer;
   bool _reconnecting = false;
   static const _forcedOffline = bool.fromEnvironment(
@@ -201,6 +219,7 @@ class LiveDetectionController extends ChangeNotifier {
   bool _awaitingFirstResult = false;
   // One in-flight inference provides backpressure; avoid additional delay.
   static const int _offlineFrameIntervalMs = 60;
+  final NextFrameSlot _nextFrame = NextFrameSlot();
   double offlinePreprocessMs = 0;
   double offlinePostprocessMs = 0;
 
@@ -293,6 +312,7 @@ class LiveDetectionController extends ChangeNotifier {
   void _recordDeviceHealth(DeviceHealth health) {
     _beta.metric('battery_percent', health.batteryPercent?.toDouble());
     _beta.metric('thermal_status', health.thermalStatus.toDouble());
+    _beta.metric('battery_celsius', health.batteryCelsius);
     _beta.metric(
       'battery_drain_pct_per_hour',
       _deviceHealth.drainPercentPerHour,
@@ -431,6 +451,8 @@ class LiveDetectionController extends ChangeNotifier {
           extra: {
             'detail': _safetyTts.warningDetail.name,
             'speech_rate': _safetyTts.speechRate,
+            if (_localYolo case final AdaptiveYoloService yolo)
+              'engines': yolo.state,
           },
         );
         diagnosticLog('GEO LOG ${log.file.path}');
@@ -484,13 +506,23 @@ class LiveDetectionController extends ChangeNotifier {
   void _checkFrameQuality(CameraImage frame) {
     if (!_frameQuality.wantsFrame || frame.planes.isEmpty) return;
     final plane = frame.planes.first;
+    final stride = plane.bytesPerRow;
     final event = _frameQuality.update(
-      FrameQualityMonitor.measure(
-        plane.bytes,
-        width: frame.width,
-        height: frame.height,
-        rowStride: plane.bytesPerRow,
-      ),
+      isSampledFrame(frame)
+          ? FrameQualityMonitor.measure(
+              plane.bytes,
+              width: stride,
+              height: plane.bytes.length ~/ (3 * stride),
+              rowStride: stride,
+              frameWidth: frame.width,
+              frameHeight: frame.height,
+            )
+          : FrameQualityMonitor.measure(
+              plane.bytes,
+              width: frame.width,
+              height: frame.height,
+              rowStride: stride,
+            ),
     );
     if (event == null) return;
     final recovered = event == FrameQualityEvent.recovered;
@@ -565,6 +597,13 @@ class LiveDetectionController extends ChangeNotifier {
   bool get cloudAvailable => _cloud.available;
   String? get cloudKeyHint => _cloud.keyHint;
 
+  /// The user's own 2GIS key: places and routes without the website.
+  final DgisAccess _dgis;
+  String? get dgisKeyHint => _dgis.keyHint;
+
+  /// Places and walking routes can be asked for, either way.
+  bool get mapsConfigured => _dgis.configured || _cloud.configured;
+
   void _cloudChanged() {
     if (_alive) _update(() {});
   }
@@ -574,6 +613,9 @@ class LiveDetectionController extends ChangeNotifier {
     cancelEnvironmentDescription();
     await _cloud.setKey(key);
   }
+
+  /// Saves (or with null removes) the user's 2GIS key.
+  Future<void> setDgisKey(String? key) => _dgis.setKey(key);
 
   bool get _vlmReachable =>
       cloudDescription || (!_offlineOnly && _lan.available);
@@ -779,6 +821,7 @@ class LiveDetectionController extends ChangeNotifier {
       lastVoiceReply = text;
       await _safetyTts.speakMessage(text);
     },
+    voiceBusy: () => _safetyTts.replyPending,
   );
 
   bool voiceListening = false;
@@ -856,12 +899,22 @@ class LiveDetectionController extends ChangeNotifier {
     );
     _cloud.addListener(_cloudChanged);
     unawaited(_cloud.load());
+    _dgis.addListener(_cloudChanged);
+    unawaited(_dgis.load());
     _performance.start();
     unawaited(
       BetaPlatform()
           .metadata()
           .then((data) {
             if (_alive) _beta.configure(data);
+          })
+          .catchError((Object _) {}),
+    );
+    unawaited(
+      BetaPlatform()
+          .lastCrash()
+          .then((data) {
+            if (_alive) _beta.lastCrash = LastCrash.parse(data);
           })
           .catchError((Object _) {}),
     );
@@ -966,6 +1019,7 @@ class LiveDetectionController extends ChangeNotifier {
       'YOLO_ANALYSIS_HEIGHT',
     );
     AndroidCameraCameraX.frameAdmission = _admitCameraFrame;
+    AndroidCameraCameraX.frameSampling = _sampleCameraFrame;
     AndroidCameraCameraX.frameProfile = kReleaseMode
         ? null
         : (metrics) {
@@ -1040,7 +1094,10 @@ class LiveDetectionController extends ChangeNotifier {
       if (!_alive) return;
       // Detection first; the reader's models then load in the background.
       await _preloadLocalYolo();
-      if (_alive) unawaited(_reader.warmUp());
+      if (!_alive) return;
+      await _reader.warmUp();
+      // Last: nothing else loads while the graphics driver compiles the model.
+      _prepareGpu();
     });
 
     unawaited(
@@ -1061,6 +1118,21 @@ class LiveDetectionController extends ChangeNotifier {
         },
       ),
     );
+  }
+
+  /// Offers the detector the phone's GPU; detection works without it.
+  void _prepareGpu() {
+    final yolo = _localYolo;
+    if (!_alive || yolo is! AdaptiveYoloService) return;
+    void show() {
+      if (_alive) _beta.detectorEngine = yolo.summary;
+    }
+
+    yolo.onEngine = (event, data) {
+      show();
+      _expLog?.note(event, data);
+    };
+    unawaited(yolo.prepareGpu(idle: !running && !starting).whenComplete(show));
   }
 
   Future<void> _preloadLocalYolo() async {
@@ -1158,6 +1230,7 @@ class LiveDetectionController extends ChangeNotifier {
         selected,
         ResolutionPreset.high,
         enableAudio: false,
+        fps: await readSupportedCameraFps(selected.name),
         imageFormatGroup: ImageFormatGroup.nv21,
       );
 
@@ -1246,6 +1319,7 @@ class LiveDetectionController extends ChangeNotifier {
       running = true;
       waitingForResponse = false;
       _localYolo.beginSession();
+      _nextFrame.clear();
       lastResult = null;
       lastSent = DateTime.fromMillisecondsSinceEpoch(0);
       await _startGeoContext();
@@ -1292,6 +1366,7 @@ class LiveDetectionController extends ChangeNotifier {
     ++_session;
     _safetyTts.resetScene();
     _localYolo.cancelPending();
+    _nextFrame.clear();
     waitingForResponse = false;
     lastResult = null;
     _serverAnswered = false;
@@ -1377,6 +1452,7 @@ class LiveDetectionController extends ChangeNotifier {
     final session = ++_session;
     _safetyTts.resetScene();
     _localYolo.cancelPending();
+    _nextFrame.clear();
     responseTimeout?.cancel();
     responseTimeout = null;
     waitingForResponse = false;
@@ -1399,6 +1475,7 @@ class LiveDetectionController extends ChangeNotifier {
       if (!_alive || !running || stopping || session != _session) return;
       _modeManager.setOffline();
       _localYolo.beginSession();
+      _nextFrame.clear();
       _startReconnectTimer();
       _update(() {
         detections = const [];
@@ -1437,24 +1514,94 @@ class LiveDetectionController extends ChangeNotifier {
   bool _admitCameraFrame() {
     // Count all analyzer callbacks, including those dropped before plane transfer.
     _performance.cameraFrame();
+    _nextFrame.cameraFrame();
     if (!const bool.fromEnvironment('CAMERA_EARLY_DROP', defaultValue: true)) {
       return true;
     }
-    if (_textFrames.wantsFrame) return true;
+    if (_textFrames.wantsFrame || (running && _vlmFrames.wantsFrame)) {
+      return true;
+    }
     return running &&
         !stopping &&
         (!_modeManager.isOffline ||
-            (!waitingForResponse && !_localYolo.isBusy));
+            (!waitingForResponse && !_localYolo.isBusy) ||
+            _wantsNextFrame);
+  }
+
+  YoloSampling? _sampling;
+  final Stopwatch _samplingTurns = Stopwatch()..start();
+
+  /// The detector needs a tenth of a frame's bytes; copying the rest costs
+  /// time on the main thread. Whoever needs a picture gets the whole frame.
+  FrameSampling? _sampleCameraFrame(int width, int height) {
+    if (YoloBuildFlags.frameSampling == 'off' ||
+        YoloBuildFlags.frameSampling == 'turns' &&
+            (_samplingTurns.elapsedMilliseconds ~/ 8000).isEven) {
+      return null;
+    }
+    if (!running ||
+        stopping ||
+        !_modeManager.isOffline ||
+        _textFrames.wantsFrame ||
+        _vlmFrames.wantsFrame) {
+      return null;
+    }
+    // The result this frame will get: one more is on its way while busy.
+    final seq = _frameSeq + (_localYolo.isBusy ? 2 : 1);
+    if (testMode.wantsPicture(seq)) return null;
+    final inputWidth = _localYolo.inputWidth;
+    final inputHeight = _localYolo.inputHeight;
+    if (inputWidth == 0 || inputHeight == 0) return null;
+    final rotation = _rotationOf(width, height);
+    var sampling = _sampling;
+    if (sampling == null ||
+        !sampling.matches(width, height, rotation, inputWidth, inputHeight)) {
+      sampling = _sampling = YoloSampling(
+        width: width,
+        height: height,
+        rotation: rotation,
+        inputWidth: inputWidth,
+        inputHeight: inputHeight,
+      );
+    }
+    return FrameSampling(columns: sampling.columns, rows: sampling.rows);
+  }
+
+  /// The detector is about to finish and a frame taken now can start right
+  /// after it. Off while the heat or battery policy slows detection down:
+  /// then the pause between frames is intended.
+  bool get _wantsNextFrame =>
+      running &&
+      !stopping &&
+      _modeManager.isOffline &&
+      waitingForResponse &&
+      _localYolo.isBusy &&
+      _deviceHealth.minFrameIntervalMs == 0 &&
+      _nextFrame.wantsFrame;
+
+  int _frameRotation(CameraImage frame) =>
+      _rotationOf(frame.width, frame.height);
+
+  int _rotationOf(int width, int height) {
+    if (width <= height) return 0;
+    final sensor = cameraController?.description.sensorOrientation ?? 90;
+    return ((sensor % 360) + 360) % 360;
   }
 
   void processFrame(CameraImage frame) {
     // One requested frame; never await VLM from the detection pipeline.
-    _vlmFrames.onFrame(frame);
-    _textFrames.onFrame(frame);
+    if (!isSampledFrame(frame)) {
+      _vlmFrames.onFrame(frame);
+      _textFrames.onFrame(frame);
+    }
     if (defaultTargetPlatform != TargetPlatform.android) {
       _performance.cameraFrame();
     }
     if (running && !stopping) _checkFrameQuality(frame);
+    if (_wantsNextFrame) {
+      _nextFrame.put(frame, _frameRotation(frame));
+      return;
+    }
     if (!running || waitingForResponse || stopping) {
       return;
     }
@@ -1478,12 +1625,7 @@ class LiveDetectionController extends ChangeNotifier {
       ..reset()
       ..start();
 
-    final sensorOrientation =
-        cameraController?.description.sensorOrientation ?? 90;
-
-    final rotation = frame.width > frame.height
-        ? ((sensorOrientation % 360) + 360) % 360
-        : 0;
+    final rotation = _frameRotation(frame);
 
     if (_modeManager.isOffline) {
       unawaited(_processOfflineFrame(frame, rotation));
@@ -1500,12 +1642,21 @@ class LiveDetectionController extends ChangeNotifier {
   static const maxOfflineYoloRetries = 2;
   int _offlineYoloFailures = 0;
 
-  Future<void> _processOfflineFrame(CameraImage frame, int rotation) async {
+  /// [arrived] runs since the camera delivered a frame that waited in
+  /// [_nextFrame]; its age and the latency metrics include that wait.
+  Future<void> _processOfflineFrame(
+    CameraImage frame,
+    int rotation, {
+    Stopwatch? arrived,
+  }) async {
     final session = _session;
-    final frameWatch = Stopwatch()..start();
+    final frameWatch = arrived ?? (Stopwatch()..start());
+    // The next frame took over [waitingForResponse].
+    var handedOver = false;
     try {
       // Connected Mode continues using the original JPEG/WebSocket encoder.
       // Offline Mode reads NV21 directly and avoids the JPEG round-trip.
+      _nextFrame.begin();
       final result = await _localYolo.detectNv21(frame, rotation);
       _offlineYoloFailures = 0;
       if (!_alive ||
@@ -1515,7 +1666,26 @@ class LiveDetectionController extends ChangeNotifier {
           stopping) {
         return;
       }
+      _nextFrame.finish();
       cameraToResultMs = frameWatch.elapsedMicroseconds / 1000;
+      // Before the safety loop and the UI update of this result, so the
+      // detector works while they run.
+      final next = _nextFrame.take();
+      if (next != null && _deviceHealth.minFrameIntervalMs == 0) {
+        handedOver = true;
+        lastSent = DateTime.now();
+        _performance.record(
+          'next_frame_wait_ms',
+          next.arrived.elapsedMicroseconds / 1000,
+        );
+        unawaited(
+          _processOfflineFrame(
+            next.image,
+            next.rotation,
+            arrived: next.arrived,
+          ),
+        );
+      }
       _beta.status('mode', 'offline');
       _beta.status('yolo', 'ready');
       _beta.metric('camera_to_yolo_ms', cameraToResultMs);
@@ -1543,6 +1713,10 @@ class LiveDetectionController extends ChangeNotifier {
         imageHeight: result.imageHeight,
         frameAgeMs: frameAgeMs,
         alerts: alerts,
+        engine: result.engine,
+        modelMs: result.yoloMs,
+        sampled: isSampledFrame(frame),
+        limitMs: _deviceHealth.minFrameIntervalMs,
       );
       testMode.frame(
         detections: result.detections,
@@ -1614,7 +1788,7 @@ class LiveDetectionController extends ChangeNotifier {
         }
       }
     } finally {
-      if (session == _session && _modeManager.isOffline) {
+      if (!handedOver && session == _session && _modeManager.isOffline) {
         waitingForResponse = false;
       }
     }
@@ -1844,6 +2018,7 @@ class LiveDetectionController extends ChangeNotifier {
     ++_session;
     _awaitingFirstResult = false;
     _localYolo.cancelPending();
+    _nextFrame.clear();
     _reconnectTimer?.cancel();
     _modeManager.setUnavailable();
     running = false;
@@ -1891,6 +2066,7 @@ class LiveDetectionController extends ChangeNotifier {
           status = errorMessage ?? 'Обнаружение остановлено';
           systemWarning = '';
         });
+        _prepareGpu();
       }
     }
   }
@@ -1946,6 +2122,19 @@ class LiveDetectionController extends ChangeNotifier {
       final answer = await _reader.read(task);
       if (request == _pictureRequest) {
         testMode.voiceAnswer(answer, _reader.lastMeasurement);
+      }
+      // Times only, never the text: a sign may hold a name or an address.
+      if (_reader.lastMeasurement case final times?) {
+        _expLog?.note('reading', {
+          'task': task.name,
+          for (final key in [
+            'frame_acquisition_ms',
+            'capture_preprocessing_ms',
+            'ocr_ms',
+            'full_response_ms',
+          ])
+            key: (times[key] as num?)?.round(),
+        });
       }
       return answer;
     } finally {
@@ -2362,6 +2551,7 @@ class LiveDetectionController extends ChangeNotifier {
     _disposed = true;
     _lan.removeListener(_lanChanged);
     _cloud.removeListener(_cloudChanged);
+    _dgis.removeListener(_cloudChanged);
     _lanDiscovery.cancel();
     _lan.dispose();
     _wakeRetry?.cancel();
@@ -2391,6 +2581,7 @@ class LiveDetectionController extends ChangeNotifier {
     responseTimeout?.cancel();
 
     AndroidCameraCameraX.frameAdmission = null;
+    AndroidCameraCameraX.frameSampling = null;
     AndroidCameraCameraX.frameProfile = null;
     AndroidCameraCameraX.analysisWidth = AndroidCameraCameraX.analysisHeight =
         0;

@@ -124,20 +124,25 @@ class LiveCameraPageState extends State<LiveCameraPage>
   }
 
   Future<void> _openCloudSettings() async {
-    final value = await showDialog<String>(
+    final changes = await showDialog<CloudKeyChanges>(
       context: context,
       builder: (_) => CloudSettingsDialog(
         available: _live.cloudAvailable,
         keyHint: _live.cloudKeyHint,
+        dgisKeyHint: _live.dgisKeyHint,
       ),
     );
-    if (value == null || !mounted) return;
+    if (changes == null || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final (:dgis, :device) = changes;
     try {
-      await _live.setCloudKey(value.isEmpty ? null : value);
+      if (dgis != null) await _live.setDgisKey(dgis);
+      if (device != null) await _live.setCloudKey(device);
       messenger.showSnackBar(
         SnackBar(
-          content: Text(value.isEmpty ? 'Ключ удалён' : 'Ключ сохранён'),
+          content: Text(
+            dgis == '' || device == '' ? 'Ключ удалён' : 'Ключ сохранён',
+          ),
         ),
       );
     } catch (_) {
@@ -254,7 +259,7 @@ class LiveCameraPageState extends State<LiveCameraPage>
           IconButton(
             tooltip: 'Облачные функции',
             icon: Icon(
-              c.cloudDescription ? Icons.cloud_done_outlined : Icons.cloud_off,
+              c.mapsConfigured ? Icons.cloud_done_outlined : Icons.cloud_off,
             ),
             onPressed: _openCloudSettings,
           ),

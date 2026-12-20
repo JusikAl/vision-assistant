@@ -71,13 +71,17 @@ List<double> cumulativeDistances(List<LatLng> line) {
 /// The point of [line] nearest to [p]: how far from [p] it is and how far
 /// along the line. Only segments that overlap [minAlong]..[maxAlong] (meters
 /// along the line, see [cumulativeDistances]) are considered, so a route that
-/// doubles back on itself is matched near the user's last progress.
+/// doubles back on itself is matched near the user's last progress. With
+/// [expected], a point further along or back from it must also be closer to
+/// [p]: by [jumpCost] meters for every meter of the jump.
 ({double distance, double along})? projectOntoPolyline(
   LatLng p,
   List<LatLng> line,
   List<double> cumulative, {
   double minAlong = double.negativeInfinity,
   double maxAlong = double.infinity,
+  double? expected,
+  double jumpCost = 0.2,
 }) {
   if (line.isEmpty || cumulative.length != line.length) return null;
   if (line.length == 1) {
@@ -89,6 +93,7 @@ List<double> cumulativeDistances(List<LatLng> line) {
     _rad(q.lat - p.lat) * _earthRadiusM,
   );
   ({double distance, double along})? best;
+  var bestCost = double.infinity;
   for (var i = 0; i + 1 < line.length; i++) {
     if (cumulative[i + 1] < minAlong || cumulative[i] > maxAlong) continue;
     final (ax, ay) = xy(line[i]);
@@ -98,11 +103,13 @@ List<double> cumulativeDistances(List<LatLng> line) {
     final t = len2 == 0 ? 0.0 : (-(ax * dx + ay * dy) / len2).clamp(0.0, 1.0);
     final cx = ax + t * dx, cy = ay + t * dy;
     final distance = math.sqrt(cx * cx + cy * cy);
-    if (best == null || distance < best.distance) {
-      best = (
-        distance: distance,
-        along: cumulative[i] + t * (cumulative[i + 1] - cumulative[i]),
-      );
+    final along = cumulative[i] + t * (cumulative[i + 1] - cumulative[i]);
+    final cost = expected == null
+        ? distance
+        : distance + (along - expected).abs() * jumpCost;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = (distance: distance, along: along);
     }
   }
   return best;

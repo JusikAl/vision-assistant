@@ -5,10 +5,22 @@ import 'package:ffi/ffi.dart';
 
 /// Build-time options of the on-device detector for speed measurements on a
 /// phone (`--dart-define=...`). The defaults are the production path:
-/// XNNPACK with 4 threads, FP32 arithmetic, cores chosen by the scheduler,
-/// the bundled model. tool/yolo_speed_matrix.ps1 runs them one by one.
+/// XNNPACK with 2 threads on the fast cores, the bundled model. tool/yolo_speed_matrix.ps1 runs them one by one, with
+/// `YOLO_AUTO_GPU=false`.
 abstract final class YoloBuildFlags {
-  static const threads = int.fromEnvironment('YOLO_THREADS', defaultValue: 4);
+  /// `on`: the camera hands the detector only the pixels its input reads;
+  /// `off`: whole frames; `turns`: both by turns every 8 s, to compare them.
+  static const String frameSampling = String.fromEnvironment(
+    'FRAME_SAMPLING',
+    defaultValue: 'on',
+  );
+
+  /// Two, although four are twice as fast in an idle phone: in the app the
+  /// camera and the screen use half of the fast cores, and every layer waits
+  /// for the thread that did not get one. Side by side on a CPH2727 two
+  /// pinned threads needed 105-108 ms per frame, four 127-133
+  /// (results/gpu_engine/README.md).
+  static const threads = int.fromEnvironment('YOLO_THREADS', defaultValue: 2);
   static const xnnpack = bool.fromEnvironment(
     'YOLO_XNNPACK',
     defaultValue: true,
@@ -18,10 +30,28 @@ abstract final class YoloBuildFlags {
   static const fp16 = bool.fromEnvironment('YOLO_FP16');
 
   /// Worker threads run only on the cores faster than the efficiency cluster.
-  static const pinPerformanceCores = bool.fromEnvironment('YOLO_PIN_BIG');
+  static const pinPerformanceCores = bool.fromEnvironment(
+    'YOLO_PIN_BIG',
+    defaultValue: true,
+  );
 
-  /// `fp32` or `fp16`: the LiteRT GPU delegate instead of XNNPACK.
+  /// Nice value of the detector threads while they work on a frame; 0 keeps
+  /// the default. Android's THREAD_PRIORITY_DISPLAY: ahead of ordinary
+  /// background work, behind the screen (-5, -10) and the wake word (-16).
+  static const nice = int.fromEnvironment('YOLO_NICE', defaultValue: -4);
+
+  /// `fp32` or `fp16`: only the LiteRT GPU delegate, with the CPU's model.
   static const gpu = String.fromEnvironment('YOLO_GPU');
+
+  /// Tries the GPU next to the CPU and keeps the faster one
+  /// (AdaptiveYoloService). Off in a run that names one engine or model.
+  static const autoGpu =
+      bool.fromEnvironment('YOLO_AUTO_GPU', defaultValue: true) &&
+      gpu == '' &&
+      modelFile == '';
+
+  /// Settings that take turns in one measurement run, see YoloSweepService.
+  static const sweep = String.fromEnvironment('YOLO_SWEEP');
 
   /// A .tflite file on the phone used instead of the bundled asset.
   static const modelFile = String.fromEnvironment('YOLO_MODEL_FILE');
@@ -70,6 +100,59 @@ Map<int, int> readCpuCapacities({String root = '/sys/devices/system/cpu'}) {
     if (value != null) capacities[cpu] = value;
   }
   return capacities;
+}
+
+typedef _GetPriorityNative = Int32 Function(Int32, Uint32);
+typedef _GetPriorityDart = int Function(int, int);
+typedef _SetPriorityNative = Int32 Function(Int32, Uint32, Int32);
+typedef _SetPriorityDart = int Function(int, int, int);
+
+/// Nice value of the calling OS thread through libc. Threads created by this
+/// thread inherit it, so raise it before the interpreter is built (its pool
+/// threads keep it) and around each invoke. Restore it afterwards: the thread
+/// goes back to the Dart VM pool, which runs other isolates on it.
+class ThreadPriority {
+  /// [get] and [set] are libc's getpriority and setpriority; tests pass
+  /// their own.
+  ThreadPriority(this._get, this._set);
+
+  /// Android only; null where libc or the calls are missing.
+  static ThreadPriority? open() {
+    if (!Platform.isAndroid) return null;
+    try {
+      final libc = DynamicLibrary.open('libc.so');
+      return ThreadPriority(
+        libc.lookupFunction<_GetPriorityNative, _GetPriorityDart>(
+          'getpriority',
+        ),
+        libc.lookupFunction<_SetPriorityNative, _SetPriorityDart>(
+          'setpriority',
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const _prioProcess = 0, _callingThread = 0;
+  final int Function(int which, int who) _get;
+  final int Function(int which, int who, int nice) _set;
+
+  int get current => _get(_prioProcess, _callingThread);
+
+  /// False when the kernel refused: the thread then keeps its priority.
+  bool set(int nice) => _set(_prioProcess, _callingThread, nice) == 0;
+
+  /// Runs [work] at [nice] and puts the previous value back.
+  T run<T>(int nice, T Function() work) {
+    final before = current;
+    if (before == nice || !set(nice)) return work();
+    try {
+      return work();
+    } finally {
+      set(before);
+    }
+  }
 }
 
 typedef _AffinityNative = Int32 Function(Int32, IntPtr, Pointer<Uint8>);

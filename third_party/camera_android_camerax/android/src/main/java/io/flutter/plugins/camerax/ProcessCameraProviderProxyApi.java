@@ -43,6 +43,12 @@ class ProcessCameraProviderProxyApi extends PigeonApiProcessCameraProvider {
 
     processCameraProviderFuture.addListener(
         () -> {
+          // The app was closed while the camera was starting. Nobody waits for
+          // the answer, and encoding it would throw: the codec cannot register
+          // a new object any more.
+          if (getPigeonRegistrar().getIgnoreCallsToDart()) {
+            return;
+          }
           try {
             // Camera provider is now guaranteed to be available.
             ResultCompat.success(processCameraProviderFuture.get(), callback);

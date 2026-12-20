@@ -324,6 +324,10 @@ class SafetyTtsService {
   bool get enabled => _enabled;
   bool get isSpeaking => _active != null;
   bool get isWarning => _active?.alert != null;
+
+  /// A reply is being said or waits for its turn (warnings do not count).
+  bool get replyPending =>
+      _message != null || (_active != null && _active!.alert == null);
   String get currentText => _active?.text ?? '';
   String lastSpokenText = '';
   bool offlineVoiceReady = false;

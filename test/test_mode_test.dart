@@ -7,6 +7,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:camera/camera.dart' show CameraImage;
+import 'package:camera_android_camerax/camera_android_camerax.dart'
+    show sampledFrameFormat;
 import 'package:flutter/services.dart' show CachingAssetBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navisense/core/safety_config.dart';
@@ -294,6 +297,49 @@ void main() {
     ) as Map;
     expect(info['counts'], containsPair('frames', 2));
     expect((info['run'] as Map)['mode'], 'uniform');
+  });
+
+  test('every fifth result asks for a whole frame, once', () async {
+    await mode.setEnabled(true);
+    expect(mode.wantsPicture(5), isFalse, reason: 'nothing is recorded yet');
+    start();
+    // ignore: deprecated_member_use
+    CameraImage image({required bool whole}) => CameraImage.fromPlatformData({
+      'format': whole ? 17 : sampledFrameFormat,
+      'width': 4,
+      'height': 4,
+      'planes': [
+        {'bytes': Uint8List(24), 'bytesPerRow': 4},
+      ],
+    });
+    final asked = <int>[];
+    for (var seq = 1; seq <= 20; seq++) {
+      // The frame of this result was taken while the one before it was
+      // analysed, so only results up to seq - 2 were known.
+      final whole = seq != 10 && mode.wantsPicture(seq);
+      if (mode.wantsPicture(seq)) asked.add(seq);
+      mode
+        ..frameStarts(seq, ZoneEstimate.off)
+        ..frame(
+          detections: const [],
+          imageWidth: 720,
+          imageHeight: 1280,
+          frameAgeMs: 100,
+          image: image(whole: whole),
+        );
+      await pumpEventQueue();
+    }
+    // Result 10 got only the detector's pixels; the next whole frame is
+    // asked for two results later.
+    expect(asked, [5, 10, 12, 17]);
+    await mode.session!.close();
+    expect(
+      table(
+        mode.session!.directory,
+        'frames.csv',
+      ).where((row) => row['jpeg']!.isNotEmpty).map((row) => row['seq']),
+      ['5', '12', '17'],
+    );
   });
 
   test('a command by voice: every time in one scale, then the marks', () async {

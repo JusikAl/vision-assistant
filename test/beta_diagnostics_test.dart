@@ -5,6 +5,36 @@ import 'package:navisense/services/beta_diagnostics.dart';
 import 'package:navisense/services/voice_command_parser.dart';
 
 void main() {
+  test('the last crash is named, with library names only', () {
+    final crash = LastCrash.parse({
+      'supported': true,
+      'kind': 'native',
+      'time_ms': DateTime(2026, 12, 19, 22, 5).millisecondsSinceEpoch,
+      'thread': 'JNA Cleaner',
+      'message': 'Scudo ERROR: corrupted chunk header',
+      'libraries': ['libc.so', '/data/app/secret/libvosk.so', 'libvosk.so'],
+    })!;
+    expect(
+      crash.description,
+      '19.12.2026 22:05; ошибка в библиотеке; поток JNA Cleaner; '
+      'libc.so, libvosk.so; Scudo ERROR: corrupted chunk header',
+    );
+    final model = BetaDiagnostics();
+    expect((model.snapshot['app'] as Map).containsKey('last_crash'), isFalse);
+    model.lastCrash = crash;
+    final report = jsonDecode(model.exportJson()) as Map;
+    expect((report['app'] as Map)['last_crash']['thread'], 'JNA Cleaner');
+    expect(model.exportJson(), isNot(contains('secret')));
+    model.dispose();
+  });
+  test('no crash and an old phone are told apart', () {
+    expect(LastCrash.parse({'supported': true})!.description, 'не было');
+    expect(LastCrash.parse({'supported': false}), isNull);
+    expect(LastCrash.parse({}), isNull);
+    expect(LastCrash.parse({'supported': true, 'kind': 'java'})!.toJson(), {
+      'kind': 'java',
+    });
+  });
   test('safety interruption is not counted as a missed wake', () {
     final model = BetaDiagnostics();
     model.beginTrial(

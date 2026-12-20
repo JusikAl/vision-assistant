@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:camera/camera.dart' show ImageFormatGroup;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:camera_android_camerax/src/analysis_frame_processor.dart';
 import 'package:camera_android_camerax/src/camerax_library.g.dart';
@@ -63,6 +64,55 @@ void main() {
     );
     expect(delivered, isTrue);
     expect(image.planesRead, 0);
+    expect(image.closed, 1);
+  });
+  test('only the asked pixels are read and the frame says so', () async {
+    final image = FakeImage();
+    final samples = Uint8List.fromList([1, 2, 3, 4, 5, 6]);
+    PigeonOverrides.imageProxyUtils_getNv21Buffer = (_) async =>
+        fail('the whole frame was read');
+    PigeonOverrides.imageProxyUtils_getSampledBuffer =
+        (source, columns, rows) async {
+          expect(source, same(image));
+          expect(columns, [3, 1]);
+          expect(rows, [0]);
+          return samples;
+        };
+    var delivered = false;
+    await processAnalysisFrame(
+      image: image,
+      nv21: true,
+      sample: (width, height) {
+        expect([width, height], [4, 2]);
+        return FrameSampling(
+          columns: Int32List.fromList([3, 1]),
+          rows: Int32List(1),
+        );
+      },
+      deliver: (data) {
+        delivered = true;
+        expect([data.width, data.height], [4, 2]);
+        expect(data.planes.single.bytes, same(samples));
+        expect(data.planes.single.bytesPerRow, 2);
+        // Nobody takes it for a picture.
+        expect(data.format.group, ImageFormatGroup.unknown);
+        expect(data.format.raw, sampledFrameFormat);
+      },
+    );
+    expect(delivered, isTrue);
+    expect(image.closed, 1);
+  });
+  test('without a request for pixels the whole frame is read', () async {
+    final image = FakeImage();
+    PigeonOverrides.imageProxyUtils_getNv21Buffer = (_) async => Uint8List(12);
+    ImageFormatGroup? delivered;
+    await processAnalysisFrame(
+      image: image,
+      nv21: true,
+      sample: (_, _) => null,
+      deliver: (data) => delivered = data.format.group,
+    );
+    expect(delivered, ImageFormatGroup.nv21);
     expect(image.closed, 1);
   });
   test('conversion failure still closes the image', () async {

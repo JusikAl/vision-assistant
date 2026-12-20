@@ -79,8 +79,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                 "wakeInitialize" -> worker.execute {
                     try {
                         initialize()
-                        if (wakeEngine == null) wakeEngine = OpenWakeWordEngine(activity.assets)
-                        val metadata = wakeEngine!!.metadata
+                        val metadata = loadedWakeEngine().metadata
                         main.post { result.success(metadata) }
                     } catch (e: Throwable) { main.post { result.error("wake_model", "Не удалось загрузить Эй, Нави: ${e.message}", null) } }
                 }
@@ -122,8 +121,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                     try {
                         val pcm = call.argument<ByteArray>("pcm") ?: error("PCM required")
                         check(pcm.size <= 16000 * 2 * 30 && pcm.size % 2 == 0)
-                        if (wakeEngine == null) wakeEngine = OpenWakeWordEngine(activity.assets)
-                        val engine = wakeEngine!!
+                        val engine = loadedWakeEngine()
                         engine.reset()
                         val scores = mutableListOf<Double>()
                         val embeddings = mutableListOf<List<Double>>()
@@ -294,6 +292,13 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         }.getOrElse { "scheduler_default priority=$AUDIO_THREAD_PRIORITY reason=${it.message}" }
     }
 
+    /**
+     * Worker thread only. The engine loads three ONNX models and runs them 30
+     * times, so it takes its turn with the text reader and the Vosk model.
+     */
+    private fun loadedWakeEngine(): OpenWakeWordEngine = wakeEngine
+        ?: synchronized(NativeModelLock) { OpenWakeWordEngine(activity.assets) }.also { wakeEngine = it }
+
     private fun initialize(): Map<String, Any?> {
         val started = SystemClock.elapsedRealtimeNanos()
         if (cpuPolicy == null) cpuPolicy = preferEfficiencyCores()
@@ -323,10 +328,12 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
                     check(temporary.renameTo(target)) { "Vosk model installation failed" }
                 } finally { temporary.deleteRecursively() }
             }
-            model = synchronized(NativeModelLock) { Model(target.absolutePath) }
-            val lookup = com.sun.jna.NativeLibrary.getInstance("vosk").getFunction("vosk_model_find_word")
-            vocabulary = GRAMMAR.filter { it != "[unk]" }.flatMap { it.split(" ") }.distinct()
-                .associateWith { lookup.invokeInt(arrayOf(model!!.pointer, it)) }
+            synchronized(NativeModelLock) {
+                model = Model(target.absolutePath)
+                val lookup = com.sun.jna.NativeLibrary.getInstance("vosk").getFunction("vosk_model_find_word")
+                vocabulary = GRAMMAR.filter { it != "[unk]" }.flatMap { it.split(" ") }.distinct()
+                    .associateWith { lookup.invokeInt(arrayOf(model!!.pointer, it)) }
+            }
             val missing = vocabulary.filterValues { it < 0 }.keys
             if (missing.isNotEmpty()) {
                 model?.close(); model = null
@@ -598,8 +605,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         var acknowledged = false
         try {
             initialize()
-            if (wakeEngine == null) wakeEngine = OpenWakeWordEngine(activity.assets)
-            val engine = wakeEngine!!
+            val engine = loadedWakeEngine()
             engine.reset { epoch.get() == token && !closed }
             check(epoch.get() == token && !closed) { "Wake session cancelled" }
             val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)

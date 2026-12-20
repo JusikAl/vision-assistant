@@ -116,6 +116,10 @@ class GeoExperimentLog {
     required double frameAgeMs,
     required List<SafetyAlert> alerts,
     bool serverModel = false,
+    String? engine,
+    double? modelMs,
+    bool sampled = false,
+    int limitMs = 0,
   }) {
     final geo = GeoContext(zone: zone.zone, mode: mode);
     _write('frame', {
@@ -125,6 +129,13 @@ class GeoExperimentLog {
       ...zone.toJson(),
       'image': [imageWidth, imageHeight],
       'frame_age_ms': _r(frameAgeMs),
+      // Absent before build 21 and for server results.
+      'engine': ?engine,
+      if (modelMs != null) 'model_ms': _r(modelMs),
+      // The detector got only its own pixels of the frame (since build 23).
+      if (sampled) 'sampled': true,
+      // Pause between frames asked for by the heat and battery policy.
+      if (limitMs > 0) 'limit_ms': limitMs,
       'detections': [
         for (final d in detections.take(80))
           if (d is Map &&

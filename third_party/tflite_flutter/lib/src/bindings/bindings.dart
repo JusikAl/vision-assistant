@@ -28,6 +28,13 @@ final DynamicLibrary _dylib = () {
     return DynamicLibrary.process();
   }
 
+  // Tests on a computer: the C library to use, e.g. libLiteRt.dll of the
+  // Python package ai-edge-litert (test/yolo_real_engine_test.dart).
+  final hostLibrary = Platform.environment['TFLITE_C_LIBRARY'];
+  if (hostLibrary != null && hostLibrary.isNotEmpty) {
+    return DynamicLibrary.open(hostLibrary);
+  }
+
   if (Platform.isMacOS) {
     return DynamicLibrary.open(
         '${Directory(Platform.resolvedExecutable).parent.parent.path}/resources/libtensorflowlite_c-mac.dylib');

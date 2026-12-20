@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 /// Cloud features (scene description by Claude, 2GIS places and walking
 /// routes) go through the project website. The Claude and 2GIS keys stay on
 /// that server; the app holds only a revocable per-device key that the user
-/// creates in the website profile («Ключи приложения»).
+/// creates in the website profile («Ключи приложения»). Places and routes also
+/// work without the website, with the user's own 2GIS key (DgisAccess).
 ///
 /// The website address is set at build time:
 /// `--dart-define=NAVI_CLOUD_URL=https://example.org/`. Without it the cloud
@@ -94,12 +95,22 @@ abstract interface class CloudTokenStore {
 
 /// Android SharedPreferences "cloud" (app-private, backups disabled).
 class PlatformCloudTokenStore implements CloudTokenStore {
+  PlatformCloudTokenStore()
+    : _readMethod = 'readCloudToken',
+      _writeMethod = 'writeCloudToken';
+
+  /// The user's own 2GIS key, see DgisAccess.
+  PlatformCloudTokenStore.dgis()
+    : _readMethod = 'readDgisKey',
+      _writeMethod = 'writeDgisKey';
+
   static const _channel = MethodChannel('navigation/lan');
+  final String _readMethod, _writeMethod;
   @override
-  Future<String?> read() => _channel.invokeMethod<String>('readCloudToken');
+  Future<String?> read() => _channel.invokeMethod<String>(_readMethod);
   @override
   Future<void> write(String? key) =>
-      _channel.invokeMethod<void>('writeCloudToken', key);
+      _channel.invokeMethod<void>(_writeMethod, key);
 }
 
 @visibleForTesting

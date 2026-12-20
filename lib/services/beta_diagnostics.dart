@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,12 +11,87 @@ class BetaPlatform {
   static const channel = MethodChannel('navigation/beta');
   Future<Map<String, dynamic>> metadata() async =>
       Map<String, dynamic>.from(await channel.invokeMethod('metadata') as Map);
+
+  /// Android's own record of the last crash, see LastCrash.kt.
+  Future<Map<String, dynamic>> lastCrash() async => Map<String, dynamic>.from(
+    await channel.invokeMethod('lastCrash') as Map? ?? const {},
+  );
   Future<void> acceptWelcome() => channel.invokeMethod('acceptWelcome');
   Future<void> share(String json) =>
       channel.invokeMethod('shareReport', {'json': json});
 }
 
-/// An allowlisted, bounded, memory-only report. No transcripts or raw exceptions.
+/// Why the app last closed by itself. [kind] is null when Android has no such
+/// record.
+class LastCrash {
+  const LastCrash({
+    this.kind,
+    this.time,
+    this.thread,
+    this.message,
+    this.libraries = const [],
+  });
+
+  /// Null when the phone cannot tell (Android 10 and older).
+  static LastCrash? parse(Map<String, dynamic> native) {
+    if (native['supported'] != true) return null;
+    final kind = native['kind'];
+    if (!_kinds.containsKey(kind)) return const LastCrash();
+    String? text(Object? value) => value is String && value.trim().isNotEmpty
+        ? value.trim().substring(0, math.min(160, value.trim().length))
+        : null;
+    return LastCrash(
+      kind: kind as String,
+      time: native['time_ms'] is int
+          ? DateTime.fromMillisecondsSinceEpoch(native['time_ms'] as int)
+          : null,
+      thread: text(native['thread']),
+      message: text(native['message']),
+      libraries: [
+        for (final name in native['libraries'] as List? ?? const [])
+          if (name is String && RegExp(r'^[\w.+@-]{1,64}$').hasMatch(name))
+            name,
+      ],
+    );
+  }
+
+  static const _kinds = {
+    'java': 'ошибка в программе',
+    'native': 'ошибка в библиотеке',
+    'anr': 'приложение зависло',
+    'low_memory': 'не хватило памяти телефона',
+  };
+
+  final String? kind, thread, message;
+  final DateTime? time;
+  final List<String> libraries;
+
+  String get description {
+    if (kind == null) return 'не было';
+    String two(int n) => '$n'.padLeft(2, '0');
+    final at = time;
+    return [
+      if (at != null)
+        '${two(at.day)}.${two(at.month)}.${at.year} '
+            '${two(at.hour)}:${two(at.minute)}',
+      _kinds[kind]!,
+      if (thread != null) 'поток $thread',
+      if (libraries.isNotEmpty) libraries.join(', '),
+      ?message,
+    ].join('; ');
+  }
+
+  Map<String, Object?> toJson() => {
+    'kind': kind ?? 'none',
+    if (time != null) 'time': time!.toUtc().toIso8601String(),
+    'thread': ?thread,
+    'message': ?message,
+    if (libraries.isNotEmpty) 'libraries': libraries,
+  };
+}
+
+/// An allowlisted, bounded, memory-only report. No transcripts or raw
+/// exceptions, except the system's message about a library crash.
 class BetaDiagnostics extends ChangeNotifier {
   final Stopwatch _clock = Stopwatch()..start();
   final Map<String, String> _statuses = {};
@@ -31,6 +107,25 @@ class BetaDiagnostics extends ChangeNotifier {
   List<Map<String, dynamic>> get trials => List.unmodifiable(_trials);
   Map<String, dynamic> _device = {};
   Map<String, dynamic> _app = {};
+  LastCrash? _lastCrash;
+
+  /// Null until it is read, or when the phone cannot tell.
+  LastCrash? get lastCrash => _lastCrash;
+  set lastCrash(LastCrash? value) {
+    _lastCrash = value;
+    notifyListeners();
+  }
+
+  /// AdaptiveYoloService.summary: which engine runs the detector, and the
+  /// measured times. Empty until the phone's GPU has been looked at.
+  String get detectorEngine => _detectorEngine;
+  String _detectorEngine = '';
+  set detectorEngine(String value) {
+    if (value == _detectorEngine) return;
+    _detectorEngine = value;
+    notifyListeners();
+  }
+
   VoiceCommand lastCommand = VoiceCommand.unknown;
   Map<String, dynamic>? _trial;
   int? _commandAt;
@@ -78,6 +173,7 @@ class BetaDiagnostics extends ChangeNotifier {
     'battery_percent',
     'battery_drain_pct_per_hour',
     'thermal_status',
+    'battery_celsius',
     'frame_interval_ms',
   };
   static const _errorCodes = {
@@ -302,11 +398,15 @@ class BetaDiagnostics extends ChangeNotifier {
 
   Map<String, dynamic> get snapshot => {
     'schema': 1,
-    'app': Map<String, dynamic>.unmodifiable(_app),
+    'app': Map<String, dynamic>.unmodifiable({
+      ..._app,
+      'last_crash': ?_lastCrash?.toJson(),
+    }),
     'device': Map<String, dynamic>.unmodifiable(_device),
     'statuses': Map<String, String>.of(_statuses),
     'counters': Map<String, int>.of(_counters),
     'last_command': lastCommand.name,
+    if (_detectorEngine.isNotEmpty) 'detector_engine': _detectorEngine,
     'errors': _errors.map((e) => Map<String, dynamic>.unmodifiable(e)).toList(),
     'voice_trials': List.of(_trials),
     'metrics': {for (final e in _metrics.entries) e.key: _summary(e.value)},

@@ -91,6 +91,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(platform.shares, 0);
+      expect(
+        find.text('Последний сбой приложения: нет данных'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Поделиться диагностикой'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Поделиться диагностикой'));
       await tester.pumpAndSettle();
       expect(platform.shares, 1);
