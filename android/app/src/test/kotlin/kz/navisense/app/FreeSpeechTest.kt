@@ -30,6 +30,8 @@ class FreeSpeechTest {
         for (command in listOf("стоп", "останови", "начать", "что впереди", "отмени маршрут", "прочитай")) {
             assertFalse(command, wanted(command))
         }
+        assertFalse(wanted("стоп остановись"))
+        assertTrue(wanted("стоп веди"))
     }
 
     @Test fun silenceIsNotDecodedAgain() {

@@ -86,6 +86,8 @@ class GeoExperimentLog {
       // Absent in logs of builds that gave every stairs track its own
       // cooldown; tool/geo_replay.py replays those logs the old way.
       'same_stairs_gap_ms': SafetyService.sameStairsGap.inMilliseconds,
+      // Absent in logs of builds without a speech floor (before build 25).
+      'speech_min_confidence': config.speechMinConfidence,
       'class_thresholds': config.classThresholds,
       'geo': {
         'radius_m': config.geo.radiusM,

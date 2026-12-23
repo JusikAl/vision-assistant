@@ -64,7 +64,11 @@ class VoiceCommandHandler {
               : 'Не удалось запустить обнаружение';
         case VoiceCommand.stop:
           await stop();
-          return 'Обнаружение остановлено';
+          // "Стоп" stops everything that talks to the user, the route too.
+          final nav = navigation;
+          return nav != null && nav.guiding
+              ? '${await nav.stopRoute()} Обнаружение остановлено'
+              : 'Обнаружение остановлено';
         case VoiceCommand.describe:
           try {
             return await scene.describe().timeout(const Duration(seconds: 3));

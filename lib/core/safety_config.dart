@@ -146,6 +146,7 @@ class SafetyConfig {
     required this.geo,
     required this.loop,
     this.modelSha256 = '',
+    this.speechMinConfidence = 0,
     this.vlmHintMinConfidence = 0.5,
     this.vlmEvidenceWindow = const Duration(milliseconds: 1500),
     this.fallback = false,
@@ -169,6 +170,10 @@ class SafetyConfig {
   /// safety_loop section (constants mirrored for the replay tool).
   final Map<String, dynamic> loop;
   final String modelSha256;
+
+  /// A tracked object is announced only after its confidence has reached this
+  /// at least once (safety_loop.speech_min_confidence; 0: no floor).
+  final double speechMinConfidence;
 
   /// A confirmed object goes into a scene-description question only at this
   /// confidence or above (the "vlm" section of the file).
@@ -209,6 +214,10 @@ class SafetyConfig {
       geo: GeoConfig.fromJson(Map<String, dynamic>.from(json['geo'] as Map)),
       loop: Map.unmodifiable(json['safety_loop'] as Map),
       modelSha256: json['model_sha256'] as String? ?? '',
+      speechMinConfidence:
+          ((json['safety_loop'] as Map)['speech_min_confidence'] as num?)
+              ?.toDouble() ??
+          0,
       vlmHintMinConfidence:
           (vlm['hint_min_confidence'] as num?)?.toDouble() ?? 0.5,
       vlmEvidenceWindow: Duration(
@@ -242,6 +251,7 @@ class SafetyConfig {
       maxDataAge: Duration(seconds: 30),
     ),
     loop: const {},
+    speechMinConfidence: 0.40,
     fallback: true,
   );
 

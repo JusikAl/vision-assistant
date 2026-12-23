@@ -15,6 +15,9 @@ abstract interface class NavigationActions {
   Future<String> findNearest(PlaceQuery place);
   Future<String> startRoute();
   Future<String> stopRoute();
+
+  /// Whether a route is being followed.
+  bool get guiding;
 }
 
 /// "Найди кафе" → the nearest one → spoken turn-by-turn guidance to it.
@@ -84,6 +87,7 @@ class NavigationAssistant implements NavigationActions {
   Timer? _busyRetry;
   bool _wasGuiding = false;
 
+  @override
   bool get guiding => _guide != null && !_guide!.finished;
   Place? get target => _target;
 

@@ -713,6 +713,7 @@ class VoskBridge(private val activity: Activity, messenger: BinaryMessenger) : A
         /** 16 embeddings (15 hops) of 76 mel rows (~0.76 s): the score sees ~2 s. */
         const val SPEECH_TAIL_MS = 2000L
         val PHRASES = listOf("начать", "начни", "запусти", "закончить", "останови", "стоп",
+            "остановить", "остановись", "остановитесь", "стой", "хватит", "повтори", "помощь",
             "что впереди", "что передо мной", "опиши окружение", "опиши обстановку", "что вокруг",
             // Navigation (lib/services/navigation/place_category.dart). Every word is in the
             // model vocabulary; no phrase starts with another command ("стоп ...").

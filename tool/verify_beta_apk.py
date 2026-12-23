@@ -46,7 +46,7 @@ absolute_paths = []
 with zipfile.ZipFile(args.apk) as apk:
     names = set(apk.namelist())
     config = json.loads(apk.read(assets_root + 'openwakeword/config.json'))
-    assert config['selected_variant'] == 'B' and config['selected_epoch'] == 3
+    assert config['selected_variant'] == 'synth-v2' and config['selected_epoch'] == 0
     assert json.loads(apk.read(assets_root + 'openwakeword/threshold.json'))['threshold'] == .88
     for name, expected in {**config['frontend_sha256'], 'hey_navi.onnx': config['model_sha256']}.items():
         actual = hashlib.sha256(apk.read(assets_root + 'openwakeword/' + name)).hexdigest()
@@ -85,6 +85,10 @@ with zipfile.ZipFile(args.apk) as apk:
                     absolute_paths.append(name)
     assert not absolute_paths, absolute_paths
     assert any(x['library'].endswith('/libonnxruntime.so') for x in elf)
+    # FixVoskTask in android/app/build.gradle.kts: the original file crashes the app.
+    vosk = hashlib.sha256(apk.read('lib/arm64-v8a/libvosk.so')).hexdigest()
+    assert vosk == '0a92122320ccdf9beefef13df818e89a712b3682687929464a14e43631562b6f', 'libvosk.so without the crash fix'
+    hashes['libvosk.so'] = vosk
     assert any(x['library'].endswith('/libonnxruntime4j_jni.so') for x in elf)
 result = {'application_id': package[1], 'version_code': int(package[2]), 'version_name': package[3],
           'min_sdk': 26, 'target_sdk': 36, 'abis': abis, 'apk_bytes': args.apk.stat().st_size,

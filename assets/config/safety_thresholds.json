@@ -109,6 +109,8 @@
   },
   "safety_loop": {
     "_comment": "Mirror of SafetyService / SmartSceneAnalyzer / SafetyTtsService.cooldownFor constants for the replay tool; test/safety_config_test.dart checks they match.",
+    "_speech_min_confidence": "An object is spoken (and vibrated) only after its track has reached this confidence at least once; below it the object is tracked silently. Asked for by the user on 2026-12-21. The 288x416 INT8 model has levels 0.291, 0.392, 0.499, so 0.40 works as 0.499. Absent or 0: no floor.",
+    "speech_min_confidence": 0.4,
     "confirmation_frames": 2,
     "min_confirmation_ms": 120,
     "max_frame_gap_ms": 1500,

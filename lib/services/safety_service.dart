@@ -176,6 +176,11 @@ class _Track {
   /// Detector confidence of the latest hit.
   double confidence = 0;
 
+  /// Highest confidence so far: speech starts at
+  /// [SafetyConfig.speechMinConfidence] and does not stop when a later frame
+  /// is less certain.
+  double bestConfidence = 0;
+
   /// (time, linear box size) of recent hits, oldest first.
   final List<(DateTime, double)> sizes = [];
 }
@@ -569,6 +574,7 @@ class SafetyService {
         onTrack?.call(false, name, track.id, threshold, confidence.toDouble());
       }
       track.confidence = confidence.toDouble();
+      track.bestConfidence = math.max(track.bestConfidence, track.confidence);
       _updateApproach(track, now);
       _tracks.add(track);
       // GeoStrategy.confirm: a dangerous class in a dangerous zone is
@@ -603,6 +609,15 @@ class SafetyService {
         onTrack?.call(true, name, track.id, threshold, confidence.toDouble());
       }
       track.confirmedAt ??= now;
+      if (track.bestConfidence < SafetyConfig.current.speechMinConfidence) {
+        _event(
+          'WARNING_SUPPRESSED',
+          'BELOW_SPEECH_CONFIDENCE',
+          name: name,
+          trackId: track.id,
+        );
+        continue;
+      }
       final group = detail == WarningDetail.brief ? _briefGroups[name] : null;
       final key = '${group?.key ?? name}:${track.side}';
       final position = switch (track.side) {

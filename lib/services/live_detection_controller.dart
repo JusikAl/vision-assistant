@@ -47,6 +47,7 @@ import 'distance_estimator.dart';
 import 'jpeg_crop.dart';
 import 'navigation/compass.dart';
 import 'navigation/dgis_access.dart';
+import 'navigation/dgis_client.dart' show PlaceSearch, WalkingRouter;
 import 'navigation/navigation_assistant.dart';
 import 'navigation/place_category.dart';
 import 'screen_awake.dart';
@@ -66,11 +67,15 @@ import 'yolo_sweep_service.dart';
 /// commands and on-demand VLM descriptions. Has no BuildContext, so it can be
 /// driven and tested without widgets; the page only renders its state.
 class LiveDetectionController extends ChangeNotifier {
-  /// [cloud] replaces the app's website access in tests, [yolo] the detector.
+  /// [cloud] replaces the app's website access in tests, [yolo] the detector,
+  /// [places], [router] and [location] 2GIS and the GPS.
   LiveDetectionController({
     CloudAccess? cloud,
     DgisAccess? dgis,
     LocalYoloService? yolo,
+    this._places,
+    this._router,
+    this._location,
   }) : _cloud = cloud ?? CloudAccess.instance,
        _dgis = dgis ?? DgisAccess.instance,
        _localYolo =
@@ -813,12 +818,19 @@ class LiveDetectionController extends ChangeNotifier {
   }
 
   /// Nearest-place search and spoken walking guidance (2GIS + GPS).
+  final PlaceSearch? _places;
+  final WalkingRouter? _router;
+  final LocationSource? _location;
   late final NavigationAssistant _navigation = NavigationAssistant(
+    search: _places,
+    router: _router,
+    location: _location,
     compass: _compass,
-    onGuidingChanged: (_) => _syncScreenAwake(),
+    onGuidingChanged: (_) => _update(),
     speak: (text) async {
       if (!_alive) return;
       lastVoiceReply = text;
+      _update(() => navigationText = text);
       await _safetyTts.speakMessage(text);
     },
     voiceBusy: () => _safetyTts.replyPending,
@@ -2504,6 +2516,46 @@ class LiveDetectionController extends ChangeNotifier {
 
   /// "Что впереди": local scene summary from the latest detections.
   Future<void> describeAhead() => _executeVoiceCommand(VoiceCommand.describe);
+
+  /// The last navigation phrase, for the screen: search result, turn, arrival.
+  String navigationText = '';
+
+  /// A place is being searched or a route built after a button press.
+  bool navigationBusy = false;
+  bool get guiding => _navigation.guiding;
+
+  /// The place "Веди" goes to, or null before the first search.
+  String? get navigationTarget {
+    final target = _navigation.target;
+    if (target == null) return null;
+    return target.name.trim().isEmpty ? 'последнее место' : target.name.trim();
+  }
+
+  /// The navigation buttons run the same commands as the voice does.
+  Future<void> findPlace(PlaceQuery place) =>
+      _navigate(VoiceCommand.findPlace, place: place);
+  Future<void> startRoute() => _navigate(VoiceCommand.startRoute);
+  Future<void> stopRoute() => _navigate(VoiceCommand.stopRoute);
+
+  Future<void> _navigate(VoiceCommand command, {PlaceQuery? place}) async {
+    if (navigationBusy) return;
+    _update(() => navigationBusy = true);
+    String reply;
+    try {
+      reply = await _commandHandler.handleCommand(command, place: place);
+    } catch (error) {
+      debugPrint('Navigation failed: $error');
+      reply = 'Ошибка навигации. Попробуйте ещё раз.';
+    } finally {
+      // Before the reply is spoken: it is long, and the route can already be
+      // cancelled.
+      _update(() => navigationBusy = false);
+    }
+    if (!_alive) return;
+    lastVoiceReply = reply;
+    _update(() => navigationText = reply);
+    await _safetyTts.speakMessage(reply);
+  }
 
   void cancelVoiceCommand() {
     _voiceRouter.cancel();

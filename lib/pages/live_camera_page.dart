@@ -14,6 +14,7 @@ import '../services/wake_word_service.dart';
 import '../widgets/cloud_settings_dialog.dart';
 import '../widgets/lan_settings_dialog.dart';
 import '../widgets/live_detection_painter.dart';
+import '../widgets/navigation_sheet.dart';
 import '../widgets/speech_speed_tile.dart';
 import '../widgets/test_panel.dart';
 import 'beta_diagnostics_page.dart';
@@ -150,6 +151,16 @@ class LiveCameraPageState extends State<LiveCameraPage>
         const SnackBar(content: Text('Не удалось сохранить ключ')),
       );
     }
+  }
+
+  Future<void> _openNavigation() async {
+    final choice = await NavigationSheet.show(
+      context,
+      lastPlace: _live.navigationTarget,
+    );
+    if (choice == null || !mounted) return;
+    final place = choice.place;
+    await (place == null ? _live.startRoute() : _live.findPlace(place));
   }
 
   Future<void> _openBetaDiagnostics() async {
@@ -597,6 +608,10 @@ class LiveCameraPageState extends State<LiveCameraPage>
                           ),
                         ),
 
+                      // Not a live region: the same phrase is spoken.
+                      if (c.navigationText.isNotEmpty)
+                        Text(c.navigationText, textAlign: TextAlign.center),
+
                       if (c.processingVoiceCommand)
                         TextButton(
                           onPressed: c.cancelVoiceCommand,
@@ -621,10 +636,40 @@ class LiveCameraPageState extends State<LiveCameraPage>
                         maxLines: 2,
                       ),
                     ),
-                  OutlinedButton.icon(
-                    onPressed: c.describeAhead,
-                    icon: const Icon(Icons.volume_up),
-                    label: const Text('Что впереди'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: c.describeAhead,
+                          icon: const Icon(Icons.volume_up),
+                          label: const Text(
+                            'Что впереди',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: c.navigationBusy
+                              ? null
+                              : c.guiding
+                              ? c.stopRoute
+                              : _openNavigation,
+                          icon: Icon(
+                            c.guiding ? Icons.close : Icons.navigation_outlined,
+                          ),
+                          label: Text(
+                            c.navigationBusy
+                                ? 'Ищу…'
+                                : c.guiding
+                                ? 'Отменить маршрут'
+                                : 'Куда идти',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   FilledButton.icon(
                     onPressed: c.vlm.isBusy

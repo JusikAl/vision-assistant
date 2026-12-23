@@ -42,6 +42,7 @@ BLOCK = 6400  # bytes = 200 ms, as in VoskBridge
 
 # VoskBridge.PHRASES / REJECTIONS (grammar v2-context-guards).
 PHRASES = ["начать", "начни", "запусти", "закончить", "останови", "стоп",
+           "остановить", "остановись", "остановитесь", "стой", "хватит", "повтори", "помощь",
            "что впереди", "что передо мной", "опиши окружение", "опиши обстановку",
            "что вокруг", "[unk]"]
 REJECTIONS = ["не", "нет", "как", "почему", "когда", "надо", "нужно", "можно",
@@ -52,7 +53,10 @@ COMMAND_PHRASES = [p for p in PHRASES if p != "[unk]"]
 
 # VoiceCommandRouter.phrases
 ROUTES = {"начать": "start", "начни": "start", "запусти": "start", "закончить": "stop",
-          "останови": "stop", "стоп": "stop", "что впереди": "describe",
+          "останови": "stop", "стоп": "stop",
+          "остановить": "stop", "остановись": "stop", "остановитесь": "stop",
+          "стой": "stop", "хватит": "stop", "повтори": "repeat", "помощь": "help",
+          "что впереди": "describe",
           "что передо мной": "describe", "опиши окружение": "describeEnvironment",
           "опиши обстановку": "describeEnvironment", "что вокруг": "describe"}
 

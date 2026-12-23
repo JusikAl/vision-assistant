@@ -118,6 +118,7 @@ class Track:
     frames: int = 1
     missed: int = 0
     approaching: bool = False
+    best: float = 0.0  # highest confidence so far, for speech_min_confidence
     sizes: list = field(default_factory=list)
 
 
@@ -307,6 +308,8 @@ class SafetyLoop:
         # 0: every stairs track has its own cooldown, as in the builds whose
         # logs have no same_stairs_gap_ms (geo_replay.log_config).
         self.same_stairs_gap = loop.get("same_stairs_gap_ms", 0) * MS
+        # 0: no floor, as in the builds whose logs have no speech_min_confidence.
+        self.speech_min = loop.get("speech_min_confidence", 0)
         self.stairs_scene = 0
         self.stairs_seen_at: int | None = None
         self.detail = detail
@@ -399,6 +402,7 @@ class SafetyLoop:
             else:
                 self.next_track_id += 1
                 track = Track(self.next_track_id, name, box, self.analyzer.side(box.cx), now, now, now - age_us)
+            track.best = max(track.best, float(confidence))
             self._update_approach(track, now)
             self.tracks.append(track)
             fast = safety_config.fast_confirm(self.config, name, zone=zone, mode=mode)
@@ -408,6 +412,8 @@ class SafetyLoop:
                 continue
             if track.confirmed_at is None:
                 track.confirmed_at = now
+            if track.best < self.speech_min:
+                continue
             group = BRIEF_GROUPS.get(name) if self.detail == "brief" else None
             key = f"{group or name}:{track.side}"
             text = f"{position(track.side)} {GROUPS[group] if group else rule[0]}"

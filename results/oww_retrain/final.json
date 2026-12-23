@@ -1,0 +1,22 @@
+{
+ "old": {
+  "held_voices_clean": 0.705,
+  "held_voices_noisy": 0.411,
+  "similar_phrases": 0.094,
+  "false_per_hour_ru_test": 0.802,
+  "false_per_hour_general_test": 4.5,
+  "false_per_hour_ru_dev": 0.929,
+  "false_per_hour_general_dev": 6.375,
+  "real_in_training_all_conditions": 0.656
+ },
+ "new": {
+  "held_voices_clean": 0.781,
+  "held_voices_noisy": 0.726,
+  "similar_phrases": 0.038,
+  "false_per_hour_ru_test": 0.0,
+  "false_per_hour_general_test": 3.375,
+  "false_per_hour_ru_dev": 0.0,
+  "false_per_hour_general_dev": 1.125,
+  "real_in_training_all_conditions": 0.95
+ }
+}

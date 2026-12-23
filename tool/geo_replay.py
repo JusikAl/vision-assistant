@@ -440,6 +440,7 @@ def log_config(records: list[dict], config: dict) -> dict:
     no same_stairs_gap_ms (builds up to 0.1.0-beta.4)."""
     session = next((r for r in records if r.get("type") == "session"), {})
     return {**config, "safety_loop": {**config["safety_loop"],
+                                      "speech_min_confidence": session.get("speech_min_confidence", 0),
                                       "same_stairs_gap_ms": session.get("same_stairs_gap_ms", 0)}}
 
 

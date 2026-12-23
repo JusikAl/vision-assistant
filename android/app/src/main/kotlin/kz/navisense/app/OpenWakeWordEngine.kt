@@ -43,7 +43,7 @@ class OpenWakeWordEngine(assets: AssetManager) : AutoCloseable {
         try {
             val config = JSONObject(assets.open("$ROOT/config.json").bufferedReader().use { it.readText() })
             val threshold = JSONObject(assets.open("$ROOT/threshold.json").bufferedReader().use { it.readText() })
-            check(config.getString("selected_variant") == "B" && config.getInt("selected_epoch") == 3)
+            check(config.getString("selected_variant") == "synth-v2" && config.getInt("selected_epoch") == 0)
             check(config.getJSONObject("runtime").getString("openwakeword") == "0.6.0")
             val stream = config.getJSONObject("stream")
             for ((key, expected) in mapOf("sample_rate" to 16000, "hop_samples" to 1280,
@@ -71,7 +71,7 @@ class OpenWakeWordEngine(assets: AssetManager) : AutoCloseable {
             melTensor = tensor(melInput, longArrayOf(1, 1760))
             embeddingTensor = tensor(embeddingInput, longArrayOf(1, 76, 32, 1))
             wakeTensor = tensor(wakeInput, longArrayOf(1, 16, 96))
-            metadata = mapOf("sha256" to verified, "variant" to "B", "epoch" to 3,
+            metadata = mapOf("sha256" to verified, "variant" to "synth-v2", "epoch" to 0,
                 "threshold" to .88, "frontend" to "openwakeword-0.6.0", "sessions" to 3)
             reset()
         } catch (error: Throwable) { close(); throw error }

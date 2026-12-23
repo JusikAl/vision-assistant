@@ -93,6 +93,7 @@ def config_of(session: Session, path: Path = safety_config.CONFIG_PATH) -> dict:
             raise SystemExit(f"{session.name}: the phone ran with other {name} than {path}; "
                              "pass the file of that build with --config")
     return {**config, "safety_loop": {**config["safety_loop"],
+                                      "speech_min_confidence": run.get("speech_min_confidence", 0),
                                       "same_stairs_gap_ms": run.get("same_stairs_gap_ms", 0)}}
 
 

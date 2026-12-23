@@ -126,12 +126,61 @@ class VoiceCommandParser {
     'магазина': PlaceCategory.store,
   };
 
+  static const _stopWords = {
+    'стоп',
+    'стой',
+    'останови',
+    'остановить',
+    'остановись',
+    'остановитесь',
+    'закончи',
+    'закончить',
+    'хватит',
+  };
+  static const _cancelWords = {'отмени', 'отменить'};
+  static const _routeWords = {'маршрут', 'маршрута', 'навигацию'};
+  static const _detectionWords = {
+    'обнаружение',
+    'обнаружения',
+    'детекцию',
+    'камеру',
+  };
+
+  /// "стоп", "стоп остановись", "останови маршрут" → what to stop, or null.
+  /// EVERY word must belong to the request, so "не останавливай" and "останови
+  /// машину" stop nothing. A sound before it and "пожалуйста" are ignored.
+  static VoiceCommand? spokenStop(String text) {
+    final words = normalize(text)
+        .split(' ')
+        .where((w) => w.isNotEmpty && w != 'пожалуйста')
+        .toList();
+    if (words.length > 1 && const {'а', 'ну', 'нави'}.contains(words.first)) {
+      words.removeAt(0);
+    }
+    if (words.isEmpty) return null;
+    if (words.every(_stopWords.contains)) return VoiceCommand.stop;
+    final what = words.removeLast();
+    if (words.isEmpty) return null;
+    if (_routeWords.contains(what)) {
+      return words.every(
+            (w) => _stopWords.contains(w) || _cancelWords.contains(w),
+          )
+          ? VoiceCommand.stopRoute
+          : null;
+    }
+    return _detectionWords.contains(what) && words.every(_stopWords.contains)
+        ? VoiceCommand.stop
+        : null;
+  }
+
   static String _strip(String text) =>
       normalize(text)
           .replaceFirst(RegExp(r'^(?:пожалуйста|джарвис) '), '')
           .replaceFirst(RegExp(r' пожалуйста$'), '');
 
   static VoiceCommand parse(String text) {
+    final stop = spokenStop(text);
+    if (stop != null) return stop;
     final command = _strip(text);
     // ASR can repeat a complete phrase, e.g. "Остановить. Остановить."
     // Accept only an exact repetition covering EVERY token. Mixed requests,
@@ -158,15 +207,9 @@ class VoiceCommandParser {
       }
     }
     if (const {
-      'стоп',
-      'остановить',
-      'останови',
-      'закончи',
       'заверши обнаружение',
       'выключи камеру',
       'выключи детекцию',
-      'останови детекцию',
-      'остановить обнаружение',
     }.contains(command)) {
       return VoiceCommand.stop;
     }

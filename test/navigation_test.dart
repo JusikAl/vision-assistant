@@ -1096,6 +1096,8 @@ class _RecordingNavigation implements NavigationActions {
   _RecordingNavigation(this.calls);
   final List<String> calls;
   @override
+  bool guiding = false;
+  @override
   Future<String> findNearest(PlaceQuery place) async =>
       _log('find ${place is PlaceCategory ? place.name : place.query}');
   @override
