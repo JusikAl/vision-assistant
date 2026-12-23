@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navisense/pages/live_camera_page.dart';
 import 'package:navisense/services/live_detection_controller.dart';
@@ -95,9 +96,17 @@ void main() {
     final base = Directory.systemTemp.createTempSync('navigation_page');
     addTearDown(() => base.deleteSync(recursive: true));
     FakeNative(binding.defaultBinaryMessenger, base);
+    // The fake event channels report an error of their own in widget tests.
+    final layoutErrors = <String>[], report = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exception is! PlatformException) {
+        layoutErrors.add(details.exceptionAsString());
+      }
+    };
     await tester.pumpWidget(const MaterialApp(home: LiveCameraPage()));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.takeException(), isNull);
+    FlutterError.onError = report;
+    expect(layoutErrors, isEmpty);
 
     await tester.tap(find.text('Куда идти'));
     await tester.pump();

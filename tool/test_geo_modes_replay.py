@@ -38,8 +38,8 @@ def test_confirm_mode_warns_a_car_one_frame_earlier_and_flags_single_frames():
 
 
 def test_threshold_mode_matches_objects_by_shared_detection():
-    # person at 0.12 then 0.2: below tau(person) = 0.15 on frame 0 only
-    seq = frames([[("person", 0.12)], [("person", 0.2)], [("person", 0.2)], [("person", 0.2)]])
+    # person at 0.12 then 0.5: below tau(person) = 0.15 on frame 0 only
+    seq = frames([[("person", 0.12)], [("person", 0.5)], [("person", 0.5)], [("person", 0.5)]])
     a = gm.Run(seq, lambda f: "crossing", gm.MODES["A"], CONFIG, "detailed")
     b = gm.Run(seq, lambda f: "crossing", gm.MODES["B"], CONFIG, "detailed")
     rows = gm.compare(a, b)
@@ -53,11 +53,13 @@ def test_spread_reports_seconds_and_metres():
 
 
 def _below_then_above(name):
-    """A confidence that only the lowered threshold accepts, then one both accept."""
+    """A confidence that only the lowered threshold accepts, then one that both
+    accept and that is high enough to be spoken."""
     tau = safety_config.class_threshold(CONFIG, name)
     low = safety_config.class_threshold(CONFIG, name, zone="crossing", mode="geo")
     assert low < tau, name
-    return round((low + tau) / 2, 4), round(tau + 0.05, 4)
+    spoken = CONFIG["safety_loop"]["speech_min_confidence"]
+    return round((low + tau) / 2, 4), round(max(tau, spoken) + 0.05, 4)
 
 
 def test_everywhere_config_lowers_every_zone_dangerous_class_in_every_zone():

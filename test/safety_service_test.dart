@@ -101,12 +101,25 @@ void main() {
     expect(SafetyService.minConfidence('Teraffic Barrel'), .30);
     expect(SafetyService.minConfidence('bicycle rack'), .40);
     expect(SafetyService.minConfidence('road'), isNull);
+    expect(confirm([object('Bicycle Rack', confidence: .35)]), isEmpty);
+  });
+  test('a weak object is silent until one confident frame, then announced', () {
+    // safety_loop.speech_min_confidence: .20 is above the person threshold, so
+    // the person is tracked, but only a confident frame starts the speech.
+    expect(SafetyConfig.current.speechMinConfidence, .40);
+    expect(confirm([object('Person', confidence: .2)]), isEmpty);
+    now = now.add(const Duration(milliseconds: 300));
+    expect(frame([object('Person', confidence: .39)]), isEmpty);
+    now = now.add(const Duration(milliseconds: 300));
     expect(
-      confirm([object('Person', confidence: .2)]).single.key,
+      frame([object('Person', confidence: .40)]).single.key,
       'person:center',
     );
-    now = now.add(const Duration(seconds: 5));
-    expect(confirm([object('Bicycle Rack', confidence: .35)]), isEmpty);
+    now = now.add(const Duration(milliseconds: 300));
+    expect(
+      frame([object('Person', confidence: .2)]).single.key,
+      'person:center',
+    );
   });
   group('geo-adaptive thresholds tau(c, z)', () {
     const roadway = GeoContext(zone: GeoZone.roadway, mode: ThresholdMode.geo);
@@ -136,8 +149,9 @@ void main() {
     test('a bus at .20 warns near a road only in geo mode', () {
       List<SafetyAlert> run(GeoContext geo) {
         service.reset();
+        // Confident enough to be announced; the second frame is the weak one.
         service.evaluate(
-          detections: [object('Bus', confidence: .20)],
+          detections: [object('Bus', confidence: .45)],
           imageWidth: 100,
           imageHeight: 100,
           geo: geo,

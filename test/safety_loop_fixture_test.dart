@@ -17,7 +17,9 @@ const _width = 720, _height = 1280;
 /// Deterministic scripted scene: people crossing, cars and a bus near the
 /// threshold, approaching stairs, groups, flicker, a long gap and a stale
 /// frame, while the zone changes from "other" to roadway, crossing, stop and
-/// entrance.
+/// entrance. The walking person and the bus are weak all the time except for
+/// one confident frame each: before it they are followed silently, after it
+/// the weak frames are announced too (safety_loop.speech_min_confidence).
 List<Map<String, Object?>> _frames() {
   var seed = 20261208;
   double random() {
@@ -60,14 +62,28 @@ List<Map<String, Object?>> _frames() {
     final detections = <Map<String, Object?>>[
       // A person walks from the left into the centre, confidence near 0.15.
       if (i % 7 != 3)
-        box('person', 0.15 + 0.5 * s, 0.55, 0.12, 0.35, 0.11 + 0.25 * random()),
+        box(
+          'person',
+          0.15 + 0.5 * s,
+          0.55,
+          0.12,
+          0.35,
+          math.max(0.11 + 0.25 * random(), i == 20 ? 0.55 : 0),
+        ),
       // A car on the right, weak.
       if (i > 20 && i < 140)
         box('car', 0.8, 0.5, 0.25, 0.18, 0.08 + 0.3 * random()),
       // A bus mostly between its uniform (0.25) and roadway (0.15) thresholds: a
       // class whose threshold is above the decoder floor, so the zone lowers it.
       if (i > 30 && i < 120)
-        box('bus', 0.7, 0.45, 0.3, 0.25, 0.12 + 0.18 * random()),
+        box(
+          'bus',
+          0.7,
+          0.45,
+          0.3,
+          0.25,
+          math.max(0.12 + 0.18 * random(), i == 54 ? 0.55 : 0),
+        ),
       // Stairs straight ahead, growing: approaching.
       if (i > 60 && i < 110)
         box(

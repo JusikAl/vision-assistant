@@ -73,11 +73,15 @@ def test_scoring_counts_missed_false_and_first_warning():
     assert table["other"]["false_warnings"] == 2 and table["other"]["false_per_min"] == 4.0
 
 
+# What the session record of the current build carries (GeoExperimentLog).
+CURRENT_BUILD = {key: CONFIG["safety_loop"][key] for key in ("same_stairs_gap_ms", "speech_min_confidence")}
+
+
 def synthetic_log(tmp_path: Path, mode="geo") -> Path:
     """An app log as GeoExperimentLog writes it, with the Dart alerts of the fixture."""
     run = next(r for r in FIXTURE["runs"] if r["mode"] == mode and r["detail"] == "detailed")
     width, height = FIXTURE["image"]
-    lines = [{"type": "session", "t": T0, "mono_ms": 0, "mode": mode, "source": "offline"},
+    lines = [{"type": "session", "t": T0, "mono_ms": 0, "mode": mode, "source": "offline", **CURRENT_BUILD},
              {"type": "zones", "t": T0 + 1, "mono_ms": 1, "ok": True, "response": {"features": [
                  feature("roadway", (BASE_LAT + 0.0001, BASE_LON - 0.001), (BASE_LAT + 0.0001, BASE_LON + 0.001))]}}]
     for frame, alerts in zip(FIXTURE["frames"], run["alerts"]):
@@ -110,7 +114,7 @@ def test_log_config_keeps_the_stairs_rule_of_the_build_that_wrote_the_log():
     gap = CONFIG["safety_loop"]["same_stairs_gap_ms"]
     assert gap > 0
     old = replay.log_config([{"type": "session", "mode": "geo"}], CONFIG)
-    new = replay.log_config([{"type": "session", "mode": "geo", "same_stairs_gap_ms": gap}], CONFIG)
+    new = replay.log_config([{"type": "session", "mode": "geo", **CURRENT_BUILD}], CONFIG)
     assert old["safety_loop"]["same_stairs_gap_ms"] == 0 and new == CONFIG
     assert CONFIG["safety_loop"]["same_stairs_gap_ms"] == gap  # not changed in place
 
